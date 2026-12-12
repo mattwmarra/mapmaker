@@ -3,6 +3,9 @@
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick } from "$lib/assets/pick";
+  import { Brush } from "$lib/brush/brush";
+  import BrushBar from "$lib/brush/BrushBar.svelte";
+  import { createBrushTool } from "$lib/brush/brushTool";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { createEditTool } from "$lib/edit/editTool";
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
@@ -17,6 +20,7 @@
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
+  import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import { createStampTool } from "$lib/stamps/stampTool";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
@@ -27,8 +31,11 @@
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
   const groups = new GroupLibrary();
+  const brush = new Brush();
   let picked = $state<Pick | null>(null);
   let mode = $state<Mode>("place");
+  // Tab leaves Edit mode for whichever mode it came from.
+  let modeBeforeEdit: Mode = "place";
   let ctrlHeld = $state(false);
   let creatingMap = $state(false);
   let chosenLayerId = $state<string | null>(null);
@@ -51,7 +58,9 @@
   const tool = $derived.by(() => {
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
-    return picked && picked.assets.length > 0 ? createStampTool(editor, picked, layerId, snapping) : null;
+    if (!picked || picked.assets.length === 0) return null;
+    if (activeMode === "scatter") return createBrushTool(editor, brush, createScatterPainter(editor, picked, layerId));
+    return createStampTool(editor, picked, layerId, snapping);
   });
   const groupMarks = $derived(
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
@@ -100,7 +109,7 @@
 
   function pick(next: Pick) {
     picked = next;
-    mode = "place";
+    if (mode === "edit") mode = "place";
   }
 
   function groupSelectedAssets() {
@@ -162,7 +171,13 @@
     if (event.key === "Tab") {
       event.preventDefault();
       if (event.shiftKey) snapping = !snapping;
-      else mode = mode === "edit" ? "place" : "edit";
+      else if (mode === "edit") mode = modeBeforeEdit;
+      else {
+        modeBeforeEdit = mode;
+        mode = "edit";
+      }
+    } else if (activeMode === "scatter" && (event.key === "[" || event.key === "]")) {
+      brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
       else {
@@ -194,7 +209,11 @@
         {snapping}
         onmode={(m) => (mode = m)}
         onsnapping={(on) => (snapping = on)}
-      />
+      >
+        {#if activeMode === "scatter"}
+          <BrushBar {brush} />
+        {/if}
+      </ViewportHeader>
       <GridMenu {editor} />
     </div>
     <div class="sidebar">

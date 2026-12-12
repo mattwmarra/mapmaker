@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import ModeSelector from "./ModeSelector.svelte";
   import type { Mode } from "./modes";
 
@@ -7,26 +8,32 @@
     snapping: boolean;
     onmode: (mode: Mode) => void;
     onsnapping: (snapping: boolean) => void;
+    // Settings for the current mode's tool, shown after the mode controls.
+    children?: Snippet;
   }
 
-  let { mode, snapping, onmode, onsnapping }: Props = $props();
+  let { mode, snapping, onmode, onsnapping, children }: Props = $props();
 </script>
 
 <!-- Floats over the canvas like Blender's viewport header. -->
 <div class="header">
   <ModeSelector {mode} {onmode} />
-  <button
-    class="snap"
-    class:on={snapping}
-    onclick={() => onsnapping(!snapping)}
-    title="Snap to grid (Shift+Tab)"
-    aria-pressed={snapping}
-  >
-    <svg viewBox="0 0 16 16">
-      <path d="M3 2v6a5 5 0 0 0 10 0V2h-3v6a2 2 0 0 1-4 0V2z" />
-      <path d="M3 5h3M10 5h3" />
-    </svg>
-  </button>
+  <!-- Scattering places at random on purpose, so snapping has nothing to do there. -->
+  {#if mode !== "scatter"}
+    <button
+      class="snap"
+      class:on={snapping}
+      onclick={() => onsnapping(!snapping)}
+      title="Snap to grid (Shift+Tab)"
+      aria-pressed={snapping}
+    >
+      <svg viewBox="0 0 16 16">
+        <path d="M3 2v6a5 5 0 0 0 10 0V2h-3v6a2 2 0 0 1-4 0V2z" />
+        <path d="M3 5h3M10 5h3" />
+      </svg>
+    </button>
+  {/if}
+  {@render children?.()}
 </div>
 
 <style>
