@@ -53,6 +53,10 @@ export function createMap(name: string, widthCells: number, heightCells: number,
   };
 }
 
+export function usedAssets(map: MapDocument) {
+  return [...new Set(map.layers.flatMap((layer) => layer.stamps.map((stamp) => stamp.asset)))];
+}
+
 export function parseMap(json: string): MapDocument {
   const map = JSON.parse(json);
   if (map.version !== 1) throw new Error(`Unsupported map version: ${map.version}`);
