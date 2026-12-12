@@ -12,12 +12,13 @@
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
   const overlay = new Container();
+  const scene = new MapScene();
   let ready = $state(false);
 
   $effect(() => {
     if (!ready || !tool) return;
     const active = tool;
-    active.attach(overlay);
+    active.attach(overlay, scene);
     return () => active.detach();
   });
 
@@ -25,10 +26,10 @@
     const app = new Application();
     const world = new Container();
     const background = new Graphics();
-    const scene = new MapScene();
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: Point | null = null;
+    let toolDragging = false;
     let spaceHeld = false;
     let destroyed = false;
     let unsubscribe = () => {};
@@ -68,8 +69,10 @@
       if (isPan) {
         panFrom = { x: event.clientX, y: event.clientY };
         host.setPointerCapture(event.pointerId);
-      } else if (event.button === 0) {
-        tool?.down(mapPoint(event));
+      } else if (event.button === 0 && tool) {
+        toolDragging = true;
+        host.setPointerCapture(event.pointerId);
+        tool.down(mapPoint(event), event);
       }
     }
 
@@ -83,9 +86,10 @@
     }
 
     function onPointerUp(event: PointerEvent) {
-      if (!panFrom) return;
+      if (toolDragging) tool?.up();
       panFrom = null;
-      host.releasePointerCapture(event.pointerId);
+      toolDragging = false;
+      if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }
 
     function onKey(event: KeyboardEvent) {

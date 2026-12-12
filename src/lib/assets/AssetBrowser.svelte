@@ -14,7 +14,7 @@
     type Source,
   } from "./library";
 
-  let { picked = $bindable() }: { picked: PickedAsset | null } = $props();
+  let { picked, onpick }: { picked: PickedAsset | null; onpick: (picked: PickedAsset) => void } = $props();
 
   // Raw state, because proxying thousands of scan results buys nothing: the list is replaced, never edited.
   let sources = $state.raw<Source[]>([]);
@@ -65,11 +65,11 @@
   async function setPixelsPerCell(pixelsPerCell: number) {
     if (!source) return;
     sources = await addLibrarySource(source.path, pixelsPerCell);
-    if (picked?.sourcePath === source.path) picked = { ...picked, pixelsPerCell };
+    if (picked?.sourcePath === source.path) onpick({ ...picked, pixelsPerCell });
   }
 
   function pick(asset: LibraryAsset) {
-    if (source) picked = { asset, sourcePath: source.path, pixelsPerCell: source.pixelsPerCell };
+    if (source) onpick({ asset, sourcePath: source.path, pixelsPerCell: source.pixelsPerCell });
   }
 
   async function removeFolder() {

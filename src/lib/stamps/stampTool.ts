@@ -6,7 +6,7 @@ import { addStamps } from "$lib/map/commands";
 import type { Editor } from "$lib/map/editor";
 import { createStamp, stampScale } from "./stamp";
 
-export function createStampTool(editor: Editor, picked: PickedAsset): CanvasTool {
+export function createStampTool(editor: Editor, picked: PickedAsset, layerId: string): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
   let key: string | null = null;
 
@@ -32,9 +32,8 @@ export function createStampTool(editor: Editor, picked: PickedAsset): CanvasTool
       preview.visible = false;
     },
     down: (point) => {
-      const layer = editor.map.layers.at(-1);
-      if (!key || !layer) return;
-      editor.run(addStamps(layer.id, [createStamp(key, point, scale())]));
+      if (key) editor.run(addStamps(layerId, [createStamp(key, point, scale())]));
     },
+    up: () => {},
   };
 }

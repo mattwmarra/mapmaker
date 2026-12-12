@@ -1,6 +1,7 @@
 import { Assets, Container, Sprite, Texture } from "pixi.js";
 import { assetUrl } from "$lib/assets/library";
-import type { MapDocument, Stamp } from "$lib/map/document";
+import type { Layer, MapDocument, Stamp } from "$lib/map/document";
+import type { Point } from "./viewport";
 
 function applyStamp(sprite: Sprite, stamp: Stamp) {
   sprite.position.set(stamp.x, stamp.y);
@@ -54,6 +55,39 @@ export class MapScene {
       if (liveLayers.has(id)) continue;
       container.destroy();
       this.layers.delete(id);
+    }
+  }
+
+  // Searches from the top of the stack, so the stamp you can see is the one you get.
+  stampAt(layer: Layer, point: Point) {
+    for (let i = layer.stamps.length - 1; i >= 0; i--) {
+      const sprite = this.sprites.get(layer.stamps[i].id);
+      if (!sprite) continue;
+      const local = sprite.toLocal(point, this.root);
+      if (Math.abs(local.x) <= sprite.texture.width / 2 && Math.abs(local.y) <= sprite.texture.height / 2) {
+        return layer.stamps[i].id;
+      }
+    }
+    return null;
+  }
+
+  stampCorners(id: string): Point[] | null {
+    const sprite = this.sprites.get(id);
+    if (!sprite) return null;
+    const w = sprite.texture.width / 2;
+    const h = sprite.texture.height / 2;
+    return [
+      { x: -w, y: -h },
+      { x: w, y: -h },
+      { x: w, y: h },
+      { x: -w, y: h },
+    ].map((corner) => this.root.toLocal(corner, sprite));
+  }
+
+  // Moves sprites without touching the map, for live feedback while a drag is still undecided.
+  offsetStamps(layer: Layer, ids: ReadonlySet<string>, offset: Point) {
+    for (const stamp of layer.stamps) {
+      if (ids.has(stamp.id)) this.sprites.get(stamp.id)?.position.set(stamp.x + offset.x, stamp.y + offset.y);
     }
   }
 
