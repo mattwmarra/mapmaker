@@ -1,0 +1,201 @@
+<script lang="ts">
+  import type { LightShape } from "$lib/map/document";
+  import NumberField from "$lib/ui/NumberField.svelte";
+  import { shadowChange, type LightSettings } from "./light";
+
+  interface Props {
+    light: LightSettings;
+    // Whether the bar shows a selected light rather than the settings for the next one.
+    editing: boolean;
+    cellSize: number;
+    // done is false while a field is being scrubbed, so a selected light can preview the change.
+    onchange: (changes: Partial<LightSettings>, done: boolean) => void;
+  }
+
+  let { light, editing, cellSize, onchange }: Props = $props();
+
+  const shapes: { id: LightShape; label: string }[] = [
+    { id: "circle", label: "Circle: drag from the center out to the edge" },
+    { id: "line", label: "Line: drag from one end to the other" },
+    { id: "cone", label: "Cone: drag from the source toward where it points" },
+    { id: "gradient", label: "Gradient: drag from full strength to none" },
+  ];
+
+  const percent = (fraction: number) => Math.round(fraction * 100);
+</script>
+
+{#snippet shapeIcon(shape: LightShape)}
+  <svg viewBox="0 0 16 16">
+    {#if shape === "circle"}
+      <circle cx="8" cy="8" r="5.5" />
+    {:else if shape === "line"}
+      <rect x="2" y="5.5" width="12" height="5" rx="2.5" />
+    {:else if shape === "cone"}
+      <path d="M3 8 13.5 3.5v9Z" />
+    {:else}
+      <path d="M2.5 3v10M13.5 3v10M5 8h6M9 6l2 2-2 2" />
+    {/if}
+  </svg>
+{/snippet}
+
+<div class="light-bar" class:editing title={editing ? "Editing the selected light. Esc to deselect." : undefined}>
+  <div class="group">
+    {#each shapes as shape (shape.id)}
+      <button
+        class="shape"
+        class:on={light.shape === shape.id}
+        title={shape.label}
+        aria-pressed={light.shape === shape.id}
+        onclick={() => onchange({ shape: shape.id }, true)}
+      >
+        {@render shapeIcon(shape.id)}
+      </button>
+    {/each}
+  </div>
+
+  <div class="group">
+    <button class:on={!light.shadow} aria-pressed={!light.shadow} onclick={() => onchange(shadowChange(light, false), true)}>
+      Light
+    </button>
+    <button class:on={light.shadow} aria-pressed={light.shadow} onclick={() => onchange(shadowChange(light, true), true)}>
+      Shadow
+    </button>
+  </div>
+
+  <div class="field">
+    <input
+      type="color"
+      value={light.color}
+      title="Color"
+      oninput={(e) => onchange({ color: e.currentTarget.value }, false)}
+      onchange={(e) => onchange({ color: e.currentTarget.value }, true)}
+    />
+  </div>
+
+  <div class="field" title="How strong the light or shadow is at its source">
+    <span>Intensity</span>
+    <NumberField
+      value={percent(light.intensity)}
+      min={0}
+      max={100}
+      oninput={(v) => onchange({ intensity: v / 100 }, false)}
+      onchange={(v) => onchange({ intensity: v / 100 }, true)}
+    />
+    <span class="unit">%</span>
+  </div>
+
+  <div class="field" title="How much of its reach the light spends fading out">
+    <span>Softness</span>
+    <NumberField
+      value={percent(light.softness)}
+      min={0}
+      max={100}
+      oninput={(v) => onchange({ softness: v / 100 }, false)}
+      onchange={(v) => onchange({ softness: v / 100 }, true)}
+    />
+    <span class="unit">%</span>
+  </div>
+
+  {#if light.shape === "cone"}
+    <div class="field" title="The cone's full angle">
+      <span>Spread</span>
+      <NumberField
+        value={Math.round(light.spread)}
+        min={1}
+        max={359}
+        oninput={(v) => onchange({ spread: v }, false)}
+        onchange={(v) => onchange({ spread: v }, true)}
+      />
+      <span class="unit">°</span>
+    </div>
+  {:else if light.shape === "line"}
+    <div class="field" title="How far the light reaches to either side of the line">
+      <span>Width</span>
+      <NumberField
+        value={light.width / cellSize}
+        min={0.25}
+        max={32}
+        step={0.25}
+        logarithmic
+        oninput={(v) => onchange({ width: v * cellSize }, false)}
+        onchange={(v) => onchange({ width: v * cellSize }, true)}
+      />
+      <span class="unit">sq</span>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .light-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .group,
+  .field {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    box-sizing: border-box;
+  }
+
+  .light-bar.editing .group,
+  .light-bar.editing .field {
+    border-color: #d9a441;
+  }
+
+  .field {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .field :global(input:not([type="color"])) {
+    width: 44px;
+    padding: 2px 4px;
+  }
+
+  .group button {
+    height: 100%;
+    padding: 0 8px;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .group button.on {
+    background: #d9a441;
+    color: #1b1d22;
+  }
+
+  .shape {
+    display: grid;
+    place-items: center;
+    width: 30px;
+  }
+
+  .shape svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+  }
+
+  input[type="color"] {
+    width: 34px;
+    height: 20px;
+    padding: 0;
+    background: none;
+    border: none;
+  }
+
+  .unit {
+    opacity: 0.6;
+  }
+</style>

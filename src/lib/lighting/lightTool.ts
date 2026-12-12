@@ -1,0 +1,225 @@
+import { Graphics } from "pixi.js";
+import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
+import type { Point } from "$lib/canvas/viewport";
+import type { Selection } from "$lib/edit/selection";
+import { addLights, updateLights, type LightProps } from "$lib/map/commands";
+import { lightingLayer, type Light } from "$lib/map/document";
+import type { Editor } from "$lib/map/editor";
+import { createLight, lightContains, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
+
+const ACCENT = 0xd9a441;
+// Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
+const HANDLE_SIZE = 8;
+const HANDLE_REACH = 10;
+// A press that moves less than this, in screen pixels, places a light of the default size.
+const CLICK_SLOP = 6;
+const DEFAULT_REACH_SQUARES = 3;
+
+type Handle = "start" | "end" | "width" | "spread";
+
+type Gesture =
+  | { kind: "create"; from: Point; light: Light }
+  | { kind: "handle"; handle: Handle; original: Light }
+  | { kind: "move"; from: Point; original: Light };
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const direction = (light: Light) => Math.atan2(light.y2 - light.y1, light.x2 - light.x1);
+const along = (from: Point, angle: number, length: number) => ({
+  x: from.x + Math.cos(angle) * length,
+  y: from.y + Math.sin(angle) * length,
+});
+
+// Knobs for the settings a shape has beyond its two points: a line's width and a cone's spread.
+function extraHandle(light: Light): { handle: Handle; at: Point } | null {
+  if (light.shape === "line") {
+    const middle = { x: (light.x1 + light.x2) / 2, y: (light.y1 + light.y2) / 2 };
+    return { handle: "width", at: along(middle, direction(light) - Math.PI / 2, light.width) };
+  }
+  if (light.shape === "cone") {
+    const edge = direction(light) + (light.spread * Math.PI) / 360;
+    return { handle: "spread", at: along(lightStart(light), edge, lightReach(light)) };
+  }
+  return null;
+}
+
+function outline(g: Graphics, light: Light) {
+  const start = lightStart(light);
+  const end = lightEnd(light);
+  const angle = direction(light);
+  switch (light.shape) {
+    case "circle":
+      g.circle(start.x, start.y, lightReach(light));
+      break;
+    case "cone": {
+      const half = (light.spread * Math.PI) / 360;
+      g.moveTo(start.x, start.y).arc(start.x, start.y, lightReach(light), angle - half, angle + half).closePath();
+      break;
+    }
+    case "line": {
+      const side = along(end, angle + Math.PI / 2, light.width);
+      g.moveTo(side.x - end.x + start.x, side.y - end.y + start.y)
+        .lineTo(side.x, side.y)
+        .arc(end.x, end.y, light.width, angle + Math.PI / 2, angle - Math.PI / 2, true)
+        .arc(start.x, start.y, light.width, angle - Math.PI / 2, angle - (3 * Math.PI) / 2, true)
+        .closePath();
+      break;
+    }
+    case "gradient":
+      g.moveTo(start.x, start.y).lineTo(end.x, end.y);
+      for (const at of [start, end]) {
+        const a = along(at, angle + Math.PI / 2, lightReach(light) / 2);
+        const b = along(at, angle - Math.PI / 2, lightReach(light) / 2);
+        g.moveTo(a.x, a.y).lineTo(b.x, b.y);
+      }
+  }
+}
+
+export function createLightTool(editor: Editor, layerId: string, selection: Selection, settings: LightSettings): CanvasTool {
+  const outlines = new Graphics();
+  let context: CanvasContext;
+  let gesture: Gesture | null = null;
+  let unsubscribe: (() => void)[] = [];
+
+  const layer = () => lightingLayer(editor.map, layerId);
+  const px = () => 1 / context.zoom();
+  const selected = () => layer().lights.find((l) => selection.ids.has(l.id)) ?? null;
+
+  function handleAt(point: Point): Handle | null {
+    const light = selected();
+    if (!light) return null;
+    const reach = HANDLE_REACH * px();
+    const extra = extraHandle(light);
+    if (extra && distance(point, extra.at) <= reach) return extra.handle;
+    if (distance(point, lightEnd(light)) <= reach) return "end";
+    if (distance(point, lightStart(light)) <= reach) return "start";
+    return null;
+  }
+
+  // Searches from the top, so the light drawn last is the one you get.
+  function lightAt(point: Point) {
+    const lights = layer().lights;
+    for (let i = lights.length - 1; i >= 0; i--) {
+      if (lightContains(lights[i], point)) return lights[i];
+    }
+    return null;
+  }
+
+  function draw() {
+    outlines.clear();
+    const light = selected();
+    for (const other of layer().lights) {
+      if (other === light) continue;
+      outline(outlines, other);
+      outlines.stroke({ color: 0xffffff, width: 1, alpha: 0.35, pixelLine: true });
+    }
+    if (!light) return;
+    outline(outlines, light);
+    outlines.stroke({ color: ACCENT, width: 1, pixelLine: true });
+    const size = HANDLE_SIZE * px();
+    for (const at of [lightStart(light), lightEnd(light)]) {
+      outlines.rect(at.x - size / 2, at.y - size / 2, size, size);
+    }
+    outlines.fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
+    const extra = extraHandle(light);
+    if (extra) {
+      outlines.circle(extra.at.x, extra.at.y, size / 2 + px()).fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
+    }
+  }
+
+  function previewChange(id: string, changes: Partial<LightProps>) {
+    editor.preview(updateLights(layerId, new Map([[id, changes]])));
+  }
+
+  function dragHandle(handle: Handle, original: Light, point: Point) {
+    switch (handle) {
+      case "start":
+        return previewChange(original.id, { x1: point.x, y1: point.y });
+      case "end":
+        return previewChange(original.id, { x2: point.x, y2: point.y });
+      case "width": {
+        const middle = { x: (original.x1 + original.x2) / 2, y: (original.y1 + original.y2) / 2 };
+        return previewChange(original.id, { width: Math.max(distance(middle, point), px()) });
+      }
+      case "spread": {
+        const turn = Math.atan2(point.y - original.y1, point.x - original.x1) - direction(original);
+        const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+        return previewChange(original.id, { spread: Math.max(1, Math.min(359, (off * 360) / Math.PI)) });
+      }
+    }
+  }
+
+  return {
+    attach(canvas) {
+      context = canvas;
+      context.overlay.addChild(outlines);
+      unsubscribe = [
+        editor.subscribe(() => {
+          selection.retain(new Set(layer().lights.map((l) => l.id)));
+          draw();
+        }),
+        selection.subscribe(draw),
+      ];
+    },
+    detach() {
+      this.up();
+      for (const stop of unsubscribe) stop();
+      outlines.destroy();
+    },
+    down(point) {
+      const handle = handleAt(point);
+      const light = selected();
+      if (handle && light) {
+        gesture = { kind: "handle", handle, original: { ...light } };
+        return;
+      }
+      const hit = lightAt(point);
+      if (hit) {
+        selection.set([hit.id]);
+        gesture = { kind: "move", from: point, original: { ...hit } };
+        return;
+      }
+      const created = createLight(settings, point, point);
+      selection.set([]);
+      gesture = { kind: "create", from: point, light: created };
+    },
+    move(point) {
+      if (!gesture) {
+        context.setCursor(handleAt(point) ? "pointer" : lightAt(point) ? "move" : "crosshair");
+        return;
+      }
+      switch (gesture.kind) {
+        case "create":
+          gesture.light = { ...gesture.light, x2: point.x, y2: point.y };
+          editor.preview(addLights(layerId, [gesture.light]));
+          break;
+        case "handle":
+          dragHandle(gesture.handle, gesture.original, point);
+          break;
+        case "move": {
+          const dx = point.x - gesture.from.x;
+          const dy = point.y - gesture.from.y;
+          const { id, x1, y1, x2, y2 } = gesture.original;
+          previewChange(id, { x1: x1 + dx, y1: y1 + dy, x2: x2 + dx, y2: y2 + dy });
+        }
+      }
+    },
+    up() {
+      const finished = gesture;
+      gesture = null;
+      if (finished?.kind === "create") {
+        let { light } = finished;
+        if (distance(finished.from, lightEnd(light)) < CLICK_SLOP * px()) {
+          const reach = DEFAULT_REACH_SQUARES * editor.map.cellSize;
+          light = { ...light, x2: light.x1 + reach, y2: light.y1 };
+          editor.preview(addLights(layerId, [light]));
+        }
+        editor.commitPreview();
+        selection.set([light.id]);
+        return;
+      }
+      editor.commitPreview();
+    },
+    leave() {},
+    viewChanged: draw,
+  };
+}

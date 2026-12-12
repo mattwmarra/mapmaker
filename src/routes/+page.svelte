@@ -15,8 +15,11 @@
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
-  import { removeStamps, updateStamps } from "$lib/map/commands";
-  import { createMap, type MapDocument } from "$lib/map/document";
+  import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
+  import LightBar from "$lib/lighting/LightBar.svelte";
+  import { createLightTool } from "$lib/lighting/lightTool";
+  import { addLayer, removeLights, removeStamps, updateLights, updateStamps } from "$lib/map/commands";
+  import { createLightingLayer, createMap, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
@@ -33,6 +36,7 @@
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
+  const lightSelection = new Selection();
   const groups = new GroupLibrary();
   const brush = new Brush();
   let picked = $state<Pick | null>(null);
@@ -48,22 +52,33 @@
   let placeScale = $state(1);
   let scatter = $state(defaultScatter());
   let showScatterPreview = $state(true);
+  let lightSettings = $state(defaultLightSettings());
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
     $editor.map.layers.some((l) => l.id === chosenLayerId) ? chosenLayerId : ($editor.map.layers.at(-1)?.id ?? null),
   );
+  const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
   const layerUsable = $derived.by(() => {
     const layer = $editor.map.layers.find((l) => l.id === layerId);
     return layer !== undefined && layer.visible && !layer.locked;
   });
-  // Holding Ctrl borrows Edit mode for quick changes without leaving the current mode.
-  const activeMode = $derived<Mode>(ctrlHeld ? "edit" : mode);
+  // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
+  const activeMode = $derived<Mode>(ctrlHeld && mode !== "light" ? "edit" : mode);
   const editing = $derived(activeMode === "edit");
-  const hasSelection = $derived(editing && $selection.ids.size > 0);
+  const lighting = $derived(activeMode === "light");
+  const hasSelection = $derived(editing ? $selection.ids.size > 0 : lighting && $lightSelection.ids.size > 0);
+  // A copy, because edits change the light in place and Svelte only sees a new value as a change.
+  const selectedLight = $derived.by(() => {
+    const layer = $editor.map.layers.find((l) => l.id === layerId);
+    const light = lighting && layer?.kind === "lighting" ? layer.lights.find((l) => $lightSelection.ids.has(l.id)) : undefined;
+    return light ? { ...light } : null;
+  });
   const tool = $derived.by(() => {
     if (!layerId || !layerUsable) return null;
+    if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
+    if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
@@ -107,7 +122,7 @@
     "separator",
     { label: "Select All", shortcut: shortcut("A"), disabled: !editing, action: selectAll },
     { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
-    { label: "Flip", shortcut: "F", disabled: !hasSelection, action: flipSelection },
+    { label: "Flip", shortcut: "F", disabled: !editing || !hasSelection, action: flipSelection },
     "separator",
     {
       label: "Group Selected Assets",
@@ -119,7 +134,44 @@
 
   function pick(next: Pick) {
     picked = next;
-    if (mode === "edit") mode = "place";
+    if (mode === "edit" || mode === "light") chooseMode("place");
+  }
+
+  const topmost = (kind: Layer["kind"]) => editor.map.layers.findLast((l) => l.kind === kind);
+
+  // Light mode works on a lighting layer and every other mode on a stamp layer, so changing one follows the other.
+  function chooseMode(next: Mode) {
+    const kind = next === "light" ? "lighting" : "stamps";
+    if (layerKind !== kind) {
+      let layer = topmost(kind);
+      if (!layer && kind === "lighting") {
+        layer = createLightingLayer("Lighting");
+        editor.run(addLayer(layer, editor.map.layers.length));
+      }
+      if (layer) chosenLayerId = layer.id;
+    }
+    mode = next;
+  }
+
+  function activateLayer(id: string) {
+    chosenLayerId = id;
+    const kind = editor.map.layers.find((l) => l.id === id)?.kind;
+    if (kind === "lighting" && mode !== "light") {
+      if (mode === "edit") modeBeforeEdit = "place";
+      mode = "light";
+    } else if (kind === "stamps" && mode === "light") {
+      mode = "place";
+    }
+  }
+
+  // With a light selected the bar edits it; otherwise it sets up the next light drawn.
+  function changeLight(changes: Partial<LightSettings>, done: boolean) {
+    if (!selectedLight || !layerId) {
+      lightSettings = { ...lightSettings, ...changes };
+      return;
+    }
+    editor.preview(updateLights(layerId, new Map([[selectedLight.id, changes]])));
+    if (done) editor.commitPreview();
   }
 
   function groupSelectedAssets() {
@@ -148,7 +200,9 @@
   }
 
   function deleteSelection() {
-    if (layerId && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
+    if (!layerId) return;
+    if (lighting && lightSelection.ids.size) editor.run(removeLights(layerId, [...lightSelection.ids]));
+    else if (editing && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
   }
 
   function flipSelection() {
@@ -182,20 +236,21 @@
     if (event.key === "Tab") {
       event.preventDefault();
       if (event.shiftKey) snapping = !snapping;
-      else if (mode === "edit") mode = modeBeforeEdit;
+      else if (mode === "edit") chooseMode(modeBeforeEdit);
       else {
         modeBeforeEdit = mode;
-        mode = "edit";
+        chooseMode("edit");
       }
     } else if (activeMode === "scatter" && (event.key === "[" || event.key === "]")) {
       brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
+      else if (lighting) lightSelection.set([]);
       else {
         picked = null;
         groups.activeId = null;
       }
-    } else if (editing && (event.key === "Delete" || event.key === "Backspace")) {
+    } else if ((editing || lighting) && (event.key === "Delete" || event.key === "Backspace")) {
       deleteSelection();
     } else if (editing && event.key.toLowerCase() === "f") {
       flipSelection();
@@ -218,12 +273,19 @@
       <ViewportHeader
         mode={activeMode}
         {snapping}
-        onmode={(m) => (mode = m)}
+        onmode={chooseMode}
         onsnapping={(on) => (snapping = on)}
       >
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
+        {:else if lighting}
+          <LightBar
+            light={selectedLight ?? lightSettings}
+            editing={selectedLight !== null}
+            cellSize={$editor.map.cellSize}
+            onchange={changeLight}
+          />
         {/if}
       </ViewportHeader>
       <GridMenu {editor} />
@@ -240,7 +302,7 @@
       {/if}
     </div>
     <div class="sidebar">
-      <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={(id) => (chosenLayerId = id)} />
+      <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={activateLayer} />
       {#if editing && layerId && layerUsable}
         <SelectionPanel {editor} {selection} {layerId} />
       {/if}
