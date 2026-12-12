@@ -56,7 +56,7 @@
 <style>
   .tree {
     flex: none;
-    height: 160px;
+    height: 120px;
     min-height: 60px;
     margin: 0;
     padding: 2px 0;

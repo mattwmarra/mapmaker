@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { message } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { isPack, librarySources, packTags, type PackTags } from "$lib/assets/library";
   import type { GroupLibrary } from "./groupLibrary.svelte";
+  import { tagGroups } from "./tagGroups";
 
   interface Props {
     library: GroupLibrary;
@@ -67,14 +67,10 @@
     else checked.add(tag);
   }
 
-  async function addGroups() {
-    const tags = found?.tags.filter((t) => checked.has(t.name)) ?? [];
-    const added = library.addNamed(tags);
-    if (added < tags.length) {
-      await message(`${tags.length - added} of these tags already have a group with the same name and were skipped.`, {
-        title: "Some groups already exist",
-      });
-    }
+  function addGroups() {
+    if (!found) return;
+    const tags = found.tags.filter((t) => checked.has(t.name));
+    library.addAll(tagGroups(library.groups, found.sets, tags));
     onclose();
   }
 </script>
@@ -92,7 +88,7 @@
           <option value={path}>{packName(path)}</option>
         {/each}
       </select>
-      <p class="hint">Each tag you pick becomes an asset group. Large groups take a while to load when picked.</p>
+      <p class="hint">Each tag you pick becomes an asset group inside a group for its set. Large groups take a while to load when picked.</p>
       <ul>
         {#if error}
           <li class="hint">{error}</li>

@@ -125,7 +125,7 @@
       return;
     }
     librarySources().then((sources) => {
-      if (picked?.groupId === group.id) picked = groupPick(group, sources);
+      if (picked?.groupId === group.id) picked = groupPick(group, all, sources);
     });
   });
 

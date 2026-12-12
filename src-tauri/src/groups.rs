@@ -18,6 +18,9 @@ pub struct GroupMember {
 pub struct AssetGroup {
     id: String,
     name: String,
+    // Groups saved before sub-groups existed have no parent.
+    #[serde(default)]
+    parent_id: Option<String>,
     members: Vec<GroupMember>,
 }
 
@@ -72,6 +75,7 @@ mod tests {
         let trees = AssetGroup {
             id: "trees".into(),
             name: "Favorite trees".into(),
+            parent_id: None,
             members: vec![GroupMember { path: "C:/assets/oak.png".into(), weight: 2.0 }],
         };
         AssetGroups::load(path.clone()).replace(vec![trees]).unwrap();
@@ -86,5 +90,16 @@ mod tests {
     fn starts_empty_without_a_file() {
         let dir = tempfile::tempdir().unwrap();
         assert!(AssetGroups::load(dir.path().join("groups.json")).list().is_empty());
+    }
+
+    #[test]
+    fn loads_groups_saved_before_sub_groups_as_top_level_groups() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("groups.json");
+        fs::write(&path, r#"[{"id":"trees","name":"Trees","members":[]}]"#).unwrap();
+
+        let loaded = AssetGroups::load(path).list();
+
+        assert_eq!(loaded[0].parent_id, None);
     }
 }

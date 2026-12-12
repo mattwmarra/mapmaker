@@ -1,5 +1,5 @@
 import { message } from "@tauri-apps/plugin-dialog";
-import { createGroup, loadGroups, saveGroups, type AssetGroup } from "./groups";
+import { createGroup, loadGroups, moveGroup, saveGroups, subtree, type AssetGroup, type DropPlace } from "./groups";
 
 export class GroupLibrary {
   groups = $state.raw<AssetGroup[]>([]);
@@ -10,20 +10,19 @@ export class GroupLibrary {
     this.groups = await loadGroups();
   }
 
-  add(paths: string[]) {
-    const group = createGroup(`Asset Group ${this.groups.length + 1}`, paths);
+  add(paths: string[], parentId: string | null = null) {
+    const group = createGroup(`Asset Group ${this.groups.length + 1}`, paths, parentId);
     this.replace([...this.groups, group]);
     this.activeId = group.id;
     return group;
   }
 
-  // Groups whose names are taken are skipped, so importing the same tags twice adds nothing.
-  addNamed(named: { name: string; paths: string[] }[]) {
-    const added = named
-      .filter((n) => !this.groups.some((g) => g.name === n.name))
-      .map((n) => createGroup(n.name, n.paths));
-    this.replace([...this.groups, ...added]);
-    return added.length;
+  addAll(groups: AssetGroup[]) {
+    this.replace([...this.groups, ...groups]);
+  }
+
+  move(id: string, targetId: string | null, place: DropPlace) {
+    this.replace(moveGroup(this.groups, id, targetId, place));
   }
 
   update(group: AssetGroup) {
@@ -31,7 +30,8 @@ export class GroupLibrary {
   }
 
   remove(id: string) {
-    this.replace(this.groups.filter((g) => g.id !== id));
+    const removed = subtree(this.groups, id);
+    this.replace(this.groups.filter((g) => !removed.includes(g)));
   }
 
   private replace(groups: AssetGroup[]) {
