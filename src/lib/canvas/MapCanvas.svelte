@@ -7,7 +7,16 @@
   import type { CanvasTool } from "./tool";
   import { fitToScreen, screenToWorld, zoomAt, type Point, type Viewport } from "./viewport";
 
-  let { editor, tool }: { editor: Editor; tool: CanvasTool | null } = $props();
+  interface Props {
+    editor: Editor;
+    tool: CanvasTool | null;
+    onthumbnails: (thumbnails: Map<string, string>) => void;
+  }
+
+  let { editor, tool, onthumbnails }: Props = $props();
+
+  const THUMBNAIL_PIXELS = 96;
+  const THUMBNAIL_DELAY_MS = 300;
 
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
@@ -37,6 +46,26 @@
     let spaceHeld = false;
     let destroyed = false;
     let unsubscribe = () => {};
+    let thumbnailTimer = 0;
+
+    // Waits for edits to settle, so thumbnails cost nothing during a drag or a run of placements.
+    function scheduleThumbnails() {
+      window.clearTimeout(thumbnailTimer);
+      thumbnailTimer = window.setTimeout(renderThumbnails, THUMBNAIL_DELAY_MS);
+    }
+
+    async function renderThumbnails() {
+      const { map } = editor;
+      const resolution = THUMBNAIL_PIXELS / Math.max(map.width, map.height);
+      // Every texture is made before the first await, while the scene still matches this map.
+      const textures = map.layers.map((layer) => [layer.id, scene.thumbnail(app.renderer, layer, map, resolution)] as const);
+      const thumbnails: [string, string][] = [];
+      for (const [id, texture] of textures) {
+        if (!destroyed) thumbnails.push([id, await app.renderer.extract.base64(texture)]);
+        texture.destroy(true);
+      }
+      if (!destroyed) onthumbnails(new Map(thumbnails));
+    }
 
     function applyView() {
       world.position.set(view.x, view.y);
@@ -54,6 +83,7 @@
       const { map } = editor;
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
       scene.sync(map);
+      scheduleThumbnails();
       // A different map object means a file was opened, so frame the new map.
       if (map !== shownMap) {
         shownMap = map;
@@ -114,6 +144,7 @@
       }
       world.addChild(background, scene.root, overlay);
       app.stage.addChild(world);
+      scene.onTextureLoad = scheduleThumbnails;
       unsubscribe = editor.subscribe(drawMap);
       ready = true;
     });
@@ -128,6 +159,7 @@
 
     return () => {
       destroyed = true;
+      window.clearTimeout(thumbnailTimer);
       unsubscribe();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);

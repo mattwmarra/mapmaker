@@ -1,4 +1,4 @@
-import { AlphaFilter, Assets, Container, Sprite, Texture } from "pixi.js";
+import { AlphaFilter, Assets, Container, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import type { BlendMode, Layer, MapDocument, Stamp } from "$lib/map/document";
@@ -46,6 +46,7 @@ export class MapScene {
   readonly root = new Container({ sortableChildren: true });
   private layers = new Map<string, LayerView>();
   private sprites = new Map<string, Sprite>();
+  onTextureLoad = () => {};
 
   sync(map: MapDocument) {
     const liveLayers = new Set<string>();
@@ -89,6 +90,24 @@ export class MapScene {
     }
   }
 
+  // Thumbnails show a layer's contents plainly, like Photoshop's, whatever its visibility, opacity or blend mode.
+  thumbnail(renderer: Renderer, layer: Layer, map: MapDocument, resolution: number) {
+    const view = this.layers.get(layer.id);
+    if (!view) throw new Error(`No layer view for ${layer.id}`);
+    const { container } = view;
+    container.visible = true;
+    container.filters = [];
+    container.blendMode = "normal";
+    container.alpha = 1;
+    const texture = renderer.generateTexture({
+      target: container,
+      frame: new Rectangle(0, 0, map.width, map.height),
+      resolution,
+    });
+    applyLayer(view, layer);
+    return texture;
+  }
+
   // Searches from the top of the stack, so the stamp you can see is the one you get.
   stampAt(layer: Layer, point: Point) {
     for (let i = layer.stamps.length - 1; i >= 0; i--) {
@@ -118,7 +137,9 @@ export class MapScene {
   private createSprite(asset: string) {
     const sprite = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
     Assets.load<Texture>(assetUrl(asset)).then((texture) => {
-      if (!sprite.destroyed) sprite.texture = texture;
+      if (sprite.destroyed) return;
+      sprite.texture = texture;
+      this.onTextureLoad();
     });
     return sprite;
   }

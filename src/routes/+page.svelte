@@ -25,6 +25,7 @@
   let ctrlHeld = $state(false);
   let creatingMap = $state(false);
   let chosenLayerId = $state<string | null>(null);
+  let thumbnails = $state.raw(new Map<string, string>());
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -137,11 +138,11 @@
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
     <div class="workspace">
-      <MapCanvas {editor} {tool} />
+      <MapCanvas {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
       <ModeSelector mode={activeMode} onmode={(m) => (mode = m)} />
     </div>
     <div class="sidebar">
-      <LayerPanel {editor} activeLayerId={layerId} onactivate={(id) => (chosenLayerId = id)} />
+      <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={(id) => (chosenLayerId = id)} />
       {#if editing && layerId && layerUsable}
         <SelectionPanel {editor} {selection} {layerId} />
       {/if}
