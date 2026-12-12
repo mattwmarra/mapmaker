@@ -13,6 +13,7 @@
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
+  import ModeSelector from "$lib/ui/ModeSelector.svelte";
   import type { Mode } from "$lib/ui/modes";
   import TopBar from "$lib/ui/TopBar.svelte";
 
@@ -124,10 +125,11 @@
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={() => (ctrlHeld = false)} />
 
 <main>
-  <TopBar {editor} mode={activeMode} onmode={(m) => (mode = m)} {fileMenu} {editMenu} />
+  <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
     <div class="workspace">
       <MapCanvas {editor} {tool} />
+      <ModeSelector mode={activeMode} onmode={(m) => (mode = m)} />
     </div>
     <div class="sidebar">
       {#if editing && layerId}
