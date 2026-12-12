@@ -1,6 +1,5 @@
-import { message } from "@tauri-apps/plugin-dialog";
-import { Assets, Sprite, Texture } from "pixi.js";
-import { assetUrl, importAsset } from "$lib/assets/library";
+import { Sprite, Texture } from "pixi.js";
+import { loadPick } from "$lib/assets/loadPick";
 import { drawAsset, type Pick } from "$lib/assets/pick";
 import type { CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
@@ -11,22 +10,12 @@ import { createStamp, stampScale } from "./stamp";
 
 export function createStampTool(editor: Editor, pick: Pick, layerId: string, snap: boolean): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
-  const loaded = new Map<string, { key: string; texture: Texture }>();
   let next = drawAsset(pick);
   let pointer: Point | null = null;
   // Loads can finish after the tool is swapped out, when the preview sprite is already destroyed.
   let attached = true;
-
-  // Importing on pick rather than on click means the first click places immediately.
-  Promise.allSettled(
-    pick.assets.map(async ({ path }) => {
-      const key = await importAsset(path);
-      loaded.set(path, { key, texture: await Assets.load<Texture>(assetUrl(key)) });
-      if (attached && path === next.path) showNext();
-    }),
-  ).then((results) => {
-    const failed = results.find((r) => r.status === "rejected");
-    if (failed) message(String(failed.reason), { title: "Could not load asset", kind: "error" });
+  const loaded = loadPick(pick, (path) => {
+    if (attached && path === next.path) showNext();
   });
 
   const scale = () => stampScale(editor.map.cellSize, next.pixelsPerCell);
