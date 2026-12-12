@@ -10,10 +10,11 @@ export class GroupLibrary {
     this.groups = await loadGroups();
   }
 
-  add(name: string) {
-    const group = createGroup(name);
+  add(paths: string[]) {
+    const group = createGroup(`Group ${this.groups.length + 1}`, paths);
     this.replace([...this.groups, group]);
     this.activeId = group.id;
+    return group;
   }
 
   update(group: AssetGroup) {

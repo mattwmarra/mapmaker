@@ -32,7 +32,7 @@
 <section>
   <header>
     <h2>Groups</h2>
-    <button class="icon" onclick={() => library.add(`Group ${library.groups.length + 1}`)} title="New group">
+    <button class="icon" onclick={() => library.add([])} title="New group">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
   </header>

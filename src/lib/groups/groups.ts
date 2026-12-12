@@ -18,8 +18,8 @@ export const loadGroups = () => invoke<AssetGroup[]>("asset_groups");
 
 export const saveGroups = (groups: AssetGroup[]) => invoke<void>("save_asset_groups", { groups });
 
-export function createGroup(name: string): AssetGroup {
-  return { id: newId(), name, members: [] };
+export function createGroup(name: string, paths: string[]): AssetGroup {
+  return { id: newId(), name, members: paths.map((path) => ({ path, weight: 1 })) };
 }
 
 export function toggleMember(group: AssetGroup, path: string): AssetGroup {

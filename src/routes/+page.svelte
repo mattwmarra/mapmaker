@@ -89,11 +89,24 @@
     { label: "Select All", shortcut: shortcut("A"), disabled: !editing, action: selectAll },
     { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
     { label: "Flip", shortcut: "F", disabled: !hasSelection, action: flipSelection },
+    "separator",
+    {
+      label: "Group Selected Assets",
+      shortcut: shortcut("G"),
+      disabled: !picked || picked.groupId !== null || picked.assets.length === 0,
+      action: groupSelectedAssets,
+    },
   ]);
 
   function pick(next: Pick) {
     picked = next;
     mode = "place";
+  }
+
+  function groupSelectedAssets() {
+    if (!picked || picked.groupId || picked.assets.length === 0) return;
+    const group = groups.add(picked.assets.map((a) => a.path));
+    picked = { ...picked, groupId: group.id };
   }
 
   function toggleGroupMember(path: string) {
@@ -140,6 +153,7 @@
       else if (key === "o") openMap(editor);
       else if (key === "s") saveMap(editor, event.shiftKey);
       else if (key === "a" && editing) selectAll();
+      else if (key === "g") groupSelectedAssets();
       else return;
       event.preventDefault();
       return;
