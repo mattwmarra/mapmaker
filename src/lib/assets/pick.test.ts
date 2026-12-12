@@ -29,6 +29,10 @@ describe("sourceFor", () => {
     expect(sourceFor("C:\\assets\\forest\\trees\\oak.png", sources)?.pixelsPerCell).toBe(256);
   });
 
+  it("matches paths that spell the folder with forward slashes", () => {
+    expect(sourceFor("C:/assets/forest\\trees\\oak.png", sources)?.pixelsPerCell).toBe(256);
+  });
+
   it("finds nothing once the folder is gone from the library", () => {
     expect(sourceFor("D:\\elsewhere\\oak.png", sources)).toBeUndefined();
   });

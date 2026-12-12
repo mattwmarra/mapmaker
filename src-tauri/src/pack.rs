@@ -217,16 +217,19 @@ pub fn is_pack(path: &Path) -> bool {
 pub struct Packs(Arc<Mutex<HashMap<PathBuf, Arc<Pack>>>>);
 
 impl Packs {
+    // Opened by its canonical path, the same one the library keeps, so asset paths built from the pack match the
+    // library's however the caller spelled the path.
     pub fn get(&self, path: &Path) -> io::Result<Arc<Pack>> {
-        let modified = fs::metadata(path)?.modified()?;
+        let path = dunce::canonicalize(path)?;
+        let modified = fs::metadata(&path)?.modified()?;
         let mut packs = self.0.lock().unwrap();
-        if let Some(pack) = packs.get(path)
+        if let Some(pack) = packs.get(&path)
             && pack.modified == modified
         {
             return Ok(pack.clone());
         }
-        let pack = Arc::new(Pack::open(path)?);
-        packs.insert(path.to_path_buf(), pack.clone());
+        let pack = Arc::new(Pack::open(&path)?);
+        packs.insert(path, pack.clone());
         Ok(pack)
     }
 }

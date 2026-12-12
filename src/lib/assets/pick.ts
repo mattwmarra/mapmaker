@@ -12,8 +12,12 @@ export interface Pick {
   assets: PickedAsset[];
 }
 
+const forwardSlashes = (path: string) => path.replaceAll("\\", "/");
+
+// Windows takes either slash, so the same folder can be spelled both ways.
 export function sourceFor(path: string, sources: Source[]) {
-  return sources.find((s) => path.startsWith(s.path) && /^[\\/]/.test(path.slice(s.path.length)));
+  const asset = forwardSlashes(path);
+  return sources.find((s) => asset.startsWith(`${forwardSlashes(s.path)}/`));
 }
 
 export function drawAsset(pick: Pick, random = Math.random) {
