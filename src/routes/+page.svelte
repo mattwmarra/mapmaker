@@ -20,6 +20,8 @@
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
+  import { defaultScatter } from "$lib/scatter/scatter";
+  import ScatterBar from "$lib/scatter/ScatterBar.svelte";
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import { createStampTool } from "$lib/stamps/stampTool";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
@@ -43,6 +45,7 @@
   let snapping = $state(true);
   // How big new stamps land, relative to their natural size of one image square per map square.
   let placeScale = $state(1);
+  let scatter = $state(defaultScatter());
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -60,11 +63,12 @@
   const tool = $derived.by(() => {
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
-    if (!picked || picked.assets.length === 0) return null;
+    const usablePick = picked && picked.assets.length > 0 ? picked : null;
+    // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
-      return createBrushTool(editor, brush, createScatterPainter(editor, picked, layerId, placeScale));
+      return createBrushTool(editor, brush, createScatterPainter(editor, usablePick, layerId, placeScale, scatter));
     }
-    return createStampTool(editor, picked, layerId, snapping, placeScale);
+    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale) : null;
   });
   const groupMarks = $derived(
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
@@ -216,6 +220,7 @@
       >
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
+          <ScatterBar bind:settings={scatter} />
         {/if}
       </ViewportHeader>
       <GridMenu {editor} />
