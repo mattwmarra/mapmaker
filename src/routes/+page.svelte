@@ -41,6 +41,8 @@
   let chosenLayerId = $state<string | null>(null);
   let thumbnails = $state.raw(new Map<string, string>());
   let snapping = $state(true);
+  // How big new stamps land, relative to their natural size of one image square per map square.
+  let placeScale = $state(1);
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -59,8 +61,10 @@
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     if (!picked || picked.assets.length === 0) return null;
-    if (activeMode === "scatter") return createBrushTool(editor, brush, createScatterPainter(editor, picked, layerId));
-    return createStampTool(editor, picked, layerId, snapping);
+    if (activeMode === "scatter") {
+      return createBrushTool(editor, brush, createScatterPainter(editor, picked, layerId, placeScale));
+    }
+    return createStampTool(editor, picked, layerId, snapping, placeScale);
   });
   const groupMarks = $derived(
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
@@ -227,7 +231,14 @@
         onpick={pick}
         onstopplacing={() => (picked = null)}
       />
-      <AssetBrowser {picked} onpick={pick} group={groupMarks} ontogglemember={toggleGroupMember} />
+      <AssetBrowser
+        {picked}
+        onpick={pick}
+        group={groupMarks}
+        ontogglemember={toggleGroupMember}
+        scale={placeScale}
+        onscale={(s) => (placeScale = s)}
+      />
     </div>
   </div>
 </main>

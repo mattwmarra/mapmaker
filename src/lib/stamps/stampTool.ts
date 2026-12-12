@@ -8,7 +8,13 @@ import { addStamps } from "$lib/map/commands";
 import type { Editor } from "$lib/map/editor";
 import { createStamp, stampScale } from "./stamp";
 
-export function createStampTool(editor: Editor, pick: Pick, layerId: string, snap: boolean): CanvasTool {
+export function createStampTool(
+  editor: Editor,
+  pick: Pick,
+  layerId: string,
+  snap: boolean,
+  placeScale: number,
+): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
   let next = drawAsset(pick);
   let pointer: Point | null = null;
@@ -18,7 +24,7 @@ export function createStampTool(editor: Editor, pick: Pick, layerId: string, sna
     if (attached && path === next.path) showNext();
   });
 
-  const scale = () => stampScale(editor.map.cellSize, next.pixelsPerCell);
+  const scale = () => stampScale(editor.map.cellSize, next.pixelsPerCell) * placeScale;
 
   function placeAt(point: Point) {
     if (!snap) return point;

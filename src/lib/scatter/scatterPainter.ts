@@ -7,7 +7,7 @@ import type { Editor } from "$lib/map/editor";
 import { createStamp, stampScale } from "$lib/stamps/stamp";
 import { pointInCircle } from "./scatter";
 
-export function createScatterPainter(editor: Editor, pick: Pick, layerId: string): BrushPainter {
+export function createScatterPainter(editor: Editor, pick: Pick, layerId: string, placeScale: number): BrushPainter {
   const loaded = loadPick(pick);
   let stroke: Stamp[] = [];
 
@@ -22,7 +22,7 @@ export function createScatterPainter(editor: Editor, pick: Pick, layerId: string
       const drawn = drawAsset(pick);
       const asset = loaded.get(drawn.path);
       if (!asset) return;
-      const scale = stampScale(editor.map.cellSize, drawn.pixelsPerCell);
+      const scale = stampScale(editor.map.cellSize, drawn.pixelsPerCell) * placeScale;
       stroke.push(createStamp(asset.key, pointInCircle(at, radius), scale));
       editor.preview(addStamps(layerId, [...stroke]));
     },
