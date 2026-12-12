@@ -1,14 +1,11 @@
 <script lang="ts">
   import { Application, Container, Graphics } from "pixi.js";
+  import type { Editor } from "$lib/map/editor";
+  import type { MapDocument } from "$lib/map/document";
   import { onMount } from "svelte";
   import { fitToScreen, zoomAt, type Viewport } from "./viewport";
 
-  interface Props {
-    width: number;
-    height: number;
-  }
-
-  let { width, height }: Props = $props();
+  let { editor }: { editor: Editor } = $props();
 
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
@@ -16,14 +13,28 @@
   onMount(() => {
     const app = new Application();
     const world = new Container();
+    const background = new Graphics();
+    let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: { x: number; y: number } | null = null;
     let spaceHeld = false;
     let destroyed = false;
+    let unsubscribe = () => {};
 
     function applyView() {
       world.position.set(view.x, view.y);
       world.scale.set(view.zoom);
+    }
+
+    function drawMap() {
+      const { map } = editor;
+      background.clear().rect(0, 0, map.width, map.height).fill(map.background);
+      // A different map object means a file was opened, so frame the new map.
+      if (map !== shownMap) {
+        shownMap = map;
+        view = fitToScreen(map.width, map.height, host.clientWidth, host.clientHeight);
+        applyView();
+      }
     }
 
     function onWheel(event: WheelEvent) {
@@ -62,10 +73,9 @@
         app.destroy();
         return;
       }
-      world.addChild(new Graphics().rect(0, 0, width, height).fill("#e8e1d3"));
+      world.addChild(background);
       app.stage.addChild(world);
-      view = fitToScreen(width, height, host.clientWidth, host.clientHeight);
-      applyView();
+      unsubscribe = editor.subscribe(drawMap);
     });
 
     host.addEventListener("wheel", onWheel, { passive: false });
@@ -77,6 +87,7 @@
 
     return () => {
       destroyed = true;
+      unsubscribe();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       if (app.renderer) app.destroy();
