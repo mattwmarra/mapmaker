@@ -1,22 +1,34 @@
 <script lang="ts">
-  import { Application, Container, Graphics } from "pixi.js";
-  import type { Editor } from "$lib/map/editor";
-  import type { MapDocument } from "$lib/map/document";
+  import { Application, Assets, Container, Graphics } from "pixi.js";
   import { onMount } from "svelte";
-  import { fitToScreen, zoomAt, type Viewport } from "./viewport";
+  import type { MapDocument } from "$lib/map/document";
+  import type { Editor } from "$lib/map/editor";
+  import { MapScene } from "./scene";
+  import type { CanvasTool } from "./tool";
+  import { fitToScreen, screenToWorld, zoomAt, type Point, type Viewport } from "./viewport";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, tool }: { editor: Editor; tool: CanvasTool | null } = $props();
 
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
+  const overlay = new Container();
+  let ready = $state(false);
+
+  $effect(() => {
+    if (!ready || !tool) return;
+    const active = tool;
+    active.attach(overlay);
+    return () => active.detach();
+  });
 
   onMount(() => {
     const app = new Application();
     const world = new Container();
     const background = new Graphics();
+    const scene = new MapScene();
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
-    let panFrom: { x: number; y: number } | null = null;
+    let panFrom: Point | null = null;
     let spaceHeld = false;
     let destroyed = false;
     let unsubscribe = () => {};
@@ -26,9 +38,15 @@
       world.scale.set(view.zoom);
     }
 
+    function mapPoint(event: PointerEvent | WheelEvent): Point {
+      const rect = host.getBoundingClientRect();
+      return screenToWorld(view, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    }
+
     function drawMap() {
       const { map } = editor;
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
+      scene.sync(map);
       // A different map object means a file was opened, so frame the new map.
       if (map !== shownMap) {
         shownMap = map;
@@ -39,26 +57,33 @@
 
     function onWheel(event: WheelEvent) {
       event.preventDefault();
+      const rect = host.getBoundingClientRect();
       const factor = Math.exp(-event.deltaY * 0.0015);
-      view = zoomAt(view, { x: event.offsetX, y: event.offsetY }, factor);
+      view = zoomAt(view, { x: event.clientX - rect.left, y: event.clientY - rect.top }, factor);
       applyView();
     }
 
     function onPointerDown(event: PointerEvent) {
       const isPan = event.button === 1 || (event.button === 0 && spaceHeld);
-      if (!isPan) return;
-      panFrom = { x: event.clientX, y: event.clientY };
-      host.setPointerCapture(event.pointerId);
+      if (isPan) {
+        panFrom = { x: event.clientX, y: event.clientY };
+        host.setPointerCapture(event.pointerId);
+      } else if (event.button === 0) {
+        tool?.down(mapPoint(event));
+      }
     }
 
     function onPointerMove(event: PointerEvent) {
-      if (!panFrom) return;
-      view = { ...view, x: view.x + event.clientX - panFrom.x, y: view.y + event.clientY - panFrom.y };
-      panFrom = { x: event.clientX, y: event.clientY };
-      applyView();
+      if (panFrom) {
+        view = { ...view, x: view.x + event.clientX - panFrom.x, y: view.y + event.clientY - panFrom.y };
+        panFrom = { x: event.clientX, y: event.clientY };
+        applyView();
+      }
+      tool?.move(mapPoint(event));
     }
 
     function onPointerUp(event: PointerEvent) {
+      if (!panFrom) return;
       panFrom = null;
       host.releasePointerCapture(event.pointerId);
     }
@@ -67,21 +92,26 @@
       if (event.code === "Space") spaceHeld = event.type === "keydown";
     }
 
+    // Asset images come from a Tauri custom protocol, which web workers cannot be relied on to reach.
+    Assets.setPreferences({ preferWorkers: false });
+
     // init is async, so the component can unmount before it resolves.
     app.init({ canvas, resizeTo: host, background: "#1b1d22", antialias: true, preference: "webgl" }).then(() => {
       if (destroyed) {
         app.destroy();
         return;
       }
-      world.addChild(background);
+      world.addChild(background, scene.root, overlay);
       app.stage.addChild(world);
       unsubscribe = editor.subscribe(drawMap);
+      ready = true;
     });
 
     host.addEventListener("wheel", onWheel, { passive: false });
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
+    host.addEventListener("pointerleave", () => tool?.leave());
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
 

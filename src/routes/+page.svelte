@@ -1,17 +1,20 @@
 <script lang="ts">
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
-  import type { LibraryAsset } from "$lib/assets/library";
+  import type { PickedAsset } from "$lib/assets/library";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { createMap } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { openMap, saveMap } from "$lib/map/file";
+  import { createStampTool } from "$lib/stamps/stampTool";
   import TopBar from "$lib/ui/TopBar.svelte";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
-  let selectedAsset = $state<LibraryAsset | null>(null);
+  let picked = $state<PickedAsset | null>(null);
+  const tool = $derived(picked ? createStampTool(editor, picked) : null);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    if (event.key === "Escape") picked = null;
     if (!(event.ctrlKey || event.metaKey)) return;
     const key = event.key.toLowerCase();
     if ((key === "z" && event.shiftKey) || key === "y") editor.redo();
@@ -29,9 +32,9 @@
   <TopBar {editor} />
   <div class="body">
     <div class="workspace">
-      <MapCanvas {editor} />
+      <MapCanvas {editor} {tool} />
     </div>
-    <AssetBrowser bind:selected={selectedAsset} />
+    <AssetBrowser bind:picked />
   </div>
 </main>
 

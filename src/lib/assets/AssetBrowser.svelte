@@ -10,10 +10,11 @@
     removeLibrarySource,
     scanLibrarySource,
     type LibraryAsset,
+    type PickedAsset,
     type Source,
   } from "./library";
 
-  let { selected = $bindable() }: { selected: LibraryAsset | null } = $props();
+  let { picked = $bindable() }: { picked: PickedAsset | null } = $props();
 
   // Raw state, because proxying thousands of scan results buys nothing: the list is replaced, never edited.
   let sources = $state.raw<Source[]>([]);
@@ -64,6 +65,11 @@
   async function setPixelsPerCell(pixelsPerCell: number) {
     if (!source) return;
     sources = await addLibrarySource(source.path, pixelsPerCell);
+    if (picked?.sourcePath === source.path) picked = { ...picked, pixelsPerCell };
+  }
+
+  function pick(asset: LibraryAsset) {
+    if (source) picked = { asset, sourcePath: source.path, pixelsPerCell: source.pixelsPerCell };
   }
 
   async function removeFolder() {
@@ -113,7 +119,7 @@
     <p class="error">{error}</p>
   {/if}
 
-  <AssetGrid assets={shown} bind:selected />
+  <AssetGrid assets={shown} selectedPath={picked?.asset.path ?? null} onselect={pick} />
 </aside>
 
 <style>

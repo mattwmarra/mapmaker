@@ -4,10 +4,11 @@
 
   interface Props {
     assets: LibraryAsset[];
-    selected: LibraryAsset | null;
+    selectedPath: string | null;
+    onselect: (asset: LibraryAsset) => void;
   }
 
-  let { assets, selected = $bindable() }: Props = $props();
+  let { assets, selectedPath, onselect }: Props = $props();
 
   const cell = 84;
   let width = $state(0);
@@ -31,11 +32,11 @@
       {@const index = rows.first * columns + i}
       <button
         class="cell"
-        class:selected={selected?.path === asset.path}
+        class:selected={selectedPath === asset.path}
         style:left="{(index % columns) * cell}px"
         style:top="{Math.floor(index / columns) * cell}px"
         title={asset.name}
-        onclick={() => (selected = asset)}
+        onclick={() => onselect(asset)}
       >
         <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
       </button>
