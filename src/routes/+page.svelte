@@ -143,7 +143,8 @@
   }
 
   function selectAll() {
-    selection.set(editor.map.layers.find((l) => l.id === layerId)?.stamps.map((s) => s.id) ?? []);
+    const layer = editor.map.layers.find((l) => l.id === layerId);
+    if (layer?.kind === "stamps") selection.set(layer.stamps.map((s) => s.id));
   }
 
   function deleteSelection() {

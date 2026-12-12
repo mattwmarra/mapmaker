@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { addLayer, moveLayer, removeLayer, updateLayer, type LayerProps } from "$lib/map/commands";
-  import { createLayer, type BlendMode } from "$lib/map/document";
+  import { addLayer, moveLayer, removeLayer, setAmbient, updateLayer, type LayerProps } from "$lib/map/commands";
+  import { createLightingLayer, createStampLayer, type BlendMode, type Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import NumberField from "$lib/ui/NumberField.svelte";
 
@@ -26,7 +26,11 @@
 
   // The map stores layers bottom to top; the panel lists them top to bottom like every layer stack.
   const rows = $derived($editor.map.layers.map((layer, index) => ({ layer, index })).reverse());
-  const active = $derived($editor.map.layers.find((l) => l.id === activeLayerId));
+  // A copy, because edits change the layer in place and Svelte only sees a new value as a change.
+  const active = $derived.by(() => {
+    const layer = $editor.map.layers.find((l) => l.id === activeLayerId);
+    return layer && { ...layer };
+  });
   const activeIndex = $derived($editor.map.layers.findIndex((l) => l.id === activeLayerId));
   const aspect = $derived($editor.map.width / $editor.map.height);
 
@@ -34,10 +38,13 @@
     editor.run(updateLayer(id, changes));
   }
 
-  function add() {
-    const layer = createLayer(`Layer ${editor.map.layers.length + 1}`);
+  function add(layer: Layer) {
     editor.run(addLayer(layer, activeIndex + 1));
     onactivate(layer.id);
+  }
+
+  function previewAmbient(color: string) {
+    if (active) editor.preview(setAmbient(active.id, color));
   }
 
   function remove() {
@@ -134,6 +141,18 @@
     >
       {@render lockIcon()}
     </button>
+    {#if active?.kind === "lighting"}
+      <span class="label ambient" title="The light map's color where no light reaches">Ambient:</span>
+      <input
+        type="color"
+        value={active.ambient}
+        oninput={(e) => previewAmbient(e.currentTarget.value)}
+        onchange={(e) => {
+          previewAmbient(e.currentTarget.value);
+          editor.commitPreview();
+        }}
+      />
+    {/if}
   </div>
 
   <ul>
@@ -195,8 +214,14 @@
   </ul>
 
   <footer>
-    <button class="icon" onclick={add} title="New layer">
+    <button class="icon" onclick={() => add(createStampLayer(`Layer ${editor.map.layers.length + 1}`))} title="New layer">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
+    </button>
+    <button class="icon" onclick={() => add(createLightingLayer("Lighting"))} title="New lighting layer">
+      <svg viewBox="0 0 16 16">
+        <path d="M8 2a4 4 0 0 0-2.4 7.2c.5.4.9 1 .9 1.6V12h3v-1.2c0-.6.4-1.2.9-1.6A4 4 0 0 0 8 2Z" />
+        <path d="M6.5 14h3" />
+      </svg>
     </button>
     <button class="icon" onclick={remove} disabled={$editor.map.layers.length <= 1 || !active} title="Delete layer">
       <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
@@ -233,6 +258,19 @@
 
   .label {
     opacity: 0.6;
+  }
+
+  .ambient {
+    margin-left: auto;
+  }
+
+  input[type="color"] {
+    width: 40px;
+    height: 24px;
+    padding: 0 2px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 4px;
   }
 
   select {

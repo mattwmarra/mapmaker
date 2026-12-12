@@ -3,7 +3,7 @@ import { loadPick, type LoadedAsset } from "$lib/assets/loadPick";
 import { drawAsset, type Pick } from "$lib/assets/pick";
 import type { Point } from "$lib/canvas/viewport";
 import { addStamps, removeStamps } from "$lib/map/commands";
-import type { Stamp } from "$lib/map/document";
+import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createStamp, stampScale } from "$lib/stamps/stamp";
 import { roundRandomly, scatterPoints, variation, type ScatterSettings } from "./scatter";
@@ -21,11 +21,7 @@ export function createScatterPainter(
   let erased = new Set<string>();
   let firstDab = true;
 
-  function layer() {
-    const found = editor.map.layers.find((l) => l.id === layerId);
-    if (!found) throw new Error(`No layer with id ${layerId}`);
-    return found;
-  }
+  const layer = () => stampLayer(editor.map, layerId);
 
   // The whole stroke so far is re-previewed on each dab, so it lands as one undo step on release.
   function scatterAt(at: Point, radius: number) {

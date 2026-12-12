@@ -1,7 +1,9 @@
-import { AlphaFilter, Assets, Container, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
+import { AlphaFilter, Assets, Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
-import type { BlendMode, Layer, MapDocument, Stamp } from "$lib/map/document";
+import { LightMesh } from "$lib/lighting/lightMesh";
+import type { Rect } from "$lib/edit/box";
+import type { BlendMode, Layer, LightingLayer, MapDocument, Stamp, StampLayer } from "$lib/map/document";
 import type { Point } from "./viewport";
 
 // Pixi draws these through a back-buffer shader that already blends the layer's stamps as one group.
@@ -10,6 +12,8 @@ const ADVANCED_BLEND_MODES = new Set<BlendMode>(["overlay", "darken", "lighten"]
 interface LayerView {
   container: Container;
   filter: AlphaFilter;
+  // Lighting layers only: the light map's base color, under every light.
+  ambient?: Graphics;
 }
 
 function applyStamp(sprite: Sprite, stamp: Stamp) {
@@ -46,11 +50,14 @@ export class MapScene {
   readonly root = new Container({ sortableChildren: true });
   private layers = new Map<string, LayerView>();
   private sprites = new Map<string, Sprite>();
+  private lights = new Map<string, LightMesh>();
+  private lastMap: MapDocument | null = null;
   onTextureLoad = () => {};
 
   sync(map: MapDocument) {
+    this.lastMap = map;
     const liveLayers = new Set<string>();
-    const liveStamps = new Set<string>();
+    const liveItems = new Set<string>();
 
     map.layers.forEach((layer, layerIndex) => {
       liveLayers.add(layer.id);
@@ -60,33 +67,84 @@ export class MapScene {
         this.layers.set(layer.id, view);
         this.root.addChild(view.container);
       }
-      const { container } = view;
-      container.zIndex = layerIndex;
+      view.container.zIndex = layerIndex;
       applyLayer(view, layer);
-
-      layer.stamps.forEach((stamp, stampIndex) => {
-        liveStamps.add(stamp.id);
-        let sprite = this.sprites.get(stamp.id);
-        if (!sprite) {
-          sprite = this.createSprite(stamp.asset);
-          this.sprites.set(stamp.id, sprite);
-        }
-        if (sprite.parent !== container) container.addChild(sprite);
-        sprite.zIndex = stampIndex;
-        applyStamp(sprite, stamp);
-      });
+      if (layer.kind === "stamps") this.syncStamps(view.container, layer, liveItems);
+      else this.syncLights(view, layer, liveItems);
     });
+    this.fitLightMaps(map);
 
     for (const [id, sprite] of this.sprites) {
-      if (liveStamps.has(id)) continue;
+      if (liveItems.has(id)) continue;
       sprite.destroy();
       this.sprites.delete(id);
+    }
+    for (const [id, light] of this.lights) {
+      if (liveItems.has(id)) continue;
+      light.destroy();
+      this.lights.delete(id);
     }
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
       view.container.destroy();
       view.filter.destroy();
       this.layers.delete(id);
+    }
+  }
+
+  private syncStamps(container: Container, layer: StampLayer, live: Set<string>) {
+    layer.stamps.forEach((stamp, index) => {
+      live.add(stamp.id);
+      let sprite = this.sprites.get(stamp.id);
+      if (!sprite) {
+        sprite = this.createSprite(stamp.asset);
+        this.sprites.set(stamp.id, sprite);
+      }
+      if (sprite.parent !== container) container.addChild(sprite);
+      sprite.zIndex = index;
+      applyStamp(sprite, stamp);
+    });
+  }
+
+  private syncLights(view: LayerView, layer: LightingLayer, live: Set<string>) {
+    if (!view.ambient) {
+      view.ambient = new Graphics({ zIndex: -1 });
+      view.container.addChild(view.ambient);
+    }
+    layer.lights.forEach((light, index) => {
+      live.add(light.id);
+      let lightMesh = this.lights.get(light.id);
+      if (!lightMesh) {
+        lightMesh = new LightMesh();
+        this.lights.set(light.id, lightMesh);
+      }
+      if (lightMesh.mesh.parent !== view.container) view.container.addChild(lightMesh.mesh);
+      lightMesh.mesh.zIndex = index;
+    });
+  }
+
+  // Covers the map and any stamps hanging past its edge, and no more, so the empty canvas around the map stays unlit.
+  private lightArea(map: MapDocument): Rect {
+    let [minX, minY, maxX, maxY] = [0, 0, map.width, map.height];
+    for (const layer of map.layers) {
+      const view = this.layers.get(layer.id);
+      if (layer.kind !== "stamps" || !view) continue;
+      const bounds = view.container.getLocalBounds();
+      minX = Math.min(minX, bounds.minX);
+      minY = Math.min(minY, bounds.minY);
+      maxX = Math.max(maxX, bounds.maxX);
+      maxY = Math.max(maxY, bounds.maxY);
+    }
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  }
+
+  private fitLightMaps(map: MapDocument) {
+    const lighting = map.layers.filter((l) => l.kind === "lighting");
+    if (lighting.length === 0) return;
+    const area = this.lightArea(map);
+    for (const layer of lighting) {
+      this.layers.get(layer.id)?.ambient?.clear().rect(area.x, area.y, area.width, area.height).fill(layer.ambient);
+      for (const light of layer.lights) this.lights.get(light.id)?.update(light, area);
     }
   }
 
@@ -109,7 +167,7 @@ export class MapScene {
   }
 
   // Searches from the top of the stack, so the stamp you can see is the one you get.
-  stampAt(layer: Layer, point: Point) {
+  stampAt(layer: StampLayer, point: Point) {
     for (let i = layer.stamps.length - 1; i >= 0; i--) {
       const sprite = this.sprites.get(layer.stamps[i].id);
       if (!sprite) continue;
@@ -139,6 +197,8 @@ export class MapScene {
     Assets.load<Texture>(assetUrl(asset)).then((texture) => {
       if (sprite.destroyed) return;
       sprite.texture = texture;
+      // A stamp's size is only known once its image loads, and it may turn out to hang past the light map.
+      if (this.lastMap) this.fitLightMaps(this.lastMap);
       this.onTextureLoad();
     });
     return sprite;

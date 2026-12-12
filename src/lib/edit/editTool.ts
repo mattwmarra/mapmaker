@@ -3,7 +3,7 @@ import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
 import { updateStamps } from "$lib/map/commands";
-import type { Stamp } from "$lib/map/document";
+import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { rectBetween, rectTouches, type Rect } from "./box";
 import { selectedStamps, type Selection } from "./selection";
@@ -50,11 +50,7 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
   let gesture: Gesture | null = null;
   let unsubscribe: (() => void)[] = [];
 
-  function layer() {
-    const found = editor.map.layers.find((l) => l.id === layerId);
-    if (!found) throw new Error(`No layer with id ${layerId}`);
-    return found;
-  }
+  const layer = () => stampLayer(editor.map, layerId);
 
   // Copies, because previews change the live stamps that every frame of the drag is measured from.
   function selectionSnapshot() {

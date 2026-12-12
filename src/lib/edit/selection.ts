@@ -38,5 +38,6 @@ export class Selection {
 }
 
 export function selectedStamps(map: MapDocument, layerId: string, ids: ReadonlySet<string>) {
-  return map.layers.find((l) => l.id === layerId)?.stamps.filter((s) => ids.has(s.id)) ?? [];
+  const layer = map.layers.find((l) => l.id === layerId);
+  return layer?.kind === "stamps" ? layer.stamps.filter((s) => ids.has(s.id)) : [];
 }

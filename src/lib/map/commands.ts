@@ -1,4 +1,4 @@
-import type { Grid, Layer, MapDocument, Stamp } from "./document";
+import { lightingLayer, stampLayer, type Grid, type Layer, type Light, type MapDocument, type Stamp } from "./document";
 
 export interface Command {
   apply(map: MapDocument): void;
@@ -7,6 +7,7 @@ export interface Command {
 
 export type LayerProps = Pick<Layer, "name" | "blendMode" | "opacity" | "visible" | "locked">;
 export type StampProps = Omit<Stamp, "id" | "asset">;
+export type LightProps = Omit<Light, "id">;
 
 function findLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
@@ -81,54 +82,81 @@ export function updateLayer(layerId: string, changes: Partial<LayerProps>): Comm
   };
 }
 
-export function addStamps(layerId: string, stamps: Stamp[]): Command {
-  const ids = new Set(stamps.map((s) => s.id));
+export function setAmbient(layerId: string, ambient: string): Command {
+  let previous: string;
   return {
-    apply: (map) => findLayer(map, layerId).stamps.push(...stamps),
+    apply: (map) => {
+      const layer = lightingLayer(map, layerId);
+      previous = layer.ambient;
+      layer.ambient = ambient;
+    },
     revert: (map) => {
-      const layer = findLayer(map, layerId);
-      layer.stamps = layer.stamps.filter((s) => !ids.has(s.id));
+      lightingLayer(map, layerId).ambient = previous;
     },
   };
 }
 
-export function removeStamps(layerId: string, stampIds: string[]): Command {
-  const ids = new Set(stampIds);
-  let removed: { index: number; stamp: Stamp }[];
+// Stamps and lights are both kept in stacking order on their layer, so the same edits work for either.
+function addItems<T>(list: (map: MapDocument) => T[], items: T[]): Command {
   return {
+    apply: (map) => list(map).push(...items),
+    revert: (map) => list(map).splice(-items.length),
+  };
+}
+
+function removeItems<T extends { id: string }>(list: (map: MapDocument) => T[], itemIds: string[]): Command {
+  const ids = new Set(itemIds);
+  let removed: { index: number; item: T }[];
+  return {
+    // Compacts in place, so erasing from a layer of thousands of stamps stays one pass.
     apply: (map) => {
-      const layer = findLayer(map, layerId);
+      const items = list(map);
       removed = [];
-      layer.stamps.forEach((stamp, index) => {
-        if (ids.has(stamp.id)) removed.push({ index, stamp });
+      let kept = 0;
+      items.forEach((item, index) => {
+        if (ids.has(item.id)) removed.push({ index, item });
+        else items[kept++] = item;
       });
-      layer.stamps = layer.stamps.filter((s) => !ids.has(s.id));
+      items.length = kept;
     },
     // Ascending order means each index is already correct by the time it is reinserted.
     revert: (map) => {
-      const layer = findLayer(map, layerId);
-      for (const { index, stamp } of removed) layer.stamps.splice(index, 0, stamp);
+      const items = list(map);
+      for (const { index, item } of removed) items.splice(index, 0, item);
     },
   };
 }
 
-export function updateStamps(layerId: string, changes: Map<string, Partial<StampProps>>): Command {
-  let previous: Map<string, Partial<StampProps>>;
+function updateItems<T extends { id: string }>(list: (map: MapDocument) => T[], changes: Map<string, Partial<T>>): Command {
+  let previous: Map<string, Partial<T>>;
   return {
     apply: (map) => {
       previous = new Map();
-      for (const stamp of findLayer(map, layerId).stamps) {
-        const change = changes.get(stamp.id);
+      for (const item of list(map)) {
+        const change = changes.get(item.id);
         if (!change) continue;
-        previous.set(stamp.id, pick(stamp, Object.keys(change) as (keyof StampProps)[]));
-        Object.assign(stamp, change);
+        previous.set(item.id, pick(item, Object.keys(change) as (keyof T)[]));
+        Object.assign(item, change);
       }
     },
     revert: (map) => {
-      for (const stamp of findLayer(map, layerId).stamps) {
-        const before = previous.get(stamp.id);
-        if (before) Object.assign(stamp, before);
+      for (const item of list(map)) {
+        const before = previous.get(item.id);
+        if (before) Object.assign(item, before);
       }
     },
   };
 }
+
+const stampsOf = (layerId: string) => (map: MapDocument) => stampLayer(map, layerId).stamps;
+const lightsOf = (layerId: string) => (map: MapDocument) => lightingLayer(map, layerId).lights;
+
+export const addStamps = (layerId: string, stamps: Stamp[]) => addItems(stampsOf(layerId), stamps);
+export const removeStamps = (layerId: string, ids: string[]) => removeItems(stampsOf(layerId), ids);
+export const updateStamps = (layerId: string, changes: Map<string, Partial<StampProps>>) =>
+  updateItems<Stamp>(stampsOf(layerId), changes);
+
+export const addLights = (layerId: string, lights: Light[]) => addItems(lightsOf(layerId), lights);
+export const removeLights = (layerId: string, ids: string[]) => removeItems(lightsOf(layerId), ids);
+export const updateLights = (layerId: string, changes: Map<string, Partial<LightProps>>) =>
+  updateItems<Light>(lightsOf(layerId), changes);

@@ -12,15 +12,52 @@ export interface Stamp {
   opacity: number;
 }
 
-export interface Layer {
+export type LightShape = "circle" | "line" | "cone" | "gradient";
+
+// Every shape is set by two points: a circle's center and edge, a line's ends, a cone's origin and tip,
+// and a gradient's full-strength start and faded end.
+export interface Light {
+  id: string;
+  shape: LightShape;
+  // Shadows darken the light map instead of brightening it.
+  shadow: boolean;
+  color: string;
+  intensity: number;
+  // Share of the reach over which the light fades out.
+  softness: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  // How far a line light reaches to either side, in map pixels.
+  width: number;
+  // A cone's full angle, in degrees.
+  spread: number;
+}
+
+interface LayerBase {
   id: string;
   name: string;
   blendMode: BlendMode;
   opacity: number;
   visible: boolean;
   locked: boolean;
+}
+
+export interface StampLayer extends LayerBase {
+  kind: "stamps";
   stamps: Stamp[];
 }
+
+// Draws a light map: the ambient color everywhere, brightened by lights and darkened by shadows.
+// Multiplying it over the layers below lights the map without washing out its colors.
+export interface LightingLayer extends LayerBase {
+  kind: "lighting";
+  ambient: string;
+  lights: Light[];
+}
+
+export type Layer = StampLayer | LightingLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -54,8 +91,22 @@ export function newId() {
   return crypto.randomUUID();
 }
 
-export function createLayer(name: string): Layer {
-  return { id: newId(), name, blendMode: "normal", opacity: 1, visible: true, locked: false, stamps: [] };
+export function createStampLayer(name: string): StampLayer {
+  return { id: newId(), kind: "stamps", name, blendMode: "normal", opacity: 1, visible: true, locked: false, stamps: [] };
+}
+
+export function createLightingLayer(name: string): LightingLayer {
+  return {
+    id: newId(),
+    kind: "lighting",
+    name,
+    blendMode: "multiply",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    ambient: "#3c4258",
+    lights: [],
+  };
 }
 
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
@@ -67,12 +118,25 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     cellSize,
     background: "#e8e1d3",
     grid: defaultGrid(),
-    layers: [createLayer("Ground")],
+    layers: [createStampLayer("Ground")],
   };
 }
 
+export function stampLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "stamps") throw new Error(`No stamp layer with id ${id}`);
+  return layer;
+}
+
+export function lightingLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "lighting") throw new Error(`No lighting layer with id ${id}`);
+  return layer;
+}
+
 export function usedAssets(map: MapDocument) {
-  return [...new Set(map.layers.flatMap((layer) => layer.stamps.map((stamp) => stamp.asset)))];
+  const stamps = map.layers.flatMap((layer) => (layer.kind === "stamps" ? layer.stamps : []));
+  return [...new Set(stamps.map((stamp) => stamp.asset))];
 }
 
 export function parseMap(json: string): MapDocument {
@@ -80,5 +144,7 @@ export function parseMap(json: string): MapDocument {
   if (map.version !== 1) throw new Error(`Unsupported map version: ${map.version}`);
   // Maps saved before grid settings existed open with the defaults.
   map.grid ??= defaultGrid();
+  // Maps saved before lighting layers existed hold only stamp layers.
+  for (const layer of map.layers) layer.kind ??= "stamps";
   return map;
 }

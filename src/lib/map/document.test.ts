@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLayer, createMap, parseMap, usedAssets } from "./document";
+import { createLightingLayer, createMap, createStampLayer, parseMap, usedAssets, type StampLayer } from "./document";
 
 describe("parseMap", () => {
   it("reads back a serialized map", () => {
@@ -14,6 +14,13 @@ describe("parseMap", () => {
     expect(parseMap(JSON.stringify(older)).grid).toEqual(grid);
   });
 
+  it("treats layers saved before lighting layers existed as stamp layers", () => {
+    const map = createMap("Crypt", 20, 15);
+    const { kind, ...older } = map.layers[0];
+
+    expect(parseMap(JSON.stringify({ ...map, layers: [older] })).layers[0].kind).toBe(kind);
+  });
+
   it("rejects maps from an unknown format version", () => {
     expect(() => parseMap('{"version": 7}')).toThrow("Unsupported map version: 7");
   });
@@ -22,10 +29,11 @@ describe("parseMap", () => {
 describe("usedAssets", () => {
   it("lists each asset placed anywhere on the map once", () => {
     const map = createMap("Crypt", 10, 10);
-    map.layers.push(createLayer("Props"));
+    const props = createStampLayer("Props");
+    map.layers.push(props, createLightingLayer("Lighting"));
     const place = (asset: string) => ({ id: asset, asset, x: 0, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1 });
-    map.layers[0].stamps = [place("rug.png"), place("tree.png")];
-    map.layers[1].stamps = [place("tree.png")];
+    (map.layers[0] as StampLayer).stamps = [place("rug.png"), place("tree.png")];
+    props.stamps = [place("tree.png")];
 
     expect(usedAssets(map)).toEqual(["rug.png", "tree.png"]);
   });
