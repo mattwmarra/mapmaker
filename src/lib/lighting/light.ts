@@ -1,3 +1,4 @@
+import { distanceToSegment } from "$lib/canvas/geometry";
 import type { Point } from "$lib/canvas/viewport";
 import type { Rect } from "$lib/edit/box";
 import { newId, type Light } from "$lib/map/document";
@@ -25,14 +26,6 @@ export function createLight(settings: LightSettings, from: Point, to: Point): Li
 export const lightStart = (light: Light): Point => ({ x: light.x1, y: light.y1 });
 export const lightEnd = (light: Light): Point => ({ x: light.x2, y: light.y2 });
 export const lightReach = (light: Light) => Math.hypot(light.x2 - light.x1, light.y2 - light.y1);
-
-export function distanceToSegment(p: Point, a: Point, b: Point) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared));
-  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
-}
 
 // A gradient lights everything before its start too, so it covers the light map's whole area.
 export function lightBounds(light: Light, area: Rect): Rect {
