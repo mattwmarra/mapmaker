@@ -9,11 +9,22 @@
     step?: number;
     // For sizes, where a fixed step is too coarse at the small end and too slow at the large end.
     logarithmic?: boolean;
+    // Narrows a stepped value further, for fields that only accept some values in their range.
+    constrain?: (value: number) => number;
     oninput?: (value: number) => void;
     onchange: (value: number) => void;
   }
 
-  let { value, min = -Infinity, max = Infinity, step = 1, logarithmic = false, oninput, onchange }: Props = $props();
+  let {
+    value,
+    min = -Infinity,
+    max = Infinity,
+    step = 1,
+    logarithmic = false,
+    constrain = (v) => v,
+    oninput,
+    onchange,
+  }: Props = $props();
 
   const DRAG_THRESHOLD = 3;
 
@@ -40,7 +51,7 @@
     drag.lastX = event.clientX;
     if (!drag.moved && Math.abs(drag.total) < DRAG_THRESHOLD) return;
     drag.moved = true;
-    preview = (logarithmic ? scrubbedLog : scrubbed)(drag.start, drag.total, range);
+    preview = constrain((logarithmic ? scrubbedLog : scrubbed)(drag.start, drag.total, range));
     oninput?.(preview);
   }
 
@@ -66,7 +77,7 @@
     // Show the stored value again; if the edit changes it, the new value arrives through props.
     input.value = text;
     if (typed === "" || Number.isNaN(Number(typed))) return;
-    const next = snap(Number(typed), range);
+    const next = constrain(snap(Number(typed), range));
     if (next !== value) onchange(next);
   }
 
