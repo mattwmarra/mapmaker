@@ -11,8 +11,9 @@
   let open = $state(false);
   let root: HTMLElement;
 
-  const map = $derived($editor.map);
-  const grid = $derived(map.grid);
+  // Copies, because the editor changes the map in place and an unchanged object would not refresh the window.
+  const grid = $derived({ ...$editor.map.grid });
+  const map = $derived({ ...$editor.map });
   const squares = (pixels: number) => Number((pixels / map.cellSize).toFixed(2));
 
   function previewGrid(changes: Partial<Grid>) {
@@ -59,6 +60,7 @@
         <span>Square size</span>
         <NumberField
           value={map.cellSize}
+          logarithmic
           min={16}
           max={1024}
           oninput={(v) => editor.preview(setCellSize(v))}
@@ -75,6 +77,7 @@
         <span>Line weight</span>
         <NumberField
           value={grid.weight}
+          logarithmic
           min={0.5}
           max={64}
           step={0.5}
@@ -89,6 +92,7 @@
           <span>{grid.style === "dashed" ? "Dash" : "Dot"} spacing</span>
           <NumberField
             value={grid.spacing}
+            logarithmic
             min={2}
             max={1024}
             oninput={(v) => previewGrid({ spacing: v })}

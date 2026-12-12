@@ -30,7 +30,8 @@ uniform float uCellSize;
 uniform float uWeight;
 uniform float uSpacing;
 uniform float uStyle;
-uniform vec4 uColor;
+// Not uColor: Pixi's mesh pipe binds its own uColor for the mesh tint, which would replace ours.
+uniform vec4 uLineColor;
 
 float distanceToLine(float coord) {
   return abs(coord - uCellSize * floor(coord / uCellSize + 0.5));
@@ -61,8 +62,8 @@ void main() {
   float horizontal = coverage(distanceToLine(vPosition.y), vPosition.x, pixel.y);
   // Squares smaller than a few screen pixels would only make moire, so the grid fades out first.
   float legible = smoothstep(3.0, 8.0, uCellSize / max(pixel.x, pixel.y));
-  float alpha = max(vertical, horizontal) * uColor.a * legible;
-  finalColor = vec4(uColor.rgb * alpha, alpha);
+  float alpha = max(vertical, horizontal) * uLineColor.a * legible;
+  finalColor = vec4(uLineColor.rgb * alpha, alpha);
 }
 `;
 
@@ -76,7 +77,7 @@ export class GridOverlay {
     uWeight: { value: 3, type: "f32" },
     uSpacing: { value: 32, type: "f32" },
     uStyle: { value: 0, type: "f32" },
-    uColor: { value: new Float32Array(4), type: "vec4<f32>" },
+    uLineColor: { value: new Float32Array(4), type: "vec4<f32>" },
   };
 
   constructor() {
@@ -100,6 +101,6 @@ export class GridOverlay {
     uniforms.uWeight = grid.weight;
     uniforms.uSpacing = grid.spacing;
     uniforms.uStyle = STYLES[grid.style];
-    uniforms.uColor = new Float32Array([r, g, b, grid.opacity]);
+    uniforms.uLineColor = new Float32Array([r, g, b, grid.opacity]);
   }
 }
