@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
+  import type { LibraryAsset } from "$lib/assets/library";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { createMap } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
@@ -6,6 +8,7 @@
   import TopBar from "$lib/ui/TopBar.svelte";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
+  let selectedAsset = $state<LibraryAsset | null>(null);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
@@ -24,8 +27,11 @@
 
 <main>
   <TopBar {editor} />
-  <div class="workspace">
-    <MapCanvas {editor} />
+  <div class="body">
+    <div class="workspace">
+      <MapCanvas {editor} />
+    </div>
+    <AssetBrowser bind:selected={selectedAsset} />
   </div>
 </main>
 
@@ -43,6 +49,12 @@
     inset: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  .body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
   }
 
   .workspace {

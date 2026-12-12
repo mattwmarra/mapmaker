@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { filterAssets, folderList } from "./filter";
+
+function asset(folder: string, name: string) {
+  return { path: `/lib/${folder}/${name}.png`, name, folder };
+}
+
+const assets = [
+  asset("Aquatic/Clutter/Paper_Goods", "Ledger_Paper_Aged_A1_1x1"),
+  asset("Aquatic/Clutter/Paper_Goods", "Proclamation_Paper_White_A1_1x1"),
+  asset("Aquatic/Clutter/Glassware", "Bottle_Green_A1_1x1"),
+  asset("Aquatic_Extra", "Coral_A1_2x2"),
+  asset("", "Loose_Rock"),
+];
+
+describe("folderList", () => {
+  it("includes parent folders and skips the root", () => {
+    expect(folderList(assets)).toEqual([
+      "Aquatic",
+      "Aquatic/Clutter",
+      "Aquatic/Clutter/Glassware",
+      "Aquatic/Clutter/Paper_Goods",
+      "Aquatic_Extra",
+    ]);
+  });
+});
+
+describe("filterAssets", () => {
+  const names = (found: typeof assets) => found.map((a) => a.name);
+
+  it("shows a folder's subfolders without matching folders that only share a prefix", () => {
+    expect(names(filterAssets(assets, "Aquatic", ""))).toEqual([
+      "Ledger_Paper_Aged_A1_1x1",
+      "Proclamation_Paper_White_A1_1x1",
+      "Bottle_Green_A1_1x1",
+    ]);
+  });
+
+  it("needs every search word to match, in any order, case-insensitively", () => {
+    expect(names(filterAssets(assets, "", "white paper"))).toEqual(["Proclamation_Paper_White_A1_1x1"]);
+  });
+
+  it("matches search words against the folder path too", () => {
+    expect(names(filterAssets(assets, "", "glassware"))).toEqual(["Bottle_Green_A1_1x1"]);
+  });
+});

@@ -46,8 +46,10 @@ impl Library {
     pub fn add(&self, path: &Path, pixels_per_cell: u32) -> io::Result<Vec<Source>> {
         let path = dunce::canonicalize(path)?;
         let mut sources = self.sources.lock().unwrap();
-        sources.retain(|s| s.path != path);
-        sources.push(Source { path, pixels_per_cell });
+        match sources.iter_mut().find(|s| s.path == path) {
+            Some(source) => source.pixels_per_cell = pixels_per_cell,
+            None => sources.push(Source { path, pixels_per_cell }),
+        }
         self.save(&sources)?;
         Ok(sources.clone())
     }
@@ -156,6 +158,21 @@ mod tests {
         let sources = library_in(config.path()).sources();
 
         assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].pixels_per_cell, 200);
+    }
+
+    #[test]
+    fn updates_an_existing_source_without_reordering() {
+        let config = tempfile::tempdir().unwrap();
+        let first = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let library = library_in(config.path());
+        library.add(first.path(), 256).unwrap();
+        library.add(second.path(), 256).unwrap();
+
+        let sources = library.add(first.path(), 200).unwrap();
+
+        assert_eq!(sources.len(), 2);
         assert_eq!(sources[0].pixels_per_cell, 200);
     }
 
