@@ -18,7 +18,16 @@
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import LightBar from "$lib/lighting/LightBar.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
-  import { addLayer, removeLights, removeStamps, updateLights, updateStamps } from "$lib/map/commands";
+  import {
+    addLayer,
+    removeDoors,
+    removeLights,
+    removeStamps,
+    removeWalls,
+    updateDoors,
+    updateLights,
+    updateStamps,
+  } from "$lib/map/commands";
   import { createLightingLayer, createMap, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
@@ -33,10 +42,14 @@
   import type { Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
+  import WallBar from "$lib/walls/WallBar.svelte";
+  import type { WallKind } from "$lib/walls/walls";
+  import { createWallTool } from "$lib/walls/wallTool";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
   const lightSelection = new Selection();
+  const wallSelection = new Selection();
   const groups = new GroupLibrary();
   const brush = new Brush();
   let picked = $state<Pick | null>(null);
@@ -53,6 +66,7 @@
   let scatter = $state(defaultScatter());
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
+  let wallDrawing = $state<WallKind>("wall");
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -65,17 +79,27 @@
     return layer !== undefined && layer.visible && !layer.locked;
   });
   // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
-  const activeMode = $derived<Mode>(ctrlHeld && mode !== "light" ? "edit" : mode);
+  const activeMode = $derived<Mode>(ctrlHeld && mode !== "light" && mode !== "wall" ? "edit" : mode);
   const editing = $derived(activeMode === "edit");
   const lighting = $derived(activeMode === "light");
-  const hasSelection = $derived(editing ? $selection.ids.size > 0 : lighting && $lightSelection.ids.size > 0);
+  const walling = $derived(activeMode === "wall");
+  const hasSelection = $derived(
+    editing ? $selection.ids.size > 0 : lighting ? $lightSelection.ids.size > 0 : walling && $wallSelection.ids.size > 0,
+  );
   // A copy, because edits change the light in place and Svelte only sees a new value as a change.
   const selectedLight = $derived.by(() => {
     const layer = $editor.map.layers.find((l) => l.id === layerId);
     const light = lighting && layer?.kind === "lighting" ? layer.lights.find((l) => $lightSelection.ids.has(l.id)) : undefined;
     return light ? { ...light } : null;
   });
+  // A copy, for the same reason as the light.
+  const selectedDoor = $derived.by(() => {
+    const door = walling ? $editor.map.doors.find((d) => $wallSelection.ids.has(d.id)) : undefined;
+    return door ? { ...door } : null;
+  });
   const tool = $derived.by(() => {
+    // Walls belong to the map rather than a layer, so they ignore which layer is active.
+    if (walling) return createWallTool(editor, wallSelection, wallDrawing, snapping);
     if (!layerId || !layerUsable) return null;
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
     if (layerKind !== "stamps") return null;
@@ -134,7 +158,7 @@
 
   function pick(next: Pick) {
     picked = next;
-    if (mode === "edit" || mode === "light") chooseMode("place");
+    if (mode === "edit" || mode === "light" || mode === "wall") chooseMode("place");
   }
 
   const topmost = (kind: Layer["kind"]) => editor.map.layers.findLast((l) => l.kind === kind);
@@ -142,7 +166,7 @@
   // Light mode works on a lighting layer and every other mode on a stamp layer, so changing one follows the other.
   function chooseMode(next: Mode) {
     const kind = next === "light" ? "lighting" : "stamps";
-    if (layerKind !== kind) {
+    if (next !== "wall" && layerKind !== kind) {
       let layer = topmost(kind);
       if (!layer && kind === "lighting") {
         layer = createLightingLayer("Lighting");
@@ -200,6 +224,11 @@
   }
 
   function deleteSelection() {
+    // The wall tool selects one wall or one door at a time.
+    if (walling && wallSelection.ids.size) {
+      const ids = [...wallSelection.ids];
+      editor.run(selectedDoor ? removeDoors(ids) : removeWalls(ids));
+    }
     if (!layerId) return;
     if (lighting && lightSelection.ids.size) editor.run(removeLights(layerId, [...lightSelection.ids]));
     else if (editing && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
@@ -246,11 +275,12 @@
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
       else if (lighting) lightSelection.set([]);
+      else if (walling) wallSelection.set([]);
       else {
         picked = null;
         groups.activeId = null;
       }
-    } else if ((editing || lighting) && (event.key === "Delete" || event.key === "Backspace")) {
+    } else if ((editing || lighting || walling) && (event.key === "Delete" || event.key === "Backspace")) {
       deleteSelection();
     } else if (editing && event.key.toLowerCase() === "f") {
       flipSelection();
@@ -279,6 +309,13 @@
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
+        {:else if walling}
+          <WallBar
+            drawing={wallDrawing}
+            doorOpen={selectedDoor?.open ?? null}
+            ondrawing={(d) => (wallDrawing = d)}
+            ondooropen={(open) => selectedDoor && editor.run(updateDoors(new Map([[selectedDoor.id, { open }]])))}
+          />
         {:else if lighting}
           <LightBar
             light={selectedLight ?? lightSettings}

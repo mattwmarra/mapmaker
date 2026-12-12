@@ -18,8 +18,8 @@
 <!-- Floats over the canvas like Blender's viewport header. -->
 <div class="header">
   <ModeSelector {mode} {onmode} />
-  <!-- Snapping is for stamps; scattering places at random on purpose and lights are drawn freehand. -->
-  {#if mode === "place" || mode === "edit"}
+  <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
+  {#if mode === "place" || mode === "edit" || mode === "wall"}
     <button
       class="snap"
       class:on={snapping}
