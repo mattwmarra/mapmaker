@@ -110,7 +110,7 @@
   <header>
     <h2>Assets</h2>
     {#if selected.length > 0}
-      <span class="selected" title="Ctrl+click or Shift+click to select more. Ctrl+G makes a group from the selection.">
+      <span class="selected" title="Ctrl+click or Shift+click to select more. Ctrl+G makes an asset group from the selection.">
         {selected.length} selected
       </span>
     {/if}

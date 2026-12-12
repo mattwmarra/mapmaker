@@ -39,14 +39,14 @@
 
 <section>
   <header>
-    <h2>Groups</h2>
-    <button class="icon" onclick={() => library.add([])} title="New group">
+    <h2>Asset Groups</h2>
+    <button class="icon" onclick={() => library.add([])} title="New asset group">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
   </header>
 
   {#if library.groups.length === 0}
-    <p class="hint">Make a group to keep favorite assets together and place them at random.</p>
+    <p class="hint">Make an asset group to keep favorite assets together and place them at random.</p>
   {/if}
 
   <ul>
@@ -59,8 +59,8 @@
           ondblclick={() => (renamingId = group.id)}
           aria-expanded={library.activeId === group.id}
           title={library.activeId === group.id
-            ? "Click to close this group and stop placing from it (Esc). Double-click to rename."
-            : "Open this group and place from it. Double-click to rename."}
+            ? "Click to close this asset group and stop placing from it (Esc). Double-click to rename."
+            : "Open this asset group and place from it. Double-click to rename."}
         >
           <svg class="caret" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" /></svg>
           {#if renamingId === group.id}
@@ -82,7 +82,7 @@
           <span class="count">{group.members.length}</span>
         </button>
         {#if library.activeId === group.id}
-          <button class="icon" onclick={() => library.remove(group.id)} title="Delete group">
+          <button class="icon" onclick={() => library.remove(group.id)} title="Delete asset group">
             <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
           </button>
         {/if}

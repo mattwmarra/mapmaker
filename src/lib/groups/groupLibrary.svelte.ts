@@ -11,7 +11,7 @@ export class GroupLibrary {
   }
 
   add(paths: string[]) {
-    const group = createGroup(`Group ${this.groups.length + 1}`, paths);
+    const group = createGroup(`Asset Group ${this.groups.length + 1}`, paths);
     this.replace([...this.groups, group]);
     this.activeId = group.id;
     return group;
@@ -27,6 +27,6 @@ export class GroupLibrary {
 
   private replace(groups: AssetGroup[]) {
     this.groups = groups;
-    saveGroups(groups).catch((e) => message(String(e), { title: "Could not save groups", kind: "error" }));
+    saveGroups(groups).catch((e) => message(String(e), { title: "Could not save asset groups", kind: "error" }));
   }
 }
