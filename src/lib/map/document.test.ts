@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLightingLayer, createMap, createStampLayer, parseMap, usedAssets, type StampLayer } from "./document";
+import { createLightingLayer, createMap, createStampLayer, parseMap, usedAssets, type LightingLayer, type StampLayer } from "./document";
 
 describe("parseMap", () => {
   it("reads back a serialized map", () => {
@@ -26,6 +26,22 @@ describe("parseMap", () => {
     const parsed = parseMap(JSON.stringify(older));
 
     expect([parsed.walls, parsed.doors]).toEqual([walls, doors]);
+  });
+
+  it("keeps lights from before blocking global, and makes older walls and doors block light", () => {
+    const map = createMap("Crypt", 20, 15);
+    const light = { id: "l", shape: "circle", shadow: false, color: "#ffffff", intensity: 1, softness: 0.5 };
+    const lighting = { ...createLightingLayer("Lighting"), lights: [{ ...light, x1: 0, y1: 0, x2: 100, y2: 0 }] };
+    const older = {
+      ...map,
+      layers: [...map.layers, lighting],
+      walls: [{ id: "w", points: [] }],
+      doors: [{ id: "d", x1: 0, y1: 0, x2: 1, y2: 0, open: false }],
+    };
+    const parsed = parseMap(JSON.stringify(older));
+
+    expect((parsed.layers[1] as LightingLayer).lights[0].global).toBe(true);
+    expect([parsed.walls[0].blocksLight, parsed.doors[0].blocksLight]).toEqual([true, true]);
   });
 
   it("rejects maps from an unknown format version", () => {

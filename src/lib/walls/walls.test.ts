@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createMap, newId } from "$lib/map/document";
-import { cleanWallPoints, isClosed, snapWallPoint, wallOrDoorAt } from "./walls";
+import { cleanWallPoints, isClosed, snapWallPoint, wallEdges, wallOrDoorAt } from "./walls";
 
 function mapWithWalls() {
   const map = createMap("Test", 10, 10, 100);
-  const wall = { id: newId(), points: [{ x: 0, y: 0 }, { x: 300, y: 0 }] };
-  const door = { id: newId(), x1: 100, y1: 0, x2: 200, y2: 0, open: false };
+  const wall = { id: newId(), points: [{ x: 0, y: 0 }, { x: 300, y: 0 }], blocksLight: true };
+  const door = { id: newId(), x1: 100, y1: 0, x2: 200, y2: 0, open: false, blocksLight: true };
   map.walls = [wall];
   map.doors = [door];
   return { map, wall, door };
@@ -50,6 +50,27 @@ describe("wallOrDoorAt", () => {
   });
 });
 
+describe("wallEdges", () => {
+  it("cuts the opening a door sits in out of its wall", () => {
+    const { map } = mapWithWalls();
+    expect(wallEdges(map.walls, map.doors)).toEqual([
+      { x1: 0, y1: 0, x2: 100, y2: 0 },
+      { x1: 200, y1: 0, x2: 300, y2: 0 },
+    ]);
+  });
+
+  it("keeps a wall whole when a door only crosses it", () => {
+    const { map, door } = mapWithWalls();
+    const crossing = { ...door, x1: 150, y1: -50, x2: 150, y2: 50 };
+    expect(wallEdges(map.walls, [crossing])).toEqual([{ x1: 0, y1: 0, x2: 300, y2: 0 }]);
+  });
+
+  it("removes the whole wall under a door longer than it", () => {
+    const { map, door } = mapWithWalls();
+    expect(wallEdges(map.walls, [{ ...door, x1: -10, x2: 310 }])).toEqual([]);
+  });
+});
+
 describe("cleanWallPoints", () => {
   it("drops points repeated by a double-click", () => {
     const points = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 0 }];
@@ -60,7 +81,7 @@ describe("cleanWallPoints", () => {
 describe("isClosed", () => {
   it("is true only when the last point returns to the first", () => {
     const open = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
-    expect(isClosed({ id: "a", points: open })).toBe(false);
-    expect(isClosed({ id: "a", points: [...open, { x: 0, y: 0 }] })).toBe(true);
+    expect(isClosed({ id: "a", points: open, blocksLight: true })).toBe(false);
+    expect(isClosed({ id: "a", points: [...open, { x: 0, y: 0 }], blocksLight: true })).toBe(true);
   });
 });

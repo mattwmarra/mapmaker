@@ -1,41 +1,71 @@
 <script lang="ts">
-  import type { WallKind } from "./walls";
+  import type { Selection } from "$lib/edit/selection";
+  import { updateDoors, updateWalls, type DoorProps } from "$lib/map/commands";
+  import type { Editor } from "$lib/map/editor";
+  import type { WallSettings } from "./walls";
 
   interface Props {
-    drawing: WallKind;
-    // The selected door's state, or null when no door is selected.
-    doorOpen: boolean | null;
-    ondrawing: (drawing: WallKind) => void;
-    ondooropen: (open: boolean) => void;
+    editor: Editor;
+    selection: Selection;
+    settings: WallSettings;
   }
 
-  let { drawing, doorOpen, ondrawing, ondooropen }: Props = $props();
+  let { editor, selection, settings = $bindable() }: Props = $props();
+
+  // Copies, because edits change walls and doors in place and Svelte only sees a new value as a change.
+  const selectedWall = $derived.by(() => {
+    const wall = $editor.map.walls.find((w) => $selection.ids.has(w.id));
+    return wall && { ...wall };
+  });
+  const selectedDoor = $derived.by(() => {
+    const door = $editor.map.doors.find((d) => $selection.ids.has(d.id));
+    return door && { ...door };
+  });
+  const selected = $derived(selectedWall ?? selectedDoor);
+  const blocksLight = $derived(selected ? selected.blocksLight : settings.blocksLight);
+
+  function changeDoor(changes: Partial<DoorProps>) {
+    if (selectedDoor) editor.run(updateDoors(new Map([[selectedDoor.id, changes]])));
+  }
+
+  // With a wall or door selected this changes it; otherwise it sets up the next one drawn.
+  function changeBlocksLight(on: boolean) {
+    if (selectedWall) editor.run(updateWalls(new Map([[selectedWall.id, { blocksLight: on }]])));
+    else if (selectedDoor) changeDoor({ blocksLight: on });
+    else settings.blocksLight = on;
+  }
 </script>
 
 <div class="wall-bar">
   <div class="group">
     <button
-      class:on={drawing === "wall"}
-      aria-pressed={drawing === "wall"}
+      class:on={settings.drawing === "wall"}
+      aria-pressed={settings.drawing === "wall"}
       title="Click to add points. Double-click or Enter finishes, clicking the first point closes the wall, Esc cancels."
-      onclick={() => ondrawing("wall")}
+      onclick={() => (settings.drawing = "wall")}
     >
       Wall
     </button>
     <button
-      class:on={drawing === "door"}
-      aria-pressed={drawing === "door"}
+      class:on={settings.drawing === "door"}
+      aria-pressed={settings.drawing === "door"}
       title="Drag from one end of the door to the other"
-      onclick={() => ondrawing("door")}
+      onclick={() => (settings.drawing = "door")}
     >
       Door
     </button>
   </div>
 
-  {#if doorOpen !== null}
-    <div class="group editing" title="Whether a virtual tabletop starts the door open">
-      <button class:on={!doorOpen} aria-pressed={!doorOpen} onclick={() => ondooropen(false)}>Closed</button>
-      <button class:on={doorOpen} aria-pressed={doorOpen} onclick={() => ondooropen(true)}>Open</button>
+  <div class="group" class:editing={selected !== undefined} title="Whether local lights are stopped here. Global lights never are.">
+    <button class:on={blocksLight} aria-pressed={blocksLight} onclick={() => changeBlocksLight(!blocksLight)}>
+      Blocks light
+    </button>
+  </div>
+
+  {#if selectedDoor}
+    <div class="group editing" title="Whether a virtual tabletop starts the door open. Light passes through an open door.">
+      <button class:on={!selectedDoor.open} aria-pressed={!selectedDoor.open} onclick={() => changeDoor({ open: false })}>Closed</button>
+      <button class:on={selectedDoor.open} aria-pressed={selectedDoor.open} onclick={() => changeDoor({ open: true })}>Open</button>
     </div>
   {/if}
 </div>

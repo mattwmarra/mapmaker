@@ -5,7 +5,7 @@ import type { Selection } from "$lib/edit/selection";
 import { addDoors, addWalls, updateDoors, updateWalls } from "$lib/map/commands";
 import { newId, type Door, type Wall } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { cleanWallPoints, doorEnds, isClosed, snapWallPoint, wallOrDoorAt, type Picked, type WallKind } from "./walls";
+import { cleanWallPoints, doorEnds, isClosed, snapWallPoint, wallOrDoorAt, type Picked, type WallSettings } from "./walls";
 
 const ACCENT = 0xd9a441;
 const WALL_COLOR = 0x6fc3ff;
@@ -40,7 +40,12 @@ function shifted(item: Wall | Door, dx: number, dy: number): Partial<Wall> | Par
   return { points: item.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
 }
 
-export function createWallTool(editor: Editor, selection: Selection, drawing: WallKind, snapToGrid: boolean): CanvasTool {
+export function createWallTool(
+  editor: Editor,
+  selection: Selection,
+  settings: WallSettings,
+  snapToGrid: boolean,
+): CanvasTool {
   const lines = new Graphics();
   let context: CanvasContext;
   let gesture: Gesture | null = null;
@@ -91,7 +96,7 @@ export function createWallTool(editor: Editor, selection: Selection, drawing: Wa
     draft = null;
     const cleaned = cleanWallPoints(points);
     if (cleaned.length < 2) return draw();
-    const wall = { id: newId(), points: cleaned };
+    const wall = { id: newId(), points: cleaned, blocksLight: settings.blocksLight };
     editor.run(addWalls([wall]));
     selection.set([wall.id]);
   }
@@ -156,15 +161,16 @@ export function createWallTool(editor: Editor, selection: Selection, drawing: Wa
       }
       const hit = pickAt(point);
       // Doors are drawn over walls, so in door drawing a press on a wall starts a door instead of moving the wall.
-      if (hit && !(drawing === "door" && hit.kind === "wall")) {
+      if (hit && !(settings.drawing === "door" && hit.kind === "wall")) {
         selection.set([hit.id]);
         gesture = { kind: "move", from: point, original: structuredClone(selected()!) };
         return;
       }
       selection.set([]);
-      if (drawing === "wall") return addPoint(point);
+      if (settings.drawing === "wall") return addPoint(point);
       const from = snap(point);
-      const door = { id: newId(), x1: from.x, y1: from.y, x2: from.x, y2: from.y, open: false };
+      const { blocksLight } = settings;
+      const door = { id: newId(), x1: from.x, y1: from.y, x2: from.x, y2: from.y, open: false, blocksLight };
       gesture = { kind: "door", from, door, under: hit };
     },
     move(point) {

@@ -33,6 +33,8 @@ export interface Light {
   width: number;
   // A cone's full angle, in degrees.
   spread: number;
+  // Global light, like the sun, ignores walls; local light, like a fireplace, is stopped by walls that block light.
+  global: boolean;
 }
 
 // Walls and doors only tell a virtual tabletop what blocks sight and movement; they are never drawn into the map image.
@@ -40,6 +42,7 @@ export interface Wall {
   id: string;
   // A closed wall repeats its first point at the end.
   points: { x: number; y: number }[];
+  blocksLight: boolean;
 }
 
 export interface Door {
@@ -48,7 +51,9 @@ export interface Door {
   y1: number;
   x2: number;
   y2: number;
+  // An open door lets light through whether or not it blocks light when closed.
   open: boolean;
+  blocksLight: boolean;
 }
 
 interface LayerBase {
@@ -169,5 +174,8 @@ export function parseMap(json: string): MapDocument {
   // And before walls and doors.
   map.walls ??= [];
   map.doors ??= [];
+  // Lights from before walls could block them keep lighting everything they reach.
+  for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
+  for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
   return map;
 }

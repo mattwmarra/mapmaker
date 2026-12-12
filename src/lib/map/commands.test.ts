@@ -36,7 +36,7 @@ function stamp(x: number) {
 }
 
 function light(x: number): Light {
-  const fields = { shape: "circle", shadow: false, color: "#ffcc88", intensity: 1, softness: 0.5, width: 0, spread: 45 } as const;
+  const fields = { shape: "circle", shadow: false, color: "#ffcc88", intensity: 1, softness: 0.5, width: 0, spread: 45, global: false } as const;
   return { id: newId(), ...fields, x1: x, y1: 0, x2: x + 100, y2: 0 };
 }
 
@@ -45,8 +45,8 @@ function mapWithStamps() {
   const lighting = createLightingLayer("Lighting");
   lighting.lights = [light(1), light(2), light(3)];
   map.layers.push(createStampLayer("Props"), lighting);
-  map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 256, y: 0 }] }];
-  map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false }];
+  map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 256, y: 0 }], blocksLight: true }];
+  map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false, blocksLight: true }];
   const ground = map.layers[0] as StampLayer;
   ground.stamps = [stamp(1), stamp(2), stamp(3), stamp(4)];
   return { map, ground, lighting };
@@ -81,7 +81,7 @@ describe("commands", () => {
     expectRevertRestores(map, updateLights(lighting.id, new Map([[secondLight.id, { shape: "cone", x2: 400 }]])));
     const [wall] = map.walls;
     const [door] = map.doors;
-    expectRevertRestores(map, addWalls([{ id: newId(), points: [{ x: 0, y: 0 }, { x: 0, y: 256 }] }]));
+    expectRevertRestores(map, addWalls([{ id: newId(), points: [{ x: 0, y: 0 }, { x: 0, y: 256 }], blocksLight: false }]));
     expectRevertRestores(map, removeWalls([wall.id]));
     expectRevertRestores(map, updateWalls(new Map([[wall.id, { points: [{ x: 1, y: 1 }, { x: 2, y: 2 }] }]])));
     expectRevertRestores(map, addDoors([{ ...door, id: newId() }]));

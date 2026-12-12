@@ -24,7 +24,6 @@
     removeLights,
     removeStamps,
     removeWalls,
-    updateDoors,
     updateLights,
     updateStamps,
   } from "$lib/map/commands";
@@ -43,7 +42,7 @@
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
   import WallBar from "$lib/walls/WallBar.svelte";
-  import type { WallKind } from "$lib/walls/walls";
+  import type { WallSettings } from "$lib/walls/walls";
   import { createWallTool } from "$lib/walls/wallTool";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
@@ -66,7 +65,7 @@
   let scatter = $state(defaultScatter());
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
-  let wallDrawing = $state<WallKind>("wall");
+  let wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -92,14 +91,9 @@
     const light = lighting && layer?.kind === "lighting" ? layer.lights.find((l) => $lightSelection.ids.has(l.id)) : undefined;
     return light ? { ...light } : null;
   });
-  // A copy, for the same reason as the light.
-  const selectedDoor = $derived.by(() => {
-    const door = walling ? $editor.map.doors.find((d) => $wallSelection.ids.has(d.id)) : undefined;
-    return door ? { ...door } : null;
-  });
   const tool = $derived.by(() => {
     // Walls belong to the map rather than a layer, so they ignore which layer is active.
-    if (walling) return createWallTool(editor, wallSelection, wallDrawing, snapping);
+    if (walling) return createWallTool(editor, wallSelection, wallSettings, snapping);
     if (!layerId || !layerUsable) return null;
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
     if (layerKind !== "stamps") return null;
@@ -227,7 +221,7 @@
     // The wall tool selects one wall or one door at a time.
     if (walling && wallSelection.ids.size) {
       const ids = [...wallSelection.ids];
-      editor.run(selectedDoor ? removeDoors(ids) : removeWalls(ids));
+      editor.run(editor.map.doors.some((d) => wallSelection.ids.has(d.id)) ? removeDoors(ids) : removeWalls(ids));
     }
     if (!layerId) return;
     if (lighting && lightSelection.ids.size) editor.run(removeLights(layerId, [...lightSelection.ids]));
@@ -310,12 +304,7 @@
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
         {:else if walling}
-          <WallBar
-            drawing={wallDrawing}
-            doorOpen={selectedDoor?.open ?? null}
-            ondrawing={(d) => (wallDrawing = d)}
-            ondooropen={(open) => selectedDoor && editor.run(updateDoors(new Map([[selectedDoor.id, { open }]])))}
-          />
+          <WallBar {editor} selection={wallSelection} bind:settings={wallSettings} />
         {:else if lighting}
           <LightBar
             light={selectedLight ?? lightSettings}

@@ -4,6 +4,12 @@ import type { Door, MapDocument, Wall } from "$lib/map/document";
 
 export type WallKind = "wall" | "door";
 
+// What the next wall or door drawn gets.
+export interface WallSettings {
+  drawing: WallKind;
+  blocksLight: boolean;
+}
+
 export interface Picked {
   kind: WallKind;
   id: string;
@@ -40,6 +46,47 @@ export function wallOrDoorAt(map: MapDocument, point: Point, reach: number): Pic
   if (door) return { kind: "door", id: door.id };
   const wall = map.walls.findLast((w) => w.points.some((p, i) => i > 0 && distanceToSegment(point, w.points[i - 1], p) <= reach));
   return wall ? { kind: "wall", id: wall.id } : null;
+}
+
+export interface Segment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+// How far, in map pixels, a door's ends may sit off a wall and still count as being in it.
+const IN_WALL = 1;
+
+// Every straight stretch of the walls, with the openings where doors sit cut out, since a door replaces the wall it is
+// drawn in. Whether the doors themselves block is up to the caller.
+export function wallEdges(walls: Wall[], doors: Door[]): Segment[] {
+  return walls.flatMap((w) => w.points.slice(1).flatMap((p, i) => cutOpenings(w.points[i], p, doors)));
+}
+
+function cutOpenings(a: Point, b: Point, doors: Door[]): Segment[] {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return [];
+  const offWall = (p: Point) => Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / length;
+  const along = (p: Point) => ((p.x - a.x) * dx + (p.y - a.y) * dy) / (length * length);
+  const gaps = doors
+    .map(doorEnds)
+    .filter(([p, q]) => offWall(p) <= IN_WALL && offWall(q) <= IN_WALL)
+    .map(([p, q]) => [Math.max(0, Math.min(along(p), along(q))), Math.min(1, Math.max(along(p), along(q)))])
+    .sort((g, h) => g[0] - h[0]);
+  const pieces: [number, number][] = [];
+  let from = 0;
+  for (const [start, end] of gaps) {
+    if (start > from) pieces.push([from, start]);
+    from = Math.max(from, end);
+  }
+  if (from < 1) pieces.push([from, 1]);
+  // Snapped door ends leave slivers from rounding, too short to matter.
+  return pieces
+    .filter(([start, end]) => (end - start) * length > 0.5)
+    .map(([start, end]) => ({ x1: a.x + dx * start, y1: a.y + dy * start, x2: a.x + dx * end, y2: a.y + dy * end }));
 }
 
 // Drops repeated clicks on the same spot, which a double-click to finish always leaves behind.

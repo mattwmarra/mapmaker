@@ -1,6 +1,7 @@
 import { AlphaFilter, Assets, Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
+import { lightBlockers } from "$lib/lighting/blockers";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import type { Rect } from "$lib/edit/box";
 import type { BlendMode, Layer, LightingLayer, MapDocument, Stamp, StampLayer } from "$lib/map/document";
@@ -142,9 +143,10 @@ export class MapScene {
     const lighting = map.layers.filter((l) => l.kind === "lighting");
     if (lighting.length === 0) return;
     const area = this.lightArea(map);
+    const blockers = lightBlockers(map);
     for (const layer of lighting) {
       this.layers.get(layer.id)?.ambient?.clear().rect(area.x, area.y, area.width, area.height).fill(layer.ambient);
-      for (const light of layer.lights) this.lights.get(light.id)?.update(light, area);
+      for (const light of layer.lights) this.lights.get(light.id)?.update(light, area, blockers);
     }
   }
 

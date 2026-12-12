@@ -1,9 +1,13 @@
-import { Color, Geometry, Mesh, Shader } from "pixi.js";
+import { BufferImageSource, Color, Geometry, Mesh, Shader } from "pixi.js";
 import type { Rect } from "$lib/edit/box";
 import type { Light, LightShape } from "$lib/map/document";
+import type { Segment } from "$lib/walls/walls";
+import { blockersWithin } from "./blockers";
 import { lightBounds } from "./light";
 
 const SHAPES: Record<LightShape, number> = { circle: 0, line: 1, cone: 2, gradient: 3 };
+// Blockers are packed one per texel, wrapping onto a new row after this many, to stay inside texture size limits.
+const BLOCKER_ROW = 1024;
 
 const vertex = `#version 300 es
 in vec2 aPosition;
@@ -34,6 +38,8 @@ uniform float uSpread;
 uniform float uSoftness;
 uniform float uIntensity;
 uniform vec3 uLightColor;
+uniform float uBlockerCount;
+uniform sampler2D uBlockers;
 
 // distance is 0 at the source and 1 at the edge; softness is the share of that run spent fading.
 float fade(float distance) {
@@ -44,6 +50,29 @@ float distanceToSegment(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
   float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
   return length(p - a - ab * t);
+}
+
+float cross2(vec2 a, vec2 b) {
+  return a.x * b.y - a.y * b.x;
+}
+
+// Whether a blocker crosses the line from the source to this pixel. Crossings within a pixel of the end are left out,
+// so the face of a wall toward the light stays lit.
+bool blocked(vec2 source) {
+  vec2 ray = vPosition - source;
+  float rayLength = length(ray);
+  int count = int(uBlockerCount);
+  for (int i = 0; i < count; i++) {
+    vec4 edge = texelFetch(uBlockers, ivec2(i % ${BLOCKER_ROW}, i / ${BLOCKER_ROW}), 0);
+    vec2 along = edge.zw - edge.xy;
+    float denominator = cross2(ray, along);
+    if (abs(denominator) < 0.000001) continue;
+    vec2 toEdge = edge.xy - source;
+    float t = cross2(toEdge, along) / denominator;
+    float u = cross2(toEdge, ray) / denominator;
+    if (t > 0.0001 && t * rayLength < rayLength - 1.0 && u >= 0.0 && u <= 1.0) return true;
+  }
+  return false;
 }
 
 void main() {
@@ -65,10 +94,28 @@ void main() {
     // Full strength up to the start, fading to nothing at the end.
     strength = 1.0 - smoothstep(0.0, 1.0, dot(offset, end - start) / (reach * reach));
   }
+  // A line light shines from its nearest point, so a wall beside it shades only what is behind the wall.
+  vec2 along = end - start;
+  vec2 source = uShape > 0.5 && uShape < 1.5 ? start + along * clamp(dot(offset, along) / max(dot(along, along), 0.0001), 0.0, 1.0) : start;
+  if (strength > 0.0 && blocked(source)) strength = 0.0;
   float amount = strength * uIntensity;
   finalColor = vec4(uLightColor * amount, amount);
 }
 `;
+
+// Each texel holds one edge's ends as raw numbers, so it is read texel by texel and never filtered or premultiplied;
+// WebGL cannot filter float textures without an extension anyway.
+function blockerTexture(data: Float32Array, width: number, height: number) {
+  return new BufferImageSource({
+    resource: data,
+    width,
+    height,
+    format: "rgba32float",
+    alphaMode: "no-premultiply-alpha",
+    scaleMode: "nearest",
+    autoGenerateMipmaps: false,
+  });
+}
 
 // Drawn into the lighting layer's light map: lights add to it, and shadows multiply it toward their color,
 // since premultiplied multiply blending gives dst * (color * amount + 1 - amount).
@@ -77,6 +124,8 @@ export class LightMesh {
   private positions = new Float32Array(8);
   private geometry: Geometry;
   private shader: Shader;
+  private blockerSource = blockerTexture(new Float32Array(4), 1, 1);
+  private blockerData = new Float32Array(0);
 
   constructor() {
     this.geometry = new Geometry({
@@ -94,14 +143,17 @@ export class LightMesh {
           uSoftness: { value: 0, type: "f32" },
           uIntensity: { value: 1, type: "f32" },
           uLightColor: { value: new Float32Array(3), type: "vec3<f32>" },
+          uBlockerCount: { value: 0, type: "f32" },
         },
+        uBlockers: this.blockerSource,
       },
     });
     this.mesh = new Mesh({ geometry: this.geometry, shader: this.shader });
   }
 
-  update(light: Light, area: Rect) {
-    const { x, y, width, height } = lightBounds(light, area);
+  update(light: Light, area: Rect, blockers: Segment[]) {
+    const bounds = lightBounds(light, area);
+    const { x, y, width, height } = bounds;
     this.positions.set([x, y, x + width, y, x + width, y + height, x, y + height]);
     this.geometry.getBuffer("aPosition").update();
     this.mesh.blendMode = light.shadow ? "multiply" : "add";
@@ -115,9 +167,30 @@ export class LightMesh {
     uniforms.uSoftness = light.softness;
     uniforms.uIntensity = light.intensity;
     uniforms.uLightColor = new Float32Array([r, g, b]);
+    // Gradients light the whole map, like the sun, so nothing blocks them.
+    const local = !light.global && light.shape !== "gradient";
+    this.setBlockers(local ? blockersWithin(blockers, bounds) : []);
+  }
+
+  // Uploads only when the blockers change, since the light map is refitted on every edit to the map.
+  private setBlockers(segments: Segment[]) {
+    this.shader.resources.lightUniforms.uniforms.uBlockerCount = segments.length;
+    const data = new Float32Array(segments.flatMap((s) => [s.x1, s.y1, s.x2, s.y2]));
+    if (data.length === this.blockerData.length && data.every((v, i) => v === this.blockerData[i])) return;
+    this.blockerData = data;
+    if (segments.length === 0) return;
+    const width = Math.min(segments.length, BLOCKER_ROW);
+    const height = Math.ceil(segments.length / BLOCKER_ROW);
+    const padded = new Float32Array(width * height * 4);
+    padded.set(data);
+    const previous = this.blockerSource;
+    this.blockerSource = blockerTexture(padded, width, height);
+    this.shader.resources.uBlockers = this.blockerSource;
+    previous.destroy();
   }
 
   destroy() {
+    this.blockerSource.destroy();
     this.mesh.destroy();
     this.shader.destroy();
     this.geometry.destroy();

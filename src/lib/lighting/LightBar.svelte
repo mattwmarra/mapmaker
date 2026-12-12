@@ -62,6 +62,28 @@
     </button>
   </div>
 
+  <!-- A gradient covers the whole map like the sun, so it is always global. -->
+  {#if light.shape !== "gradient"}
+    <div class="group">
+      <button
+        class:on={light.global}
+        aria-pressed={light.global}
+        title="Global: reaches everything in range, like the sun or a magical darkness. Walls never stop it."
+        onclick={() => onchange({ global: true }, true)}
+      >
+        Global
+      </button>
+      <button
+        class:on={!light.global}
+        aria-pressed={!light.global}
+        title="Local: stopped by walls and closed doors that block light, like a fireplace or an acid vat."
+        onclick={() => onchange({ global: false }, true)}
+      >
+        Local
+      </button>
+    </div>
+  {/if}
+
   <div class="field">
     <input
       type="color"
