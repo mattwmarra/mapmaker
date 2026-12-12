@@ -1,6 +1,7 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
+  import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
   import { filterAssets, folderList } from "./filter";
   import {
@@ -60,9 +61,8 @@
     }
   }
 
-  async function setPixelsPerCell(event: Event & { currentTarget: HTMLInputElement }) {
-    const pixelsPerCell = event.currentTarget.valueAsNumber;
-    if (!source || !(pixelsPerCell > 0)) return;
+  async function setPixelsPerCell(pixelsPerCell: number) {
+    if (!source) return;
     sources = await addLibrarySource(source.path, pixelsPerCell);
   }
 
@@ -93,10 +93,10 @@
   </div>
 
   {#if source}
-    <label class="row">
-      Pixels per square
-      <input type="number" min="1" value={source.pixelsPerCell} onchange={setPixelsPerCell} />
-    </label>
+    <div class="row">
+      <span class="label">Pixels per square</span>
+      <NumberField value={source.pixelsPerCell} min={1} max={2048} onchange={setPixelsPerCell} />
+    </div>
     <div class="row">
       <select bind:value={folder}>
         <option value="">All folders</option>
@@ -152,9 +152,8 @@
     min-width: 0;
   }
 
-  label input {
-    width: 64px;
-    margin-left: auto;
+  .label {
+    flex: 1;
   }
 
   .search {
