@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Application, Assets, Container, Graphics } from "pixi.js";
   import { onMount } from "svelte";
+  import { GridOverlay } from "$lib/grid/gridOverlay";
   import type { MapDocument } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import { MapScene } from "./scene";
@@ -39,6 +40,7 @@
     const app = new Application();
     const world = new Container();
     const background = new Graphics();
+    const grid = new GridOverlay();
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: Point | null = null;
@@ -83,6 +85,7 @@
       const { map } = editor;
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
       scene.sync(map);
+      grid.update(map);
       scheduleThumbnails();
       // A different map object means a file was opened, so frame the new map.
       if (map !== shownMap) {
@@ -142,7 +145,7 @@
         app.destroy();
         return;
       }
-      world.addChild(background, scene.root, overlay);
+      world.addChild(background, scene.root, grid.mesh, overlay);
       app.stage.addChild(world);
       scene.onTextureLoad = scheduleThumbnails;
       unsubscribe = editor.subscribe(drawMap);
