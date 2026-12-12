@@ -2,12 +2,20 @@ import type { Container } from "pixi.js";
 import type { MapScene } from "./scene";
 import type { Point } from "./viewport";
 
+export interface CanvasContext {
+  overlay: Container;
+  scene: MapScene;
+  zoom(): number;
+  setCursor(cursor: string): void;
+}
+
 // Points are in map pixels. The overlay sits above every layer and is for previews, never for map content.
 export interface CanvasTool {
-  attach(overlay: Container, scene: MapScene): void;
+  attach(context: CanvasContext): void;
   detach(): void;
   down(point: Point, event: PointerEvent): void;
-  move(point: Point): void;
+  move(point: Point, event: PointerEvent): void;
   up(): void;
   leave(): void;
+  viewChanged(): void;
 }

@@ -10,6 +10,7 @@ export class Editor {
   private done: Command[] = [];
   private undone: Command[] = [];
   private savedAt: Command | undefined;
+  private previewing: Command | null = null;
   private listeners = new Set<Listener>();
 
   constructor(map: MapDocument) {
@@ -29,13 +30,38 @@ export class Editor {
   }
 
   run(command: Command) {
+    this.cancelPreview();
     command.apply(this.map);
     this.done.push(command);
     this.undone = [];
     this.notify();
   }
 
+  // A drag or scrub previews on every move, replacing its last preview, and lands as one undo step when committed.
+  preview(command: Command) {
+    this.previewing?.revert(this.map);
+    command.apply(this.map);
+    this.previewing = command;
+    this.notify();
+  }
+
+  commitPreview() {
+    if (!this.previewing) return;
+    this.done.push(this.previewing);
+    this.previewing = null;
+    this.undone = [];
+    this.notify();
+  }
+
+  cancelPreview() {
+    if (!this.previewing) return;
+    this.previewing.revert(this.map);
+    this.previewing = null;
+    this.notify();
+  }
+
   undo() {
+    this.cancelPreview();
     const command = this.done.pop();
     if (!command) return;
     command.revert(this.map);
@@ -52,6 +78,7 @@ export class Editor {
   }
 
   open(map: MapDocument, path: string) {
+    this.previewing = null;
     this.map = map;
     this.path = path;
     this.done = [];

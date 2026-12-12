@@ -1,0 +1,142 @@
+<script lang="ts">
+  import { updateStamps, type StampProps } from "$lib/map/commands";
+  import type { Editor } from "$lib/map/editor";
+  import NumberField from "$lib/ui/NumberField.svelte";
+  import { selectedStamps, type Selection } from "./selection";
+  import { mirrored } from "./transform";
+
+  interface Props {
+    editor: Editor;
+    selection: Selection;
+    layerId: string;
+  }
+
+  let { editor, selection, layerId }: Props = $props();
+
+  // With several stamps selected the fields show the first one; changing a field sets it on all of them.
+  const stamps = $derived(selectedStamps($editor.map, layerId, $selection.ids));
+  const first = $derived(stamps[0]);
+
+  function changesFor(change: Partial<StampProps>) {
+    return updateStamps(layerId, new Map(stamps.map((s) => [s.id, change])));
+  }
+
+  function preview(change: Partial<StampProps>) {
+    editor.preview(changesFor(change));
+  }
+
+  function commit(change: Partial<StampProps>) {
+    editor.preview(changesFor(change));
+    editor.commitPreview();
+  }
+
+  const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+</script>
+
+{#if first}
+  <section>
+    <h2>{stamps.length === 1 ? "Stamp" : `${stamps.length} stamps`}</h2>
+    <div class="row">
+      <span>Tint</span>
+      <input
+        type="color"
+        value={first.tint}
+        oninput={(e) => preview({ tint: e.currentTarget.value })}
+        onchange={(e) => commit({ tint: e.currentTarget.value })}
+      />
+      <button onclick={() => commit({ tint: "#ffffff" })} disabled={stamps.every((s) => s.tint === "#ffffff")}>Clear</button>
+    </div>
+    <div class="row">
+      <span>Opacity %</span>
+      <NumberField
+        value={Math.round(first.opacity * 100)}
+        min={0}
+        max={100}
+        oninput={(v) => preview({ opacity: v / 100 })}
+        onchange={(v) => commit({ opacity: v / 100 })}
+      />
+    </div>
+    <div class="row">
+      <span>Rotation °</span>
+      <NumberField
+        value={degrees(first.rotation)}
+        oninput={(v) => preview({ rotation: radians(v) })}
+        onchange={(v) => commit({ rotation: radians(v) })}
+      />
+    </div>
+    <div class="row">
+      <span>Scale %</span>
+      <NumberField
+        value={Math.round(first.scale * 100)}
+        min={1}
+        max={2000}
+        oninput={(v) => preview({ scale: v / 100 })}
+        onchange={(v) => commit({ scale: v / 100 })}
+      />
+    </div>
+    <div class="row">
+      <button class="wide" onclick={() => editor.run(updateStamps(layerId, mirrored(stamps)))} title="Flip horizontally (F)">
+        Flip
+      </button>
+    </div>
+  </section>
+{/if}
+
+<style>
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: #24272e;
+    border-bottom: 1px solid #33363e;
+    color: #d6d8dc;
+    font-size: 13px;
+  }
+
+  h2 {
+    margin: 0 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.7;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .row span {
+    flex: 1;
+  }
+
+  input[type="color"] {
+    width: 40px;
+    height: 26px;
+    padding: 0 2px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 4px;
+  }
+
+  button {
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+    padding: 4px 8px;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+  }
+
+  .wide {
+    flex: 1;
+  }
+</style>

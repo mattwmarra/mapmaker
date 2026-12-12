@@ -3,8 +3,10 @@
   import type { PickedAsset } from "$lib/assets/library";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { createEditTool } from "$lib/edit/editTool";
-  import { Selection } from "$lib/edit/selection";
-  import { removeStamps } from "$lib/map/commands";
+  import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
+  import { Selection, selectedStamps } from "$lib/edit/selection";
+  import { mirrored } from "$lib/edit/transform";
+  import { removeStamps, updateStamps } from "$lib/map/commands";
   import { createMap } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { openMap, saveMap } from "$lib/map/file";
@@ -47,6 +49,8 @@
       else picked = null;
     } else if ((event.key === "Delete" || event.key === "Backspace") && editing && layerId && selection.ids.size) {
       editor.run(removeStamps(layerId, [...selection.ids]));
+    } else if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && editing && layerId && selection.ids.size) {
+      editor.run(updateStamps(layerId, mirrored(selectedStamps(editor.map, layerId, selection.ids))));
     }
 
     if (!(event.ctrlKey || event.metaKey)) return;
@@ -74,7 +78,12 @@
     <div class="workspace">
       <MapCanvas {editor} {tool} />
     </div>
-    <AssetBrowser {picked} onpick={pick} />
+    <div class="sidebar">
+      {#if editing && layerId}
+        <SelectionPanel {editor} {selection} {layerId} />
+      {/if}
+      <AssetBrowser {picked} onpick={pick} />
+    </div>
   </div>
 </main>
 
@@ -98,6 +107,13 @@
     display: flex;
     flex: 1;
     min-height: 0;
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 300px;
+    border-left: 1px solid #33363e;
   }
 
   .workspace {

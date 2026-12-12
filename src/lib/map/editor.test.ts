@@ -44,6 +44,40 @@ describe("Editor", () => {
     expect(editor.isDirty).toBe(false);
   });
 
+  it("lands a series of previews as one undo step", () => {
+    const editor = new Editor(createMap("Test", 10, 10));
+    const id = editor.map.layers[0].id;
+
+    editor.preview(updateLayer(id, { opacity: 0.8 }));
+    editor.preview(updateLayer(id, { opacity: 0.5 }));
+    editor.commitPreview();
+    expect(editor.map.layers[0].opacity).toBe(0.5);
+
+    editor.undo();
+    expect(editor.map.layers[0].opacity).toBe(1);
+    expect(editor.canUndo).toBe(false);
+  });
+
+  it("restores the map when a preview is cancelled", () => {
+    const editor = new Editor(createMap("Test", 10, 10));
+
+    editor.preview(updateLayer(editor.map.layers[0].id, { opacity: 0.5 }));
+    editor.cancelPreview();
+
+    expect(editor.map.layers[0].opacity).toBe(1);
+    expect(editor.canUndo).toBe(false);
+  });
+
+  it("drops an uncommitted preview before undoing", () => {
+    const editor = new Editor(createMap("Test", 10, 10));
+    rename(editor, "Floor");
+
+    editor.preview(updateLayer(editor.map.layers[0].id, { opacity: 0.5 }));
+    editor.undo();
+
+    expect(editor.map.layers[0]).toMatchObject({ name: "Ground", opacity: 1 });
+  });
+
   it("notifies subscribers on subscribe and on every change", () => {
     const editor = new Editor(createMap("Test", 10, 10));
     let calls = 0;

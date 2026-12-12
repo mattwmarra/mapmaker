@@ -84,13 +84,6 @@ export class MapScene {
     ].map((corner) => this.root.toLocal(corner, sprite));
   }
 
-  // Moves sprites without touching the map, for live feedback while a drag is still undecided.
-  offsetStamps(layer: Layer, ids: ReadonlySet<string>, offset: Point) {
-    for (const stamp of layer.stamps) {
-      if (ids.has(stamp.id)) this.sprites.get(stamp.id)?.position.set(stamp.x + offset.x, stamp.y + offset.y);
-    }
-  }
-
   private createSprite(asset: string) {
     const sprite = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
     Assets.load<Texture>(assetUrl(asset)).then((texture) => {

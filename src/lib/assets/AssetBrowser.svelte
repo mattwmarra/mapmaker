@@ -125,12 +125,12 @@
 <style>
   aside {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 6px;
-    width: 300px;
+    min-height: 0;
     padding: 8px;
     background: #24272e;
-    border-left: 1px solid #33363e;
     color: #d6d8dc;
     font-size: 13px;
     box-sizing: border-box;

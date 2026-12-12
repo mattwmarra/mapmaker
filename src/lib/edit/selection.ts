@@ -1,3 +1,5 @@
+import type { MapDocument } from "$lib/map/document";
+
 type Listener = (selection: Selection) => void;
 
 // Lives outside the edit tool, so a selection made while holding Ctrl is still there next time.
@@ -33,4 +35,8 @@ export class Selection {
   private notify() {
     for (const listener of this.listeners) listener(this);
   }
+}
+
+export function selectedStamps(map: MapDocument, layerId: string, ids: ReadonlySet<string>) {
+  return map.layers.find((l) => l.id === layerId)?.stamps.filter((s) => ids.has(s.id)) ?? [];
 }

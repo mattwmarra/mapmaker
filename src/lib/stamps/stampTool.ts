@@ -21,7 +21,7 @@ export function createStampTool(editor: Editor, picked: PickedAsset, layerId: st
   const scale = () => stampScale(editor.map.cellSize, picked.pixelsPerCell);
 
   return {
-    attach: (overlay) => overlay.addChild(preview),
+    attach: ({ overlay }) => overlay.addChild(preview),
     detach: () => preview.destroy(),
     move: (point) => {
       preview.position.set(point.x, point.y);
@@ -35,5 +35,6 @@ export function createStampTool(editor: Editor, picked: PickedAsset, layerId: st
       if (key) editor.run(addStamps(layerId, [createStamp(key, point, scale())]));
     },
     up: () => {},
+    viewChanged: () => {},
   };
 }

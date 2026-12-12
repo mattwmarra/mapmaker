@@ -1,0 +1,46 @@
+import type { Point } from "$lib/canvas/viewport";
+import type { StampProps } from "$lib/map/commands";
+import type { Stamp } from "$lib/map/document";
+
+export type StampChanges = Map<string, Partial<StampProps>>;
+
+const ROTATION_SNAP = Math.PI / 12;
+const MIN_SCALE_FACTOR = 0.01;
+
+export function moved(stamps: Stamp[], offset: Point): StampChanges {
+  return new Map(stamps.map((s) => [s.id, { x: s.x + offset.x, y: s.y + offset.y }]));
+}
+
+// Positions scale away from the center too, so a group grows as one piece instead of each stamp in place.
+export function scaled(stamps: Stamp[], center: Point, factor: number): StampChanges {
+  const f = Math.max(MIN_SCALE_FACTOR, factor);
+  return new Map(
+    stamps.map((s) => [
+      s.id,
+      { x: center.x + (s.x - center.x) * f, y: center.y + (s.y - center.y) * f, scale: s.scale * f },
+    ]),
+  );
+}
+
+export function rotated(stamps: Stamp[], center: Point, angle: number): StampChanges {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return new Map(
+    stamps.map((s) => {
+      const dx = s.x - center.x;
+      const dy = s.y - center.y;
+      return [s.id, { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos, rotation: s.rotation + angle }];
+    }),
+  );
+}
+
+// Mirroring a rotated shape reverses its rotation as well as flipping it.
+export function mirrored(stamps: Stamp[]): StampChanges {
+  const xs = stamps.map((s) => s.x);
+  const centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
+  return new Map(stamps.map((s) => [s.id, { x: 2 * centerX - s.x, rotation: -s.rotation, flipX: !s.flipX }]));
+}
+
+export function snapAngle(angle: number) {
+  return Math.round(angle / ROTATION_SNAP) * ROTATION_SNAP;
+}

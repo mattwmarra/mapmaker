@@ -14,12 +14,16 @@
   const overlay = new Container();
   const scene = new MapScene();
   let ready = $state(false);
+  let zoom = 1;
 
   $effect(() => {
     if (!ready || !tool) return;
     const active = tool;
-    active.attach(overlay, scene);
-    return () => active.detach();
+    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor) });
+    return () => {
+      active.detach();
+      host.style.cursor = "";
+    };
   });
 
   onMount(() => {
@@ -37,6 +41,8 @@
     function applyView() {
       world.position.set(view.x, view.y);
       world.scale.set(view.zoom);
+      zoom = view.zoom;
+      if (ready) tool?.viewChanged();
     }
 
     function mapPoint(event: PointerEvent | WheelEvent): Point {
@@ -82,7 +88,7 @@
         panFrom = { x: event.clientX, y: event.clientY };
         applyView();
       }
-      tool?.move(mapPoint(event));
+      tool?.move(mapPoint(event), event);
     }
 
     function onPointerUp(event: PointerEvent) {

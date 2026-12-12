@@ -1,20 +1,44 @@
 import { Graphics } from "pixi.js";
-import type { MapScene } from "$lib/canvas/scene";
-import type { CanvasTool } from "$lib/canvas/tool";
+import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
-import { updateStamps, type StampProps } from "$lib/map/commands";
+import { updateStamps } from "$lib/map/commands";
+import type { Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { rectBetween, rectTouches } from "./box";
-import type { Selection } from "./selection";
+import { rectBetween, rectTouches, type Rect } from "./box";
+import { selectedStamps, type Selection } from "./selection";
+import { moved, rotated, scaled, snapAngle, type StampChanges } from "./transform";
 
 const ACCENT = 0xd9a441;
+// Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
+const HANDLE_SIZE = 8;
+const HANDLE_REACH = 10;
+const ROTATE_HANDLE_GAP = 28;
 
-type Gesture = { kind: "move"; from: Point; offset: Point } | { kind: "box"; from: Point; to: Point; additive: boolean };
+type Handle = "scale" | "rotate";
+
+type Gesture =
+  | { kind: "move"; from: Point; originals: Stamp[] }
+  | { kind: "scale"; center: Point; startDistance: number; originals: Stamp[] }
+  | { kind: "rotate"; center: Point; startAngle: number; originals: Stamp[] }
+  | { kind: "box"; from: Point; to: Point; additive: boolean };
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const angle = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
+const center = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+
+function boxCorners(r: Rect): Point[] {
+  return [
+    { x: r.x, y: r.y },
+    { x: r.x + r.width, y: r.y },
+    { x: r.x + r.width, y: r.y + r.height },
+    { x: r.x, y: r.y + r.height },
+  ];
+}
 
 export function createEditTool(editor: Editor, layerId: string, selection: Selection): CanvasTool {
   const outlines = new Graphics();
-  const marquee = new Graphics();
-  let scene: MapScene;
+  const gizmo = new Graphics();
+  let context: CanvasContext;
   let gesture: Gesture | null = null;
   let unsubscribe: (() => void)[] = [];
 
@@ -24,29 +48,64 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
     return found;
   }
 
+  // Copies, because previews change the live stamps that every frame of the drag is measured from.
+  function selectionSnapshot() {
+    return selectedStamps(editor.map, layerId, selection.ids).map((s) => ({ ...s }));
+  }
+
+  function bounds(): Rect | null {
+    const corners = [...selection.ids].flatMap((id) => context.scene.stampCorners(id) ?? []);
+    if (corners.length === 0) return null;
+    const xs = corners.map((c) => c.x);
+    const ys = corners.map((c) => c.y);
+    return rectBetween({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
+  }
+
+  const px = () => 1 / context.zoom();
+  const rotateHandle = (box: Rect) => ({ x: box.x + box.width / 2, y: box.y - ROTATE_HANDLE_GAP * px() });
+
+  function handleAt(point: Point): Handle | null {
+    const box = bounds();
+    if (!box) return null;
+    const reach = HANDLE_REACH * px();
+    if (distance(point, rotateHandle(box)) <= reach) return "rotate";
+    if (boxCorners(box).some((corner) => distance(point, corner) <= reach)) return "scale";
+    return null;
+  }
+
   function draw() {
     outlines.clear();
     for (const id of selection.ids) {
-      const corners = scene.stampCorners(id);
+      const corners = context.scene.stampCorners(id);
       if (corners) outlines.poly(corners).stroke({ color: ACCENT, width: 1, pixelLine: true });
     }
-    marquee.clear();
+
+    gizmo.clear();
     if (gesture?.kind === "box") {
       const rect = rectBetween(gesture.from, gesture.to);
-      marquee
+      gizmo
         .rect(rect.x, rect.y, rect.width, rect.height)
         .fill({ color: ACCENT, alpha: 0.12 })
         .stroke({ color: ACCENT, width: 1, pixelLine: true });
+      return;
     }
+    const box = bounds();
+    if (!box) return;
+    const size = HANDLE_SIZE * px();
+    const knob = rotateHandle(box);
+    gizmo
+      .rect(box.x, box.y, box.width, box.height)
+      .moveTo(box.x + box.width / 2, box.y)
+      .lineTo(knob.x, knob.y)
+      .stroke({ color: ACCENT, width: 1, alpha: 0.7, pixelLine: true });
+    for (const corner of boxCorners(box)) {
+      gizmo.rect(corner.x - size / 2, corner.y - size / 2, size, size);
+    }
+    gizmo.circle(knob.x, knob.y, size / 2 + px()).fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
   }
 
-  function finishMove(offset: Point) {
-    if (offset.x === 0 && offset.y === 0) return;
-    const changes = new Map<string, Partial<StampProps>>();
-    for (const stamp of layer().stamps) {
-      if (selection.ids.has(stamp.id)) changes.set(stamp.id, { x: stamp.x + offset.x, y: stamp.y + offset.y });
-    }
-    editor.run(updateStamps(layerId, changes));
+  function preview(changes: StampChanges) {
+    editor.preview(updateStamps(layerId, changes));
   }
 
   function finishBox(from: Point, to: Point, additive: boolean) {
@@ -54,16 +113,16 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
     const boxed = layer()
       .stamps.map((stamp) => stamp.id)
       .filter((id) => {
-        const corners = scene.stampCorners(id);
+        const corners = context.scene.stampCorners(id);
         return corners !== null && rectTouches(rect, corners);
       });
     selection.set(additive ? [...selection.ids, ...boxed] : boxed);
   }
 
   return {
-    attach(overlay, mapScene) {
-      scene = mapScene;
-      overlay.addChild(outlines, marquee);
+    attach(canvas) {
+      context = canvas;
+      context.overlay.addChild(outlines, gizmo);
       unsubscribe = [
         editor.subscribe(() => {
           selection.retain(new Set(layer().stamps.map((s) => s.id)));
@@ -73,41 +132,67 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
       ];
     },
     detach() {
-      // Letting go of Ctrl mid-drag should still land the move rather than drop it.
+      // Letting go of Ctrl mid-drag should still land the change rather than drop it.
       this.up();
       for (const stop of unsubscribe) stop();
       outlines.destroy();
-      marquee.destroy();
+      gizmo.destroy();
     },
     down(point, event) {
-      const hit = scene.stampAt(layer(), point);
+      const handle = handleAt(point);
+      const box = bounds();
+      if (handle && box) {
+        const pivot = center(box);
+        const originals = selectionSnapshot();
+        gesture =
+          handle === "rotate"
+            ? { kind: "rotate", center: pivot, startAngle: angle(pivot, point), originals }
+            : { kind: "scale", center: pivot, startDistance: distance(pivot, point), originals };
+        return;
+      }
+
+      const hit = context.scene.stampAt(layer(), point);
       if (hit && event.shiftKey) {
         selection.toggle(hit);
       } else if (hit) {
         if (!selection.ids.has(hit)) selection.set([hit]);
-        gesture = { kind: "move", from: point, offset: { x: 0, y: 0 } };
+        gesture = { kind: "move", from: point, originals: selectionSnapshot() };
       } else {
         if (!event.shiftKey) selection.set([]);
         gesture = { kind: "box", from: point, to: point, additive: event.shiftKey };
       }
     },
-    move(point) {
-      if (gesture?.kind === "move") {
-        gesture.offset = { x: point.x - gesture.from.x, y: point.y - gesture.from.y };
-        scene.offsetStamps(layer(), selection.ids, gesture.offset);
-        draw();
-      } else if (gesture?.kind === "box") {
-        gesture.to = point;
-        draw();
+    move(point, event) {
+      if (!gesture) {
+        const handle = handleAt(point);
+        context.setCursor(handle === "rotate" ? "grab" : handle === "scale" ? "nwse-resize" : "");
+        return;
+      }
+      switch (gesture.kind) {
+        case "move":
+          preview(moved(gesture.originals, { x: point.x - gesture.from.x, y: point.y - gesture.from.y }));
+          break;
+        case "scale":
+          preview(scaled(gesture.originals, gesture.center, distance(gesture.center, point) / gesture.startDistance));
+          break;
+        case "rotate": {
+          const turn = angle(gesture.center, point) - gesture.startAngle;
+          preview(rotated(gesture.originals, gesture.center, event.shiftKey ? snapAngle(turn) : turn));
+          break;
+        }
+        case "box":
+          gesture.to = point;
+          draw();
       }
     },
     up() {
       const finished = gesture;
       gesture = null;
-      if (finished?.kind === "move") finishMove(finished.offset);
       if (finished?.kind === "box") finishBox(finished.from, finished.to, finished.additive);
+      else editor.commitPreview();
       draw();
     },
     leave() {},
+    viewChanged: draw,
   };
 }
