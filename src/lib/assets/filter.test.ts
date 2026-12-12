@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAssets, folderList } from "./filter";
+import { filterAssets, folderCounts, folderList, visibleFolders } from "./filter";
 
 function asset(folder: string, name: string) {
   return { path: `/lib/${folder}/${name}.png`, name, folder };
@@ -22,6 +22,27 @@ describe("folderList", () => {
       "Aquatic/Clutter/Paper_Goods",
       "Aquatic_Extra",
     ]);
+  });
+
+  it("puts subfolders right after their folder, ahead of names that sort between", () => {
+    const rocks = [asset("Rocks-Large", "Boulder"), asset("Rocks/Moss", "Mossy_Rock")];
+    expect(folderList(rocks)).toEqual(["Rocks", "Rocks/Moss", "Rocks-Large"]);
+  });
+});
+
+describe("folderCounts", () => {
+  it("counts each asset toward its folder and every folder above it", () => {
+    const counts = folderCounts(assets);
+    expect(counts.get("Aquatic")).toBe(3);
+    expect(counts.get("Aquatic/Clutter/Glassware")).toBe(1);
+    expect(counts.has("")).toBe(false);
+  });
+});
+
+describe("visibleFolders", () => {
+  it("hides folders under a collapsed parent", () => {
+    const folders = folderList(assets);
+    expect(visibleFolders(folders, new Set(["Aquatic"]))).toEqual(["Aquatic", "Aquatic/Clutter", "Aquatic_Extra"]);
   });
 });
 

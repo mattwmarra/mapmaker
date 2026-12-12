@@ -3,7 +3,8 @@
   import { onMount } from "svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
-  import { filterAssets, folderList } from "./filter";
+  import { filterAssets, folderCounts, folderList } from "./filter";
+  import FolderTree from "./FolderTree.svelte";
   import { selectAssets } from "./multiSelect";
   import {
     addLibrarySource,
@@ -40,6 +41,7 @@
 
   const source = $derived(sources.find((s) => s.path === sourcePath));
   const folders = $derived(folderList(assets));
+  const counts = $derived(folderCounts(assets));
   const shown = $derived(filterAssets(assets, folder, query));
   // The selection is whatever is being placed, unless that is a group.
   const selected = $derived(picked && !picked.groupId ? picked.assets : []);
@@ -66,6 +68,8 @@
       stale = true;
     };
   });
+
+  const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
   const packFilters = [{ name: "DungeonDraft pack", extensions: ["dungeondraft_pack"] }];
 
@@ -105,11 +109,6 @@
     sources = await removeLibrarySource(sourcePath);
     sourcePath = sources[0]?.path ?? "";
   }
-
-  function folderLabel(path: string) {
-    const parts = path.split("/");
-    return "  ".repeat(parts.length - 1) + parts.at(-1);
-  }
 </script>
 
 <aside>
@@ -124,7 +123,7 @@
   <div class="row">
     <select bind:value={sourcePath} disabled={sources.length === 0}>
       {#each sources as s (s.path)}
-        <option value={s.path}>{s.path.split(/[\\/]/).at(-1)}</option>
+        <option value={s.path}>{sourceName(s.path)}</option>
       {:else}
         <option value="">No asset folders</option>
       {/each}
@@ -184,14 +183,9 @@
       />
       <span class="unit">%</span>
     </div>
-    <div class="row">
-      <select bind:value={folder}>
-        <option value="">All folders</option>
-        {#each folders as f (f)}
-          <option value={f}>{folderLabel(f)}</option>
-        {/each}
-      </select>
-    </div>
+    {#key source.path}
+      <FolderTree {folders} {counts} total={assets.length} rootName={sourceName(source.path)} bind:folder />
+    {/key}
     <input class="search" type="search" placeholder="Search assets" bind:value={query} />
     <div class="count">{shown.length} of {assets.length}</div>
   {/if}

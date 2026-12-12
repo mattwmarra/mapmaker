@@ -1,5 +1,15 @@
 import type { LibraryAsset } from "./library";
 
+// Compared a segment at a time, so a folder's subfolders follow it directly instead of after "Rocks-Large".
+function byTreeOrder(a: string, b: string) {
+  const left = a.split("/");
+  const right = b.split("/");
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    if (left[i] !== right[i]) return left[i] < right[i] ? -1 : 1;
+  }
+  return left.length - right.length;
+}
+
 // Every ancestor is listed too, so picking a parent folder shows everything beneath it.
 export function folderList(assets: LibraryAsset[]) {
   const folders = new Set<string>();
@@ -8,7 +18,27 @@ export function folderList(assets: LibraryAsset[]) {
     const parts = folder.split("/");
     for (let depth = 1; depth <= parts.length; depth++) folders.add(parts.slice(0, depth).join("/"));
   }
-  return [...folders].sort();
+  return [...folders].sort(byTreeOrder);
+}
+
+// An asset counts toward its own folder and every folder above it.
+export function folderCounts(assets: LibraryAsset[]) {
+  const counts = new Map<string, number>();
+  for (const { folder } of assets) {
+    let at = folder;
+    while (at) {
+      counts.set(at, (counts.get(at) ?? 0) + 1);
+      at = at.slice(0, Math.max(0, at.lastIndexOf("/")));
+    }
+  }
+  return counts;
+}
+
+export function visibleFolders(folders: string[], expanded: Set<string>) {
+  return folders.filter((folder) => {
+    const parts = folder.split("/");
+    return parts.slice(0, -1).every((_, i) => expanded.has(parts.slice(0, i + 1).join("/")));
+  });
 }
 
 export function filterAssets(assets: LibraryAsset[], folder: string, query: string) {
