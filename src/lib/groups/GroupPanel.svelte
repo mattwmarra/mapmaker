@@ -9,15 +9,23 @@
     library: GroupLibrary;
     pickedGroupId: string | null;
     onpick: (pick: Pick) => void;
+    onstopplacing: () => void;
   }
 
-  let { library, pickedGroupId, onpick }: Props = $props();
+  let { library, pickedGroupId, onpick, onstopplacing }: Props = $props();
 
   let renamingId = $state<string | null>(null);
 
   const fileName = (path: string) => path.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, "") ?? path;
 
-  async function choose(group: AssetGroup) {
+  // Clicking the open group again closes it. The second click of a double-click is skipped, so renaming keeps it open.
+  async function choose(group: AssetGroup, event: MouseEvent) {
+    if (event.detail > 1) return;
+    if (library.activeId === group.id) {
+      library.activeId = null;
+      if (pickedGroupId === group.id) onstopplacing();
+      return;
+    }
     library.activeId = group.id;
     onpick(groupPick(group, await librarySources()));
   }
@@ -47,10 +55,14 @@
         <button
           class="row"
           class:placing={pickedGroupId === group.id}
-          onclick={() => choose(group)}
+          onclick={(event) => choose(group, event)}
           ondblclick={() => (renamingId = group.id)}
-          title="Place from this group. Double-click to rename."
+          aria-expanded={library.activeId === group.id}
+          title={library.activeId === group.id
+            ? "Click to close this group and stop placing from it (Esc). Double-click to rename."
+            : "Open this group and place from it. Double-click to rename."}
         >
+          <svg class="caret" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" /></svg>
           {#if renamingId === group.id}
             <!-- svelte-ignore a11y_autofocus -->
             <input
@@ -167,6 +179,18 @@
 
   .row.placing {
     border-color: #d9a441;
+  }
+
+  .caret {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    opacity: 0.6;
+    transition: transform 0.1s;
+  }
+
+  li.active .caret {
+    transform: rotate(90deg);
   }
 
   .name {

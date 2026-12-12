@@ -165,7 +165,10 @@
       else mode = mode === "edit" ? "place" : "edit";
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
-      else picked = null;
+      else {
+        picked = null;
+        groups.activeId = null;
+      }
     } else if (editing && (event.key === "Delete" || event.key === "Backspace")) {
       deleteSelection();
     } else if (editing && event.key.toLowerCase() === "f") {
@@ -199,7 +202,12 @@
       {#if editing && layerId && layerUsable}
         <SelectionPanel {editor} {selection} {layerId} />
       {/if}
-      <GroupPanel library={groups} pickedGroupId={picked?.groupId ?? null} onpick={pick} />
+      <GroupPanel
+        library={groups}
+        pickedGroupId={picked?.groupId ?? null}
+        onpick={pick}
+        onstopplacing={() => (picked = null)}
+      />
       <AssetBrowser {picked} onpick={pick} group={groupMarks} ontogglemember={toggleGroupMember} />
     </div>
   </div>
