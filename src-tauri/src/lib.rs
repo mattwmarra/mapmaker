@@ -1,4 +1,5 @@
 mod asset_store;
+mod export;
 mod groups;
 mod library;
 mod map_file;
@@ -8,6 +9,7 @@ mod thumbnails;
 use tauri::Manager;
 
 use asset_store::AssetStore;
+use export::ExportImage;
 use groups::AssetGroups;
 use library::Library;
 use thumbnails::Thumbnails;
@@ -23,6 +25,7 @@ pub fn run() {
             app.manage(AssetGroups::load(data_dir.join("groups.json")));
             app.manage(AssetStore::new(data_dir.join("assets")));
             app.manage(Thumbnails::new(cache_dir.join("thumbnails")));
+            app.manage(ExportImage::default());
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol("thumb", protocols::thumbnail)
@@ -37,6 +40,10 @@ pub fn run() {
             groups::asset_groups,
             groups::save_asset_groups,
             asset_store::import_asset,
+            export::begin_export,
+            export::export_tile,
+            export::finish_image_export,
+            export::finish_vtt_export,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
