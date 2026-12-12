@@ -14,8 +14,9 @@
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
-  import ModeSelector from "$lib/ui/ModeSelector.svelte";
+  import GridMenu from "$lib/grid/GridMenu.svelte";
   import type { Mode } from "$lib/ui/modes";
+  import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
@@ -26,6 +27,7 @@
   let creatingMap = $state(false);
   let chosenLayerId = $state<string | null>(null);
   let thumbnails = $state.raw(new Map<string, string>());
+  let snapping = $state(true);
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -42,8 +44,8 @@
   const hasSelection = $derived(editing && $selection.ids.size > 0);
   const tool = $derived.by(() => {
     if (!layerId || !layerUsable) return null;
-    if (editing) return createEditTool(editor, layerId, selection);
-    return picked ? createStampTool(editor, picked, layerId) : null;
+    if (editing) return createEditTool(editor, layerId, selection, snapping);
+    return picked ? createStampTool(editor, picked, layerId, snapping) : null;
   });
 
   const fileMenu = $derived<MenuEntry[]>([
@@ -115,7 +117,8 @@
 
     if (event.key === "Tab") {
       event.preventDefault();
-      mode = mode === "edit" ? "place" : "edit";
+      if (event.shiftKey) snapping = !snapping;
+      else mode = mode === "edit" ? "place" : "edit";
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
       else picked = null;
@@ -139,7 +142,13 @@
   <div class="body">
     <div class="workspace">
       <MapCanvas {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
-      <ModeSelector mode={activeMode} onmode={(m) => (mode = m)} />
+      <ViewportHeader
+        mode={activeMode}
+        {snapping}
+        onmode={(m) => (mode = m)}
+        onsnapping={(on) => (snapping = on)}
+      />
+      <GridMenu {editor} />
     </div>
     <div class="sidebar">
       <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={(id) => (chosenLayerId = id)} />

@@ -1,0 +1,74 @@
+<script lang="ts">
+  import ModeSelector from "./ModeSelector.svelte";
+  import type { Mode } from "./modes";
+
+  interface Props {
+    mode: Mode;
+    snapping: boolean;
+    onmode: (mode: Mode) => void;
+    onsnapping: (snapping: boolean) => void;
+  }
+
+  let { mode, snapping, onmode, onsnapping }: Props = $props();
+</script>
+
+<!-- Floats over the canvas like Blender's viewport header. -->
+<div class="header">
+  <ModeSelector {mode} {onmode} />
+  <button
+    class="snap"
+    class:on={snapping}
+    onclick={() => onsnapping(!snapping)}
+    title="Snap to grid (Shift+Tab)"
+    aria-pressed={snapping}
+  >
+    <svg viewBox="0 0 16 16">
+      <path d="M3 2v6a5 5 0 0 0 10 0V2h-3v6a2 2 0 0 1-4 0V2z" />
+      <path d="M3 5h3M10 5h3" />
+    </svg>
+  </button>
+</div>
+
+<style>
+  .header {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #d6d8dc;
+    font-size: 13px;
+  }
+
+  .header > :global(*) {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  }
+
+  .snap {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 28px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    color: inherit;
+  }
+
+  .snap.on {
+    background: #d9a441;
+    border-color: #d9a441;
+    color: #1b1d22;
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+</style>

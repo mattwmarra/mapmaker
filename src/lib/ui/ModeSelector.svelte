@@ -32,13 +32,6 @@
 
 <style>
   .mode-selector {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 5;
-    color: #d6d8dc;
-    font-size: 13px;
     border-radius: 5px;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
   }
 </style>
