@@ -1,10 +1,30 @@
-import { AlphaFilter, Assets, Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
+import {
+  AlphaFilter,
+  Assets,
+  Container,
+  FillPattern,
+  Graphics,
+  Matrix,
+  Rectangle,
+  Sprite,
+  Texture,
+  type Renderer,
+} from "pixi.js";
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import { lightBlockers } from "$lib/lighting/blockers";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import type { Rect } from "$lib/edit/box";
-import type { BlendMode, Layer, LightingLayer, MapDocument, Stamp, StampLayer } from "$lib/map/document";
+import type {
+  BlendMode,
+  FloorArea,
+  FloorLayer,
+  Layer,
+  LightingLayer,
+  MapDocument,
+  Stamp,
+  StampLayer,
+} from "$lib/map/document";
 import type { Point } from "./viewport";
 
 // Pixi draws these through a back-buffer shader that already blends the layer's stamps as one group.
@@ -52,6 +72,8 @@ export class MapScene {
   private layers = new Map<string, LayerView>();
   private sprites = new Map<string, Sprite>();
   private lights = new Map<string, LightMesh>();
+  // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
+  private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private lastMap: MapDocument | null = null;
   private loading = new Set<Promise<void>>();
   onTextureLoad = () => {};
@@ -72,6 +94,7 @@ export class MapScene {
       view.container.zIndex = layerIndex;
       applyLayer(view, layer);
       if (layer.kind === "stamps") this.syncStamps(view.container, layer, liveItems);
+      else if (layer.kind === "floor") this.syncFloors(view.container, layer, liveItems);
       else this.syncLights(view, layer, liveItems);
     });
     this.fitLightMaps(map);
@@ -85,6 +108,11 @@ export class MapScene {
       if (liveItems.has(id)) continue;
       light.destroy();
       this.lights.delete(id);
+    }
+    for (const [id, floor] of this.floors) {
+      if (liveItems.has(id)) continue;
+      floor.graphics.destroy();
+      this.floors.delete(id);
     }
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
@@ -106,6 +134,40 @@ export class MapScene {
       sprite.zIndex = index;
       applyStamp(sprite, stamp);
     });
+  }
+
+  private syncFloors(container: Container, layer: FloorLayer, live: Set<string>) {
+    layer.areas.forEach((area, index) => {
+      live.add(area.id);
+      let floor = this.floors.get(area.id);
+      if (!floor) {
+        floor = { graphics: new Graphics(), area };
+        this.floors.set(area.id, floor);
+        this.drawFloor(floor.graphics, area);
+      } else if (floor.area !== area) {
+        floor.area = area;
+        this.drawFloor(floor.graphics, area);
+      }
+      if (floor.graphics.parent !== container) container.addChild(floor.graphics);
+      floor.graphics.zIndex = index;
+    });
+  }
+
+  private drawFloor(graphics: Graphics, area: FloorArea) {
+    this.track(
+      Assets.load<Texture>(assetUrl(area.pattern)).then((texture) => {
+        // A later edit may have replaced the area while its pattern was loading.
+        if (graphics.destroyed || this.floors.get(area.id)?.area !== area) return;
+        const fill = new FillPattern(texture, "repeat");
+        fill.setTransform(new Matrix().scale(area.scale, area.scale));
+        graphics.clear();
+        for (const [outline, ...holes] of area.shape) {
+          graphics.poly(outline.flat()).fill(fill);
+          for (const hole of holes) graphics.poly(hole.flat()).cut();
+        }
+        this.onTextureLoad();
+      }),
+    );
   }
 
   private syncLights(view: LayerView, layer: LightingLayer, live: Set<string>) {
@@ -202,15 +264,20 @@ export class MapScene {
 
   private createSprite(asset: string) {
     const sprite = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
-    const load = Assets.load<Texture>(assetUrl(asset)).then((texture) => {
-      if (sprite.destroyed) return;
-      sprite.texture = texture;
-      // A stamp's size is only known once its image loads, and it may turn out to hang past the light map.
-      if (this.lastMap) this.fitLightMaps(this.lastMap);
-      this.onTextureLoad();
-    });
+    this.track(
+      Assets.load<Texture>(assetUrl(asset)).then((texture) => {
+        if (sprite.destroyed) return;
+        sprite.texture = texture;
+        // A stamp's size is only known once its image loads, and it may turn out to hang past the light map.
+        if (this.lastMap) this.fitLightMaps(this.lastMap);
+        this.onTextureLoad();
+      }),
+    );
+    return sprite;
+  }
+
+  private track(load: Promise<void>) {
     this.loading.add(load);
     load.finally(() => this.loading.delete(load));
-    return sprite;
   }
 }

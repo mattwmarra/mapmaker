@@ -78,7 +78,26 @@ export interface LightingLayer extends LayerBase {
   lights: Light[];
 }
 
-export type Layer = StampLayer | LightingLayer;
+// Rings of [x, y] map pixels. The first ring of each polygon is its outline and any after it are holes.
+export type Shape = [number, number][][][];
+
+// One pattern tiled across a shape. The tiling is anchored to the map, so it runs on unbroken from one part of the
+// shape to the next, the way floorboards run through a doorway.
+export interface FloorArea {
+  id: string;
+  pattern: string;
+  // Map pixels per pattern pixel.
+  scale: number;
+  shape: Shape;
+}
+
+// Painting a pattern replaces whatever floor was under it, so a floor layer's areas never overlap.
+export interface FloorLayer extends LayerBase {
+  kind: "floor";
+  areas: FloorArea[];
+}
+
+export type Layer = StampLayer | LightingLayer | FloorLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -132,6 +151,10 @@ export function createLightingLayer(name: string): LightingLayer {
   };
 }
 
+export function createFloorLayer(name: string): FloorLayer {
+  return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, areas: [] };
+}
+
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
   return {
     version: 1,
@@ -159,9 +182,21 @@ export function lightingLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function floorLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "floor") throw new Error(`No floor layer with id ${id}`);
+  return layer;
+}
+
 export function usedAssets(map: MapDocument) {
-  const stamps = map.layers.flatMap((layer) => (layer.kind === "stamps" ? layer.stamps : []));
-  return [...new Set(stamps.map((stamp) => stamp.asset))];
+  const assets = map.layers.flatMap((layer) =>
+    layer.kind === "stamps"
+      ? layer.stamps.map((stamp) => stamp.asset)
+      : layer.kind === "floor"
+        ? layer.areas.map((area) => area.pattern)
+        : [],
+  );
+  return [...new Set(assets)];
 }
 
 export function parseMap(json: string): MapDocument {

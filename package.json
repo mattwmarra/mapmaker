@@ -18,7 +18,8 @@
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
-    "pixi.js": "^8.23.0"
+    "pixi.js": "^8.23.0",
+    "polygon-clipping": "^0.15.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

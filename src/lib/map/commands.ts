@@ -1,7 +1,9 @@
 import {
+  floorLayer,
   lightingLayer,
   stampLayer,
   type Door,
+  type FloorArea,
   type Grid,
   type Layer,
   type Light,
@@ -29,6 +31,21 @@ function findLayer(map: MapDocument, id: string) {
 
 function pick<T extends object>(source: T, keys: (keyof T)[]): Partial<T> {
   return Object.fromEntries(keys.map((key) => [key, source[key]])) as Partial<T>;
+}
+
+// Floor edits replace the layer's areas wholesale, since one stroke can merge, cut or remove any number of them.
+export function setFloorAreas(layerId: string, areas: FloorArea[]): Command {
+  let previous: FloorArea[];
+  return {
+    apply: (map) => {
+      const layer = floorLayer(map, layerId);
+      previous = layer.areas;
+      layer.areas = areas;
+    },
+    revert: (map) => {
+      floorLayer(map, layerId).areas = previous;
+    },
+  };
 }
 
 export function updateGrid(changes: Partial<Grid>): Command {

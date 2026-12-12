@@ -1,6 +1,6 @@
 <script lang="ts">
   import { addLayer, moveLayer, removeLayer, setAmbient, updateLayer, type LayerProps } from "$lib/map/commands";
-  import { createLightingLayer, createStampLayer, type BlendMode, type Layer } from "$lib/map/document";
+  import { createFloorLayer, createLightingLayer, createStampLayer, type BlendMode, type Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import NumberField from "$lib/ui/NumberField.svelte";
 
@@ -216,6 +216,11 @@
   <footer>
     <button class="icon" onclick={() => add(createStampLayer(`Layer ${editor.map.layers.length + 1}`))} title="New layer">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
+    </button>
+    <button class="icon" onclick={() => add(createFloorLayer("Floor"))} title="New floor layer">
+      <svg viewBox="0 0 16 16">
+        <path d="M2.5 2.5h11v11h-11zM2.5 6.2h11M2.5 9.8h11M6 2.5v3.7M10 6.2v3.6M6 9.8v3.7" />
+      </svg>
     </button>
     <button class="icon" onclick={() => add(createLightingLayer("Lighting"))} title="New lighting layer">
       <svg viewBox="0 0 16 16">

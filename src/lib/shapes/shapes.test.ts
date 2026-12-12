@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { capsuleShape, ellipseShape, rectangleShape, squared } from "./shapes";
+
+describe("rectangleShape", () => {
+  it("closes the outline back on its first corner", () => {
+    expect(rectangleShape({ x: 0, y: 0 }, { x: 20, y: 10 })).toEqual([
+      [
+        [
+          [0, 0],
+          [20, 0],
+          [20, 10],
+          [0, 10],
+          [0, 0],
+        ],
+      ],
+    ]);
+  });
+});
+
+describe("ellipseShape", () => {
+  it("fits inside the box dragged corner to corner", () => {
+    const [[outline]] = ellipseShape({ x: 100, y: 0 }, { x: 0, y: 50 });
+
+    expect(Math.min(...outline.map((p) => p[0]))).toBeCloseTo(0);
+    expect(Math.max(...outline.map((p) => p[0]))).toBeCloseTo(100);
+    expect(Math.max(...outline.map((p) => p[1]))).toBeCloseTo(50);
+  });
+});
+
+describe("capsuleShape", () => {
+  it("reaches a radius past both ends of the stroke", () => {
+    const [[outline]] = capsuleShape({ x: 0, y: 0 }, { x: 100, y: 0 }, 10);
+
+    expect(Math.min(...outline.map((p) => p[0]))).toBeCloseTo(-10);
+    expect(Math.max(...outline.map((p) => p[0]))).toBeCloseTo(110);
+    expect(Math.max(...outline.map((p) => Math.abs(p[1])))).toBeCloseTo(10);
+  });
+});
+
+describe("squared", () => {
+  it("stretches the shorter side of the drag to match the longer one", () => {
+    expect(squared({ x: 10, y: 10 }, { x: -30, y: 20 })).toEqual({ x: -30, y: 50 });
+  });
+});
