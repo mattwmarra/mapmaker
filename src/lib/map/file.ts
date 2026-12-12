@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { message, open, save } from "@tauri-apps/plugin-dialog";
+import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import { parseMap, usedAssets } from "./document";
 import type { Editor } from "./editor";
 
@@ -16,7 +16,18 @@ export async function saveMap(editor: Editor, saveAs = false) {
   }
 }
 
+export async function confirmDiscard(editor: Editor) {
+  if (!editor.isDirty) return true;
+  return ask(`"${editor.map.name}" has unsaved changes. Discard them?`, {
+    title: "Unsaved changes",
+    kind: "warning",
+    okLabel: "Discard",
+    cancelLabel: "Cancel",
+  });
+}
+
 export async function openMap(editor: Editor) {
+  if (!(await confirmDiscard(editor))) return;
   const path = await open({ filters });
   if (!path) return;
   try {

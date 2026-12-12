@@ -77,7 +77,8 @@ export class Editor {
     this.notify();
   }
 
-  open(map: MapDocument, path: string) {
+  // A null path is a new map that has never been saved.
+  open(map: MapDocument, path: string | null) {
     this.previewing = null;
     this.map = map;
     this.path = path;

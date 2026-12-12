@@ -7,30 +7,78 @@
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
   import { removeStamps, updateStamps } from "$lib/map/commands";
-  import { createMap } from "$lib/map/document";
+  import { createMap, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
-  import { openMap, saveMap } from "$lib/map/file";
+  import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
+  import NewMapDialog from "$lib/map/NewMapDialog.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
+  import { shortcut, type MenuEntry } from "$lib/ui/menu";
+  import type { Mode } from "$lib/ui/modes";
   import TopBar from "$lib/ui/TopBar.svelte";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
   let picked = $state<PickedAsset | null>(null);
-  let editToggled = $state(false);
+  let mode = $state<Mode>("place");
   let ctrlHeld = $state(false);
+  let creatingMap = $state(false);
 
   // The top layer stands in for the active layer until there is a layer panel to choose one.
   const layerId = $derived($editor.map.layers.at(-1)?.id ?? null);
-  const editing = $derived(editToggled || ctrlHeld);
+  // Holding Ctrl borrows Edit mode for quick changes without leaving the current mode.
+  const activeMode = $derived<Mode>(ctrlHeld ? "edit" : mode);
+  const editing = $derived(activeMode === "edit");
+  const hasSelection = $derived(editing && $selection.ids.size > 0);
   const tool = $derived.by(() => {
     if (!layerId) return null;
     if (editing) return createEditTool(editor, layerId, selection);
     return picked ? createStampTool(editor, picked, layerId) : null;
   });
 
+  const fileMenu = $derived<MenuEntry[]>([
+    { label: "New…", shortcut: shortcut("N"), action: newMap },
+    { label: "Open…", shortcut: shortcut("O"), action: () => openMap(editor) },
+    "separator",
+    { label: "Save", shortcut: shortcut("S"), action: () => saveMap(editor) },
+    { label: "Save As…", shortcut: shortcut("S", true), action: () => saveMap(editor, true) },
+  ]);
+
+  const editMenu = $derived<MenuEntry[]>([
+    { label: "Undo", shortcut: shortcut("Z"), disabled: !$editor.canUndo, action: () => editor.undo() },
+    { label: "Redo", shortcut: shortcut("Z", true), disabled: !$editor.canRedo, action: () => editor.redo() },
+    "separator",
+    { label: "Select All", shortcut: shortcut("A"), disabled: !editing, action: selectAll },
+    { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
+    { label: "Flip", shortcut: "F", disabled: !hasSelection, action: flipSelection },
+  ]);
+
   function pick(asset: PickedAsset | null) {
     picked = asset;
-    if (asset) editToggled = false;
+    if (asset) mode = "place";
+  }
+
+  async function newMap() {
+    if (await confirmDiscard(editor)) creatingMap = true;
+  }
+
+  function createNewMap(map: MapDocument) {
+    creatingMap = false;
+    selection.set([]);
+    editor.open(map, null);
+  }
+
+  function selectAll() {
+    selection.set(editor.map.layers.find((l) => l.id === layerId)?.stamps.map((s) => s.id) ?? []);
+  }
+
+  function deleteSelection() {
+    if (layerId && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
+  }
+
+  function flipSelection() {
+    if (layerId && selection.ids.size) {
+      editor.run(updateStamps(layerId, mirrored(selectedStamps(editor.map, layerId, selection.ids))));
+    }
   }
 
   function isTyping(event: KeyboardEvent) {
@@ -39,29 +87,32 @@
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
-    if (isTyping(event)) return;
+    if (creatingMap || isTyping(event)) return;
+
+    if (event.ctrlKey || event.metaKey) {
+      const key = event.key.toLowerCase();
+      if ((key === "z" && event.shiftKey) || key === "y") editor.redo();
+      else if (key === "z") editor.undo();
+      else if (key === "n") newMap();
+      else if (key === "o") openMap(editor);
+      else if (key === "s") saveMap(editor, event.shiftKey);
+      else if (key === "a" && editing) selectAll();
+      else return;
+      event.preventDefault();
+      return;
+    }
 
     if (event.key === "Tab") {
       event.preventDefault();
-      editToggled = !editToggled;
+      mode = mode === "edit" ? "place" : "edit";
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
       else picked = null;
-    } else if ((event.key === "Delete" || event.key === "Backspace") && editing && layerId && selection.ids.size) {
-      editor.run(removeStamps(layerId, [...selection.ids]));
-    } else if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && editing && layerId && selection.ids.size) {
-      editor.run(updateStamps(layerId, mirrored(selectedStamps(editor.map, layerId, selection.ids))));
+    } else if (editing && (event.key === "Delete" || event.key === "Backspace")) {
+      deleteSelection();
+    } else if (editing && event.key.toLowerCase() === "f") {
+      flipSelection();
     }
-
-    if (!(event.ctrlKey || event.metaKey)) return;
-    const key = event.key.toLowerCase();
-    if ((key === "z" && event.shiftKey) || key === "y") editor.redo();
-    else if (key === "z") editor.undo();
-    else if (key === "s") saveMap(editor, event.shiftKey);
-    else if (key === "o") openMap(editor);
-    else if (key === "a") selection.set(editor.map.layers.find((l) => l.id === layerId)?.stamps.map((s) => s.id) ?? []);
-    else return;
-    event.preventDefault();
   }
 
   function onKeyUp(event: KeyboardEvent) {
@@ -73,7 +124,7 @@
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={() => (ctrlHeld = false)} />
 
 <main>
-  <TopBar {editor} {editing} onmode={(on) => (editToggled = on)} />
+  <TopBar {editor} mode={activeMode} onmode={(m) => (mode = m)} {fileMenu} {editMenu} />
   <div class="body">
     <div class="workspace">
       <MapCanvas {editor} {tool} />
@@ -86,6 +137,10 @@
     </div>
   </div>
 </main>
+
+{#if creatingMap}
+  <NewMapDialog oncreate={createNewMap} oncancel={() => (creatingMap = false)} />
+{/if}
 
 <style>
   :global(html, body) {
