@@ -17,6 +17,15 @@ export class GroupLibrary {
     return group;
   }
 
+  // Groups whose names are taken are skipped, so importing the same tags twice adds nothing.
+  addNamed(named: { name: string; paths: string[] }[]) {
+    const added = named
+      .filter((n) => !this.groups.some((g) => g.name === n.name))
+      .map((n) => createGroup(n.name, n.paths));
+    this.replace([...this.groups, ...added]);
+    return added.length;
+  }
+
   update(group: AssetGroup) {
     this.replace(this.groups.map((g) => (g.id === group.id ? group : g)));
   }

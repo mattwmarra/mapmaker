@@ -4,6 +4,7 @@
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { GroupLibrary } from "./groupLibrary.svelte";
   import { groupPick, setWeight, toggleMember, type AssetGroup } from "./groups";
+  import PackTagsDialog from "./PackTagsDialog.svelte";
 
   interface Props {
     library: GroupLibrary;
@@ -15,6 +16,7 @@
   let { library, pickedGroupId, onpick, onstopplacing }: Props = $props();
 
   let renamingId = $state<string | null>(null);
+  let importing = $state(false);
 
   const fileName = (path: string) => path.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, "") ?? path;
 
@@ -40,9 +42,17 @@
 <section>
   <header>
     <h2>Asset Groups</h2>
-    <button class="icon" onclick={() => library.add([])} title="New asset group">
-      <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
-    </button>
+    <div class="tools">
+      <button class="icon" onclick={() => (importing = true)} title="Import groups from a DungeonDraft pack's tags">
+        <svg viewBox="0 0 16 16">
+          <path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11Z" />
+          <path d="M2.5 5 8 7.5 13.5 5M8 7.5v6" />
+        </svg>
+      </button>
+      <button class="icon" onclick={() => library.add([])} title="New asset group">
+        <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
+      </button>
+    </div>
   </header>
 
   {#if library.groups.length === 0}
@@ -91,7 +101,7 @@
       {#if library.activeId === group.id}
         {#each group.members as member (member.path)}
           <li class="member">
-            <img src={thumbnailUrl(member.path)} alt="" draggable="false" />
+            <img src={thumbnailUrl(member.path)} alt="" draggable="false" loading="lazy" />
             <span class="name" title={member.path}>{fileName(member.path)}</span>
             <NumberField
               value={member.weight}
@@ -116,6 +126,10 @@
   </ul>
 </section>
 
+{#if importing}
+  <PackTagsDialog {library} onclose={() => (importing = false)} />
+{/if}
+
 <style>
   section {
     display: flex;
@@ -132,6 +146,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .tools {
+    display: flex;
+    gap: 2px;
   }
 
   h2 {

@@ -20,6 +20,21 @@ export const removeLibrarySource = (path: string) => invoke<Source[]>("remove_li
 
 export const scanLibrarySource = (path: string) => invoke<LibraryAsset[]>("scan_library_source", { path });
 
+export interface PackTag {
+  name: string;
+  paths: string[];
+}
+
+// DungeonDraft groups tags into sets, such as a Furniture set holding Beds, Chairs and Tables.
+export interface PackTags {
+  tags: PackTag[];
+  sets: { name: string; tags: string[] }[];
+}
+
+export const isPack = (path: string) => /.dungeondraft_pack$/i.test(path);
+
+export const packTags = (path: string) => invoke<PackTags>("pack_tags", { path });
+
 export const thumbnailUrl = (path: string) => convertFileSrc(path, "thumb");
 
 // The group being filled from the library, so the browser can star its members.
