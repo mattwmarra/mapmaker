@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { createMap, newId } from "$lib/map/document";
+import { cleanWallPoints, isClosed, snapWallPoint, wallOrDoorAt } from "./walls";
+
+function mapWithWalls() {
+  const map = createMap("Test", 10, 10, 100);
+  const wall = { id: newId(), points: [{ x: 0, y: 0 }, { x: 300, y: 0 }] };
+  const door = { id: newId(), x1: 100, y1: 0, x2: 200, y2: 0, open: false };
+  map.walls = [wall];
+  map.doors = [door];
+  return { map, wall, door };
+}
+
+describe("snapWallPoint", () => {
+  it("joins an existing point within reach before trying the grid", () => {
+    const { map } = mapWithWalls();
+    expect(snapWallPoint({ x: 292, y: 6 }, map, 10, true)).toEqual({ x: 300, y: 0 });
+  });
+
+  it("lands on the nearest grid corner otherwise", () => {
+    const { map } = mapWithWalls();
+    expect(snapWallPoint({ x: 140, y: 260 }, map, 10, true)).toEqual({ x: 100, y: 300 });
+  });
+
+  it("leaves the point alone with grid snapping off", () => {
+    const { map } = mapWithWalls();
+    expect(snapWallPoint({ x: 140, y: 260 }, map, 10, false)).toEqual({ x: 140, y: 260 });
+  });
+
+  it("ignores the points of the wall being edited, so a dragged point does not stick to itself", () => {
+    const { map, wall } = mapWithWalls();
+    expect(snapWallPoint({ x: 295, y: 0 }, map, 10, false, wall.id)).toEqual({ x: 295, y: 0 });
+  });
+});
+
+describe("wallOrDoorAt", () => {
+  it("picks a door over the wall it sits in", () => {
+    const { map, door } = mapWithWalls();
+    expect(wallOrDoorAt(map, { x: 150, y: 4 }, 6)).toEqual({ kind: "door", id: door.id });
+  });
+
+  it("picks a wall anywhere along it", () => {
+    const { map, wall } = mapWithWalls();
+    expect(wallOrDoorAt(map, { x: 260, y: -5 }, 6)).toEqual({ kind: "wall", id: wall.id });
+  });
+
+  it("picks nothing out of reach", () => {
+    const { map } = mapWithWalls();
+    expect(wallOrDoorAt(map, { x: 150, y: 20 }, 6)).toBeNull();
+  });
+});
+
+describe("cleanWallPoints", () => {
+  it("drops points repeated by a double-click", () => {
+    const points = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 0 }];
+    expect(cleanWallPoints(points)).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+  });
+});
+
+describe("isClosed", () => {
+  it("is true only when the last point returns to the first", () => {
+    const open = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+    expect(isClosed({ id: "a", points: open })).toBe(false);
+    expect(isClosed({ id: "a", points: [...open, { x: 0, y: 0 }] })).toBe(true);
+  });
+});

@@ -35,6 +35,22 @@ export interface Light {
   spread: number;
 }
 
+// Walls and doors only tell a virtual tabletop what blocks sight and movement; they are never drawn into the map image.
+export interface Wall {
+  id: string;
+  // A closed wall repeats its first point at the end.
+  points: { x: number; y: number }[];
+}
+
+export interface Door {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  open: boolean;
+}
+
 interface LayerBase {
   id: string;
   name: string;
@@ -81,6 +97,8 @@ export interface MapDocument {
   background: string;
   grid: Grid;
   layers: Layer[];
+  walls: Wall[];
+  doors: Door[];
 }
 
 export function defaultGrid(): Grid {
@@ -119,6 +137,8 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     background: "#e8e1d3",
     grid: defaultGrid(),
     layers: [createStampLayer("Ground")],
+    walls: [],
+    doors: [],
   };
 }
 
@@ -146,5 +166,8 @@ export function parseMap(json: string): MapDocument {
   map.grid ??= defaultGrid();
   // Maps saved before lighting layers existed hold only stamp layers.
   for (const layer of map.layers) layer.kind ??= "stamps";
+  // And before walls and doors.
+  map.walls ??= [];
+  map.doors ??= [];
   return map;
 }

@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDoors,
   addLayer,
   addLights,
   addStamps,
+  addWalls,
   moveLayer,
+  removeDoors,
   removeLayer,
   removeLights,
   removeStamps,
+  removeWalls,
   setAmbient,
   setCellSize,
+  updateDoors,
   updateGrid,
   updateLayer,
   updateLights,
   updateStamps,
+  updateWalls,
   type Command,
 } from "./commands";
 import {
@@ -39,6 +45,8 @@ function mapWithStamps() {
   const lighting = createLightingLayer("Lighting");
   lighting.lights = [light(1), light(2), light(3)];
   map.layers.push(createStampLayer("Props"), lighting);
+  map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 256, y: 0 }] }];
+  map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false }];
   const ground = map.layers[0] as StampLayer;
   ground.stamps = [stamp(1), stamp(2), stamp(3), stamp(4)];
   return { map, ground, lighting };
@@ -71,6 +79,14 @@ describe("commands", () => {
     expectRevertRestores(map, addLights(lighting.id, [light(9)]));
     expectRevertRestores(map, removeLights(lighting.id, [firstLight.id]));
     expectRevertRestores(map, updateLights(lighting.id, new Map([[secondLight.id, { shape: "cone", x2: 400 }]])));
+    const [wall] = map.walls;
+    const [door] = map.doors;
+    expectRevertRestores(map, addWalls([{ id: newId(), points: [{ x: 0, y: 0 }, { x: 0, y: 256 }] }]));
+    expectRevertRestores(map, removeWalls([wall.id]));
+    expectRevertRestores(map, updateWalls(new Map([[wall.id, { points: [{ x: 1, y: 1 }, { x: 2, y: 2 }] }]])));
+    expectRevertRestores(map, addDoors([{ ...door, id: newId() }]));
+    expectRevertRestores(map, removeDoors([door.id]));
+    expectRevertRestores(map, updateDoors(new Map([[door.id, { open: true }]])));
   });
 
   it("restores removed stamps to their original stacking order", () => {

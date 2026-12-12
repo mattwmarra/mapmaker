@@ -21,6 +21,13 @@ describe("parseMap", () => {
     expect(parseMap(JSON.stringify({ ...map, layers: [older] })).layers[0].kind).toBe(kind);
   });
 
+  it("gives maps saved before walls existed empty walls and doors", () => {
+    const { walls, doors, ...older } = createMap("Crypt", 20, 15);
+    const parsed = parseMap(JSON.stringify(older));
+
+    expect([parsed.walls, parsed.doors]).toEqual([walls, doors]);
+  });
+
   it("rejects maps from an unknown format version", () => {
     expect(() => parseMap('{"version": 7}')).toThrow("Unsupported map version: 7");
   });

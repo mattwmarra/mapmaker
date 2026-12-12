@@ -1,4 +1,14 @@
-import { lightingLayer, stampLayer, type Grid, type Layer, type Light, type MapDocument, type Stamp } from "./document";
+import {
+  lightingLayer,
+  stampLayer,
+  type Door,
+  type Grid,
+  type Layer,
+  type Light,
+  type MapDocument,
+  type Stamp,
+  type Wall,
+} from "./document";
 
 export interface Command {
   apply(map: MapDocument): void;
@@ -8,6 +18,8 @@ export interface Command {
 export type LayerProps = Pick<Layer, "name" | "blendMode" | "opacity" | "visible" | "locked">;
 export type StampProps = Omit<Stamp, "id" | "asset">;
 export type LightProps = Omit<Light, "id">;
+export type WallProps = Omit<Wall, "id">;
+export type DoorProps = Omit<Door, "id">;
 
 function findLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
@@ -160,3 +172,14 @@ export const addLights = (layerId: string, lights: Light[]) => addItems(lightsOf
 export const removeLights = (layerId: string, ids: string[]) => removeItems(lightsOf(layerId), ids);
 export const updateLights = (layerId: string, changes: Map<string, Partial<LightProps>>) =>
   updateItems<Light>(lightsOf(layerId), changes);
+
+const walls = (map: MapDocument) => map.walls;
+const doors = (map: MapDocument) => map.doors;
+
+export const addWalls = (added: Wall[]) => addItems(walls, added);
+export const removeWalls = (ids: string[]) => removeItems(walls, ids);
+export const updateWalls = (changes: Map<string, Partial<WallProps>>) => updateItems<Wall>(walls, changes);
+
+export const addDoors = (added: Door[]) => addItems(doors, added);
+export const removeDoors = (ids: string[]) => removeItems(doors, ids);
+export const updateDoors = (changes: Map<string, Partial<DoorProps>>) => updateItems<Door>(doors, changes);
