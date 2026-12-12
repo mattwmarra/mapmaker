@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager, UriSchemeContext, UriSchemeResponder, Wry};
 
 use crate::asset_store::AssetStore;
 use crate::library::Library;
+use crate::pack::Packs;
 use crate::thumbnails::Thumbnails;
 
 fn mime_type(file_name: &str) -> &'static str {
@@ -36,7 +37,7 @@ fn thumbnail_response(app: &AppHandle, path: PathBuf) -> Response<Vec<u8>> {
     if !app.state::<Library>().contains(&path) {
         return respond(403, "text/plain", b"not in a library folder".to_vec());
     }
-    match app.state::<Thumbnails>().get(&path) {
+    match app.state::<Thumbnails>().get(&path, &app.state::<Packs>()) {
         Ok(bytes) => respond(200, "image/png", bytes),
         Err(e) => respond(500, "text/plain", e.to_string().into_bytes()),
     }

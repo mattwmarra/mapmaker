@@ -67,8 +67,10 @@
     };
   });
 
-  async function addFolder() {
-    const path = await open({ directory: true, title: "Add asset folder" });
+  const packFilters = [{ name: "DungeonDraft pack", extensions: ["dungeondraft_pack"] }];
+
+  // DungeonDraft packs are drawn at 256 pixels per square, which is also the usual size for asset folders.
+  async function addSource(path: string | null) {
     if (!path) return;
     try {
       const before = new Set(sources.map((s) => s.path));
@@ -127,7 +129,19 @@
         <option value="">No asset folders</option>
       {/each}
     </select>
-    <button onclick={addFolder} title="Add asset folder">+</button>
+    <button onclick={async () => addSource(await open({ directory: true, title: "Add asset folder" }))} title="Add asset folder">
+      +
+    </button>
+    <button
+      class="pack"
+      onclick={async () => addSource(await open({ title: "Add DungeonDraft pack", filters: packFilters }))}
+      title="Add DungeonDraft pack"
+    >
+      <svg viewBox="0 0 16 16">
+        <path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11Z" />
+        <path d="M2.5 5 8 7.5 13.5 5M8 7.5v6" />
+      </svg>
+    </button>
     {#if source}
       <button
         class="gear"
@@ -257,7 +271,8 @@
     opacity: 0.6;
   }
 
-  .gear {
+  .gear,
+  .pack {
     display: grid;
     place-items: center;
     width: 30px;
@@ -269,7 +284,8 @@
     border-color: #d9a441;
   }
 
-  .gear svg {
+  .gear svg,
+  .pack svg {
     width: 14px;
     height: 14px;
     fill: none;

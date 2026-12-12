@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use tauri::State;
 
 use crate::library::{IMAGE_EXTENSIONS, Library, is_image};
+use crate::pack::{Packs, read_asset};
 
 // Assets are stored under the hash of their bytes, so a key always means the same image no matter where it came from.
 pub struct AssetStore {
@@ -23,12 +24,11 @@ impl AssetStore {
         Self { dir }
     }
 
-    pub fn import(&self, source: &Path) -> io::Result<String> {
-        let bytes = fs::read(source)?;
+    pub fn import(&self, source: &Path, bytes: &[u8]) -> io::Result<String> {
         let ext = source.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
         let ext = if ext == "jpeg" { "jpg".to_string() } else { ext };
-        let key = format!("{}.{ext}", blake3::hash(&bytes).to_hex());
-        self.write(&key, &bytes)?;
+        let key = format!("{}.{ext}", blake3::hash(bytes).to_hex());
+        self.write(&key, bytes)?;
         Ok(key)
     }
 
@@ -54,11 +54,17 @@ impl AssetStore {
 }
 
 #[tauri::command]
-pub fn import_asset(library: State<Library>, store: State<AssetStore>, path: PathBuf) -> Result<String, String> {
+pub fn import_asset(
+    library: State<Library>,
+    packs: State<Packs>,
+    store: State<AssetStore>,
+    path: PathBuf,
+) -> Result<String, String> {
     if !is_image(&path) || !library.contains(&path) {
         return Err(format!("{} is not an image in a library folder", path.display()));
     }
-    store.import(&path).map_err(|e| e.to_string())
+    let bytes = read_asset(&packs, &path).map_err(|e| e.to_string())?;
+    store.import(&path, &bytes).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -68,12 +74,10 @@ mod tests {
     #[test]
     fn identical_images_share_one_key() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join("a.png"), b"same bytes").unwrap();
-        fs::write(dir.path().join("b.PNG"), b"same bytes").unwrap();
         let store = AssetStore::new(dir.path().join("store"));
 
-        let first = store.import(&dir.path().join("a.png")).unwrap();
-        let second = store.import(&dir.path().join("b.PNG")).unwrap();
+        let first = store.import(Path::new("a.png"), b"same bytes").unwrap();
+        let second = store.import(Path::new("b.PNG"), b"same bytes").unwrap();
 
         assert_eq!(first, second);
         assert_eq!(store.read(&first).unwrap(), b"same bytes");

@@ -3,6 +3,7 @@ mod export;
 mod groups;
 mod library;
 mod map_file;
+mod pack;
 mod protocols;
 mod thumbnails;
 
@@ -12,6 +13,7 @@ use asset_store::AssetStore;
 use export::ExportImage;
 use groups::AssetGroups;
 use library::Library;
+use pack::Packs;
 use thumbnails::Thumbnails;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -26,6 +28,7 @@ pub fn run() {
             app.manage(AssetStore::new(data_dir.join("assets")));
             app.manage(Thumbnails::new(cache_dir.join("thumbnails")));
             app.manage(ExportImage::default());
+            app.manage(Packs::default());
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol("thumb", protocols::thumbnail)
@@ -37,6 +40,7 @@ pub fn run() {
             library::add_library_source,
             library::remove_library_source,
             library::scan_library_source,
+            library::pack_tags,
             groups::asset_groups,
             groups::save_asset_groups,
             asset_store::import_asset,

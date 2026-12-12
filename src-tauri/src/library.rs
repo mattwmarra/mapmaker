@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use walkdir::WalkDir;
 
+use crate::pack::{OBJECTS_DIR, PackTags, Packs, is_pack, split_pack_path};
+
 pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -61,9 +63,14 @@ impl Library {
         Ok(sources.clone())
     }
 
-    // Canonicalizing first stops `..` segments from escaping a library folder.
+    // Canonicalizing first stops `..` segments from escaping a library folder. An asset in a pack is checked by the
+    // pack's own path, since the asset is not a file of its own.
     pub fn contains(&self, path: &Path) -> bool {
-        let Ok(path) = dunce::canonicalize(path) else {
+        let path = match split_pack_path(path) {
+            Some((pack, inner)) => dunce::canonicalize(pack).map(|pack| pack.join(inner)),
+            None => dunce::canonicalize(path),
+        };
+        let Ok(path) = path else {
             return false;
         };
         self.sources.lock().unwrap().iter().any(|s| path.starts_with(&s.path))
@@ -102,13 +109,38 @@ fn scan(root: &Path) -> Vec<LibraryAsset> {
         .collect()
 }
 
+// Folders inside a pack are shown from the objects folder down, as DungeonDraft shows them.
+fn scan_pack(packs: &Packs, path: &Path) -> std::io::Result<Vec<LibraryAsset>> {
+    let pack = packs.get(path)?;
+    let assets = pack
+        .objects()
+        .into_iter()
+        .map(|inner| {
+            let relative = &inner[OBJECTS_DIR.len()..];
+            let (folder, file) = relative.rsplit_once('/').unwrap_or(("", relative));
+            let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string();
+            LibraryAsset { path: path.join(inner), name, folder: folder.to_string() }
+        })
+        .collect();
+    Ok(assets)
+}
+
 #[tauri::command]
 pub fn library_sources(library: State<Library>) -> Vec<Source> {
     library.sources()
 }
 
 #[tauri::command]
-pub fn add_library_source(library: State<Library>, path: PathBuf, pixels_per_cell: u32) -> Result<Vec<Source>, String> {
+pub fn add_library_source(
+    library: State<Library>,
+    packs: State<Packs>,
+    path: PathBuf,
+    pixels_per_cell: u32,
+) -> Result<Vec<Source>, String> {
+    // Opening a pack up front turns away a file that only has the extension.
+    if is_pack(&path) {
+        packs.get(&path).map_err(|e| e.to_string())?;
+    }
     library.add(&path, pixels_per_cell).map_err(|e| e.to_string())
 }
 
@@ -118,12 +150,30 @@ pub fn remove_library_source(library: State<Library>, path: PathBuf) -> Result<V
 }
 
 #[tauri::command]
-pub async fn scan_library_source(library: State<'_, Library>, path: PathBuf) -> Result<Vec<LibraryAsset>, String> {
+pub async fn scan_library_source(
+    library: State<'_, Library>,
+    packs: State<'_, Packs>,
+    path: PathBuf,
+) -> Result<Vec<LibraryAsset>, String> {
     if !library.sources().iter().any(|s| s.path == path) {
         return Err(format!("{} is not a library folder", path.display()));
     }
-    tauri::async_runtime::spawn_blocking(move || scan(&path))
+    let packs = packs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || if is_pack(&path) { scan_pack(&packs, &path) } else { Ok(scan(&path)) })
         .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn pack_tags(library: State<'_, Library>, packs: State<'_, Packs>, path: PathBuf) -> Result<PackTags, String> {
+    if !is_pack(&path) || !library.sources().iter().any(|s| s.path == path) {
+        return Err(format!("{} is not a pack in the library", path.display()));
+    }
+    let packs = packs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || packs.get(&path)?.tags())
+        .await
+        .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
 }
 
@@ -174,6 +224,35 @@ mod tests {
 
         assert_eq!(sources.len(), 2);
         assert_eq!(sources[0].pixels_per_cell, 200);
+    }
+
+    #[test]
+    fn lists_a_packs_objects_by_their_folder_under_objects() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Props.dungeondraft_pack");
+        crate::pack::tests::write_pack(
+            &path,
+            &[("textures/objects/Barrel.webp", b""), ("textures/objects/Crates/Crate_2x2.webp", b"")],
+        );
+
+        let assets = scan_pack(&Packs::default(), &path).unwrap();
+
+        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
+        assert_eq!(found, [("", "Barrel"), ("Crates", "Crate_2x2")]);
+        assert_eq!(assets[0].path, path.join("textures/objects/Barrel.webp"));
+    }
+
+    #[test]
+    fn contains_assets_inside_a_pack_source() {
+        let config = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Props.dungeondraft_pack");
+        crate::pack::tests::write_pack(&path, &[("textures/objects/Barrel.webp", b"")]);
+        let library = library_in(config.path());
+        library.add(&path, 256).unwrap();
+
+        assert!(library.contains(&path.join("textures/objects/Barrel.webp")));
+        assert!(!library.contains(&dir.path().join("Other.dungeondraft_pack/textures/objects/Barrel.webp")));
     }
 
     #[test]

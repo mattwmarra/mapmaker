@@ -65,9 +65,8 @@ mod tests {
     #[test]
     fn carries_used_assets_to_another_machine() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join("tree.png"), b"tree pixels").unwrap();
         let home = AssetStore::new(dir.path().join("home-store"));
-        let key = home.import(&dir.path().join("tree.png")).unwrap();
+        let key = home.import(Path::new("tree.png"), b"tree pixels").unwrap();
         let map_path = dir.path().join("forest.mapmaker");
         let map_json = r#"{"version":1,"name":"Forest"}"#;
 
