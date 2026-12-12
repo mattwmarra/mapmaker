@@ -1,7 +1,16 @@
-import { Assets, Container, Sprite, Texture } from "pixi.js";
+import { AlphaFilter, Assets, Container, Sprite, Texture } from "pixi.js";
+import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
-import type { Layer, MapDocument, Stamp } from "$lib/map/document";
+import type { BlendMode, Layer, MapDocument, Stamp } from "$lib/map/document";
 import type { Point } from "./viewport";
+
+// Pixi draws these through a back-buffer shader that already blends the layer's stamps as one group.
+const ADVANCED_BLEND_MODES = new Set<BlendMode>(["overlay", "darken", "lighten"]);
+
+interface LayerView {
+  container: Container;
+  filter: AlphaFilter;
+}
 
 function applyStamp(sprite: Sprite, stamp: Stamp) {
   sprite.position.set(stamp.x, stamp.y);
@@ -11,10 +20,31 @@ function applyStamp(sprite: Sprite, stamp: Stamp) {
   sprite.alpha = stamp.opacity;
 }
 
+// Flattening the layer through a filter first makes opacity and blending apply to the layer as a whole,
+// so overlapping stamps on a faded or multiplied layer do not show through or darken each other.
+function applyLayer({ container, filter }: LayerView, layer: Layer) {
+  container.visible = layer.visible;
+  if (ADVANCED_BLEND_MODES.has(layer.blendMode)) {
+    container.filters = [];
+    container.blendMode = layer.blendMode;
+    container.alpha = layer.opacity;
+  } else if (layer.blendMode === "normal" && layer.opacity === 1) {
+    container.filters = [];
+    container.blendMode = "normal";
+    container.alpha = 1;
+  } else {
+    filter.alpha = layer.opacity;
+    filter.blendMode = layer.blendMode;
+    container.filters = [filter];
+    container.blendMode = "normal";
+    container.alpha = 1;
+  }
+}
+
 // Keeps Pixi objects in step with the map by id, so a change touches only the sprites it affects.
 export class MapScene {
   readonly root = new Container({ sortableChildren: true });
-  private layers = new Map<string, Container>();
+  private layers = new Map<string, LayerView>();
   private sprites = new Map<string, Sprite>();
 
   sync(map: MapDocument) {
@@ -23,15 +53,15 @@ export class MapScene {
 
     map.layers.forEach((layer, layerIndex) => {
       liveLayers.add(layer.id);
-      let container = this.layers.get(layer.id);
-      if (!container) {
-        container = new Container({ sortableChildren: true });
-        this.layers.set(layer.id, container);
-        this.root.addChild(container);
+      let view = this.layers.get(layer.id);
+      if (!view) {
+        view = { container: new Container({ sortableChildren: true }), filter: new AlphaFilter() };
+        this.layers.set(layer.id, view);
+        this.root.addChild(view.container);
       }
+      const { container } = view;
       container.zIndex = layerIndex;
-      container.visible = layer.visible;
-      container.alpha = layer.opacity;
+      applyLayer(view, layer);
 
       layer.stamps.forEach((stamp, stampIndex) => {
         liveStamps.add(stamp.id);
@@ -51,9 +81,10 @@ export class MapScene {
       sprite.destroy();
       this.sprites.delete(id);
     }
-    for (const [id, container] of this.layers) {
+    for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
-      container.destroy();
+      view.container.destroy();
+      view.filter.destroy();
       this.layers.delete(id);
     }
   }

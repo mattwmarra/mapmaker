@@ -106,7 +106,8 @@
     Assets.setPreferences({ preferWorkers: false });
 
     // init is async, so the component can unmount before it resolves.
-    app.init({ canvas, resizeTo: host, background: "#1b1d22", antialias: true, preference: "webgl" }).then(() => {
+    // The back buffer is what overlay, darken and lighten layers blend against.
+    app.init({ canvas, resizeTo: host, background: "#1b1d22", antialias: true, preference: "webgl", useBackBuffer: true }).then(() => {
       if (destroyed) {
         app.destroy();
         return;
