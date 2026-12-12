@@ -2,33 +2,37 @@
   import { ask } from "@tauri-apps/plugin-dialog";
   import { SvelteSet } from "svelte/reactivity";
   import { librarySources, thumbnailUrl } from "$lib/assets/library";
-  import type { Pick } from "$lib/assets/pick";
+  import { selectAssets } from "$lib/assets/multiSelect";
+  import { sourceFor, type Pick } from "$lib/assets/pick";
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { GroupLibrary } from "./groupLibrary.svelte";
-  import { groupPick, groupRows, setWeight, subtree, toggleMember, type AssetGroup, type DropPlace } from "./groups";
+  import { GroupDrag } from "./groupDrag.svelte";
+  import { groupPick, groupRows, setWeight, subtree, toggleMember, type AssetGroup } from "./groups";
   import PackTagsDialog from "./PackTagsDialog.svelte";
 
   interface Props {
     library: GroupLibrary;
-    pickedGroupId: string | null;
+    picked: Pick | null;
     onpick: (pick: Pick) => void;
     onstopplacing: () => void;
   }
 
-  let { library, pickedGroupId, onpick, onstopplacing }: Props = $props();
-
-  const DRAG_THRESHOLD = 4;
+  let { library, picked, onpick, onstopplacing }: Props = $props();
 
   let renamingId = $state<string | null>(null);
   let importing = $state(false);
   const expanded = new SvelteSet<string>();
-  let press: { id: string; startY: number } | null = null;
-  let draggingId = $state<string | null>(null);
-  let drop = $state<{ id: string | null; place: DropPlace } | null>(null);
-  // The click that ends a drag should not also open or close the dragged group.
-  let dragEnded = false;
+  let anchor: string | null = null;
+
+  const drag = new GroupDrag((id, drop) => {
+    library.move(id, drop.id, drop.place);
+    if (drop.id && drop.place === "inside") expanded.add(drop.id);
+  });
 
   const rows = $derived(groupRows(library.groups, expanded));
+  const pickedGroupId = $derived(picked?.groupId ?? null);
+  // Members picked one by one, rather than the group as a whole.
+  const pickedPaths = $derived(picked && !picked.groupId ? picked.assets.map((a) => a.path) : []);
   // A group places from everything beneath it, so that is what its count shows.
   const counts = $derived(
     new Map(library.groups.map((g) => [g.id, subtree(library.groups, g.id).reduce((n, s) => n + s.members.length, 0)])),
@@ -38,7 +42,7 @@
 
   // Clicking the open group again closes it. The second click of a double-click is skipped, so renaming keeps it open.
   async function choose(group: AssetGroup, event: MouseEvent) {
-    if (event.detail > 1 || dragEnded) return;
+    if (event.detail > 1 || drag.ended) return;
     if (library.activeId === group.id) {
       library.activeId = null;
       expanded.delete(group.id);
@@ -48,6 +52,22 @@
     library.activeId = group.id;
     expanded.add(group.id);
     onpick(groupPick(group, library.groups, await librarySources()));
+  }
+
+  // Members select like assets in the browser. Each keeps its weight in the group, so placing several still favors
+  // the heavier ones.
+  async function pickMember(group: AssetGroup, path: string, event: MouseEvent) {
+    const order = group.members.map((m) => m.path);
+    const keys = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
+    const next = selectAssets(order, pickedPaths, anchor, path, keys);
+    anchor = next.anchor;
+    const sources = await librarySources();
+    const assets = next.selected.flatMap((p) => {
+      const source = sourceFor(p, sources);
+      const weight = group.members.find((m) => m.path === p)?.weight ?? picked?.assets.find((a) => a.path === p)?.weight ?? 1;
+      return source ? [{ path: p, pixelsPerCell: source.pixelsPerCell, weight }] : [];
+    });
+    onpick({ groupId: null, assets });
   }
 
   function toggle(id: string) {
@@ -78,49 +98,6 @@
     const trimmed = name.trim();
     if (trimmed && trimmed !== group.name) library.update({ ...group, name: trimmed });
   }
-
-  // Pointer events rather than HTML drag and drop, which Tauri's file-drop handling blocks on Windows.
-  function onPressStart(event: PointerEvent, id: string) {
-    dragEnded = false;
-    if (event.button !== 0 || renamingId) return;
-    press = { id, startY: event.clientY };
-  }
-
-  function onPressMove(event: PointerEvent & { currentTarget: HTMLElement }) {
-    if (!press) return;
-    if (draggingId === null) {
-      if (Math.abs(event.clientY - press.startY) < DRAG_THRESHOLD) return;
-      // Capturing only once the drag is real keeps a plain press working as a click.
-      event.currentTarget.setPointerCapture(event.pointerId);
-      draggingId = press.id;
-    }
-    drop = dropAt(event.clientX, event.clientY);
-  }
-
-  // The middle of a group's row drops into it, its top and bottom edges beside it. A group's member list drops into
-  // that group, and the empty space below the tree moves the group to the top level.
-  function dropAt(x: number, y: number): { id: string | null; place: DropPlace } | null {
-    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-group-id]");
-    if (!target) return document.elementFromPoint(x, y)?.closest("ul.groups") ? { id: null, place: "inside" } : null;
-    const id = target.dataset.groupId ?? null;
-    if (target.dataset.kind === "members") return { id, place: "inside" };
-    const rect = target.getBoundingClientRect();
-    const at = (y - rect.top) / rect.height;
-    return { id, place: at < 0.25 ? "before" : at > 0.75 ? "after" : "inside" };
-  }
-
-  function onPressEnd() {
-    if (draggingId !== null) {
-      dragEnded = true;
-      if (drop && drop.id !== draggingId) {
-        library.move(draggingId, drop.id, drop.place);
-        if (drop.id && drop.place === "inside") expanded.add(drop.id);
-      }
-    }
-    press = null;
-    draggingId = null;
-    drop = null;
-  }
 </script>
 
 <section>
@@ -143,17 +120,17 @@
     <p class="hint">Make an asset group to keep favorite assets together and place them at random.</p>
   {/if}
 
-  <ul class="groups" class:dropping={drop?.id === null}>
+  <ul class="groups" class:dropping={drag.drop?.id === null}>
     {#each rows as { kind, group, depth } (`${kind}:${group.id}`)}
       {#if kind === "group"}
         <li
           data-group-id={group.id}
           style:padding-left="{depth * 14}px"
           class:active={library.activeId === group.id}
-          class:dragging={draggingId === group.id}
-          class:drop-before={drop?.id === group.id && drop.place === "before"}
-          class:drop-after={drop?.id === group.id && drop.place === "after"}
-          class:drop-inside={drop?.id === group.id && drop.place === "inside"}
+          class:dragging={drag.draggingId === group.id}
+          class:drop-before={drag.drop?.id === group.id && drag.drop.place === "before"}
+          class:drop-after={drag.drop?.id === group.id && drag.drop.place === "after"}
+          class:drop-inside={drag.drop?.id === group.id && drag.drop.place === "inside"}
         >
           <button
             class="caret"
@@ -168,10 +145,10 @@
             class:placing={pickedGroupId === group.id}
             onclick={(event) => choose(group, event)}
             ondblclick={() => (renamingId = group.id)}
-            onpointerdown={(e) => onPressStart(e, group.id)}
-            onpointermove={onPressMove}
-            onpointerup={onPressEnd}
-            onpointercancel={onPressEnd}
+            onpointerdown={(e) => renamingId || drag.start(e, group.id)}
+            onpointermove={(e) => drag.move(e)}
+            onpointerup={() => drag.end()}
+            onpointercancel={() => drag.end()}
             title={library.activeId === group.id
               ? "Click to stop placing from this asset group (Esc). Double-click to rename. Drag to move."
               : "Place from this asset group and everything in it. Double-click to rename. Drag to move."}
@@ -205,9 +182,21 @@
         </li>
       {:else}
         {#each group.members as member (member.path)}
-          <li class="member" data-group-id={group.id} data-kind="members" style:padding-left="{depth * 14 + 14}px">
-            <img src={thumbnailUrl(member.path)} alt="" draggable="false" loading="lazy" />
-            <span class="name" title={member.path}>{fileName(member.path)}</span>
+          <li
+            class="member"
+            class:picked={pickedPaths.includes(member.path)}
+            data-group-id={group.id}
+            data-kind="members"
+            style:padding-left="{depth * 14 + 14}px"
+          >
+            <button
+              class="pick"
+              onclick={(event) => pickMember(group, member.path, event)}
+              title="Place this asset. Ctrl+click or Shift+click to place from several."
+            >
+              <img src={thumbnailUrl(member.path)} alt="" draggable="false" loading="lazy" />
+              <span class="name" title={member.path}>{fileName(member.path)}</span>
+            </button>
             <NumberField
               value={member.weight}
               min={1}
@@ -371,6 +360,26 @@
   .member {
     padding-top: 2px;
     padding-bottom: 2px;
+  }
+
+  .pick {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 1px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    text-align: left;
+  }
+
+  .pick:hover {
+    background: #2b2e36;
+  }
+
+  .member.picked .pick {
+    border-color: #d9a441;
   }
 
   .member img {

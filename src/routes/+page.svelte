@@ -340,7 +340,7 @@
       {/if}
       <GroupPanel
         library={groups}
-        pickedGroupId={picked?.groupId ?? null}
+        {picked}
         onpick={pick}
         onstopplacing={() => (picked = null)}
       />
