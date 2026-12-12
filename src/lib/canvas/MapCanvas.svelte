@@ -58,7 +58,8 @@
       frameRequested = true;
       requestAnimationFrame(() => {
         frameRequested = false;
-        if (!destroyed) app.render();
+        // Input can ask for a frame before init has made the renderer.
+        if (ready && !destroyed) app.render();
       });
     }
 
