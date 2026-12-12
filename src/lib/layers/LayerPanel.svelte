@@ -15,9 +15,14 @@
 
   const blendModes: BlendMode[] = ["normal", "multiply", "screen", "overlay", "add", "darken", "lighten"];
 
+  const DRAG_THRESHOLD = 4;
+
   let renamingId = $state<string | null>(null);
   let dragFrom = $state<number | null>(null);
   let dropAt = $state<number | null>(null);
+  let press: { index: number; startY: number } | null = null;
+  // Indexed by map index; Svelte sets an entry to null when its row goes away.
+  const rowElements: (HTMLLIElement | null)[] = [];
 
   // The map stores layers bottom to top; the panel lists them top to bottom like every layer stack.
   const rows = $derived($editor.map.layers.map((layer, index) => ({ layer, index })).reverse());
@@ -56,8 +61,36 @@
     editor.commitPreview();
   }
 
-  function drop(to: number) {
-    if (dragFrom !== null && dragFrom !== to) editor.run(moveLayer(dragFrom, to));
+  // Past the ends of the list, the pointer still targets the nearest end.
+  function rowIndexAt(y: number) {
+    const rows = rowElements.flatMap((element, index) => (element ? [{ index, rect: element.getBoundingClientRect() }] : []));
+    const hit = rows.find(({ rect }) => y >= rect.top && y < rect.bottom);
+    if (hit) return hit.index;
+    const top = rows.reduce((a, b) => (a.rect.top < b.rect.top ? a : b));
+    return y < top.rect.top ? top.index : rows.reduce((a, b) => (a.rect.top > b.rect.top ? a : b)).index;
+  }
+
+  // Pointer events rather than HTML drag and drop, which Tauri's file-drop handling blocks on Windows.
+  function onPressStart(event: PointerEvent, index: number) {
+    if (event.button !== 0 || renamingId) return;
+    press = { index, startY: event.clientY };
+  }
+
+  function onPressMove(event: PointerEvent & { currentTarget: HTMLElement }) {
+    if (!press) return;
+    if (dragFrom === null) {
+      if (Math.abs(event.clientY - press.startY) < DRAG_THRESHOLD) return;
+      // Capturing only once the drag is real keeps a plain press working as a click.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      dragFrom = press.index;
+      onactivate(editor.map.layers[press.index].id);
+    }
+    dropAt = rowIndexAt(event.clientY);
+  }
+
+  function onPressEnd() {
+    if (dragFrom !== null && dropAt !== null && dragFrom !== dropAt) editor.run(moveLayer(dragFrom, dropAt));
+    press = null;
     dragFrom = null;
     dropAt = null;
   }
@@ -106,20 +139,11 @@
   <ul>
     {#each rows as { layer, index } (layer.id)}
       <li
+        bind:this={rowElements[index]}
         class:active={layer.id === activeLayerId}
+        class:dragging={dragFrom === index}
         class:drop-above={dropAt === index && dragFrom !== null && dragFrom < index}
         class:drop-below={dropAt === index && dragFrom !== null && dragFrom > index}
-        draggable={renamingId !== layer.id}
-        ondragstart={() => (dragFrom = index)}
-        ondragover={(e) => {
-          e.preventDefault();
-          dropAt = index;
-        }}
-        ondragend={() => {
-          dragFrom = null;
-          dropAt = null;
-        }}
-        ondrop={() => drop(index)}
       >
         <button
           class="eye"
@@ -130,7 +154,15 @@
             <svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" /><circle cx="8" cy="8" r="2" /></svg>
           {/if}
         </button>
-        <button class="body" onclick={() => onactivate(layer.id)} ondblclick={() => (renamingId = layer.id)}>
+        <button
+          class="body"
+          onclick={() => onactivate(layer.id)}
+          ondblclick={() => (renamingId = layer.id)}
+          onpointerdown={(e) => onPressStart(e, index)}
+          onpointermove={onPressMove}
+          onpointerup={onPressEnd}
+          onpointercancel={onPressEnd}
+        >
           <span class="thumb" style:aspect-ratio={aspect}>
             {#if thumbnails.has(layer.id)}
               <img src={thumbnails.get(layer.id)} alt="" draggable="false" />
@@ -271,6 +303,10 @@
 
   li.active {
     background: #3e4149;
+  }
+
+  li.dragging {
+    opacity: 0.6;
   }
 
   /* A dragged layer lands above its target when moving up the stack and below it when moving down. */
