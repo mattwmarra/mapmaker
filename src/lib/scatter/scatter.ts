@@ -1,8 +1,83 @@
 import type { Point } from "$lib/canvas/viewport";
 
+export interface ScatterSettings {
+  // Stamps per map square the brush passes over.
+  density: number;
+  // Smallest distance between stamp centers, in squares.
+  spacing: number;
+  // Largest turn either way, in degrees.
+  rotation: number;
+  // Largest change in size either way, as a fraction.
+  scale: number;
+  flip: boolean;
+  // Largest darkening, as a fraction.
+  shade: number;
+  // Largest loss of opacity, as a fraction.
+  fade: number;
+  erase: boolean;
+}
+
+export function defaultScatter(): ScatterSettings {
+  return { density: 0.3, spacing: 1, rotation: 180, scale: 0.15, flip: true, shade: 0, fade: 0, erase: false };
+}
+
+// Tries this many spots per stamp before deciding the area is full.
+const ATTEMPTS = 12;
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
 // The square root spreads points evenly over the circle instead of bunching them at its center.
 export function pointInCircle(center: Point, radius: number, random = Math.random): Point {
-  const distance = radius * Math.sqrt(random());
+  const reach = radius * Math.sqrt(random());
   const angle = random() * Math.PI * 2;
-  return { x: center.x + distance * Math.cos(angle), y: center.y + distance * Math.sin(angle) };
+  return { x: center.x + reach * Math.cos(angle), y: center.y + reach * Math.sin(angle) };
+}
+
+// Turns 2.3 into 2 or 3 at the right odds, so low densities still place something over a long stroke.
+export function roundRandomly(value: number, random = Math.random) {
+  const whole = Math.floor(value);
+  return whole + (random() < value - whole ? 1 : 0);
+}
+
+// Random spots in the circle at least minDistance from each other and from the stamps already there.
+export function scatterPoints(
+  center: Point,
+  radius: number,
+  count: number,
+  minDistance: number,
+  existing: Point[],
+  random = Math.random,
+): Point[] {
+  const taken = existing.filter((p) => distance(p, center) <= radius + minDistance);
+  const placed: Point[] = [];
+  for (let i = 0; i < count; i++) {
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const spot = pointInCircle(center, radius, random);
+      if (taken.every((p) => distance(p, spot) >= minDistance)) {
+        taken.push(spot);
+        placed.push(spot);
+        break;
+      }
+    }
+  }
+  return placed;
+}
+
+const grayHex = (brightness: number) => {
+  const channel = Math.round(brightness * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `#${channel}${channel}${channel}`;
+};
+
+// Per-stamp variation; scale is a multiplier on the stamp's normal size.
+export function variation(settings: ScatterSettings, random = Math.random) {
+  const spread = (largest: number) => (random() * 2 - 1) * largest;
+  return {
+    rotation: (spread(settings.rotation) * Math.PI) / 180,
+    scale: 1 + spread(settings.scale),
+    flipX: settings.flip && random() < 0.5,
+    tint: grayHex(1 - random() * settings.shade),
+    opacity: 1 - random() * settings.fade,
+  };
 }
