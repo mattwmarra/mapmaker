@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "$lib/canvas/viewport";
-import { defaultScatter, pointInCircle, roundRandomly, scatterPoints, variation } from "./scatter";
+import { defaultScatter, pointInCircle, roundRandomly, scatterPoints, seededRandom, variation } from "./scatter";
 
 const sequence = (...values: number[]) => () => values.shift() ?? 0;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -17,6 +17,15 @@ describe("pointInCircle", () => {
     for (let i = 0; i < 200; i++) {
       expect(distance(pointInCircle(center, 10), center)).toBeLessThanOrEqual(10);
     }
+  });
+});
+
+describe("seededRandom", () => {
+  it("repeats the same numbers for the same seed, all between 0 and 1", () => {
+    const first = Array.from({ length: 50 }, seededRandom(7));
+    expect(Array.from({ length: 50 }, seededRandom(7))).toEqual(first);
+    expect(first.every((n) => n >= 0 && n < 1)).toBe(true);
+    expect(Array.from({ length: 50 }, seededRandom(8))).not.toEqual(first);
   });
 });
 
