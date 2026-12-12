@@ -1,0 +1,130 @@
+import { Graphics } from "pixi.js";
+import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
+import type { Point } from "$lib/canvas/viewport";
+import type { Shape } from "$lib/map/document";
+import type { Editor } from "$lib/map/editor";
+import { ellipseShape, polygonShape, rectangleShape, squared, type ShapeKind } from "./shapes";
+
+const ACCENT = 0xd9a441;
+// Screen pixels, converted to map pixels at draw time so the outline stays the same size at any zoom.
+const LINE_WIDTH = 2;
+const HANDLE_SIZE = 8;
+const REACH = 10;
+const DOUBLE_CLICK_MS = 400;
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// Rectangles and ellipses are dragged corner to corner, Shift making them square. Polygons are clicked point by point,
+// like walls. What to do with the finished shape is up to the caller, so floors and rooms can share the tool.
+export function createShapeTool(
+  editor: Editor,
+  kind: ShapeKind,
+  snapToGrid: boolean,
+  onshape: (shape: Shape) => void,
+): CanvasTool {
+  const outline = new Graphics();
+  let context: CanvasContext;
+  let drag: { from: Point; to: Point; square: boolean } | null = null;
+  let draft: Point[] | null = null;
+  let cursor: Point | null = null;
+  let lastClick = { at: { x: 0, y: 0 }, time: 0 };
+
+  const px = () => 1 / context.zoom();
+
+  function snap(point: Point) {
+    if (!snapToGrid) return point;
+    const cell = editor.map.cellSize;
+    return { x: Math.round(point.x / cell) * cell, y: Math.round(point.y / cell) * cell };
+  }
+
+  function dragged() {
+    if (!drag) return null;
+    const to = drag.square ? squared(drag.from, drag.to) : drag.to;
+    if (to.x === drag.from.x || to.y === drag.from.y) return null;
+    return kind === "ellipse" ? ellipseShape(drag.from, to) : rectangleShape(drag.from, to);
+  }
+
+  function draw() {
+    outline.clear();
+    const shape = dragged() ?? (draft && cursor ? polygonShape([...draft, cursor]) : null);
+    if (shape) {
+      outline
+        .poly(shape[0][0].flat())
+        .fill({ color: ACCENT, alpha: 0.15 })
+        .stroke({ color: ACCENT, width: LINE_WIDTH * px(), join: "round" });
+    }
+    if (draft) {
+      const size = HANDLE_SIZE * px();
+      outline.rect(draft[0].x - size / 2, draft[0].y - size / 2, size, size);
+      outline.fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
+    }
+  }
+
+  function finishPolygon(points: Point[]) {
+    draft = null;
+    const corners = points.filter((p, i) => i === 0 || distance(p, points[i - 1]) > 0);
+    if (corners.length >= 3) onshape(polygonShape(corners));
+    draw();
+  }
+
+  // Double-clicks are measured against where the last click landed, since snapping can move the point it placed.
+  function addPoint(point: Point) {
+    const now = performance.now();
+    const doubleClick = now - lastClick.time < DOUBLE_CLICK_MS && distance(point, lastClick.at) <= REACH * px();
+    lastClick = { at: point, time: now };
+    if (!draft) {
+      draft = [snap(point)];
+      return draw();
+    }
+    if (doubleClick) return finishPolygon(draft);
+    // Compared after snapping, since the first point itself was snapped, possibly further away than reach.
+    const at = snap(point);
+    if (draft.length > 2 && distance(at, draft[0]) <= REACH * px()) return finishPolygon(draft);
+    draft.push(at);
+    draw();
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (!draft || event.target instanceof HTMLInputElement) return;
+    if (event.key === "Enter") finishPolygon(draft);
+    else if (event.key === "Escape") {
+      draft = null;
+      draw();
+    }
+  }
+
+  return {
+    attach(canvas) {
+      context = canvas;
+      context.overlay.addChild(outline);
+      context.setCursor("crosshair");
+      window.addEventListener("keydown", onKeyDown);
+    },
+    detach() {
+      window.removeEventListener("keydown", onKeyDown);
+      context.setCursor("");
+      outline.destroy();
+    },
+    down(point, event) {
+      if (kind === "polygon") return addPoint(point);
+      const from = snap(point);
+      drag = { from, to: from, square: event.shiftKey };
+    },
+    move(point, event) {
+      if (drag) drag = { ...drag, to: snap(point), square: event.shiftKey };
+      cursor = draft ? snap(point) : null;
+      draw();
+    },
+    up() {
+      const shape = dragged();
+      drag = null;
+      if (shape) onshape(shape);
+      draw();
+    },
+    leave() {
+      cursor = null;
+      draw();
+    },
+    viewChanged: draw,
+  };
+}

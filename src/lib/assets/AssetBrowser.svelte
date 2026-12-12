@@ -11,22 +11,26 @@
     librarySources,
     removeLibrarySource,
     scanLibrarySource,
+    type AssetKind,
     type GroupMarks,
     type LibraryAsset,
     type Source,
   } from "./library";
-  import { sourceFor, type Pick } from "./pick";
+  import { sourceFor, type Pick, type PickedAsset } from "./pick";
 
   interface Props {
+    kind: AssetKind;
     picked: Pick | null;
     onpick: (pick: Pick) => void;
+    pattern: PickedAsset | null;
+    onpattern: (pattern: PickedAsset) => void;
     group: GroupMarks | null;
     ontogglemember: (path: string) => void;
     scale: number;
     onscale: (scale: number) => void;
   }
 
-  let { picked, onpick, group, ontogglemember, scale, onscale }: Props = $props();
+  let { kind, picked, onpick, pattern, onpattern, group, ontogglemember, scale, onscale }: Props = $props();
 
   let showFolderSettings = $state(false);
 
@@ -44,7 +48,7 @@
   const counts = $derived(folderCounts(assets));
   const shown = $derived(filterAssets(assets, folder, query));
   // The selection is whatever is being placed, unless that is a group.
-  const selected = $derived(picked && !picked.groupId ? picked.assets : []);
+  const selected = $derived(kind === "patterns" ? (pattern ? [pattern] : []) : picked && !picked.groupId ? picked.assets : []);
   const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
 
   onMount(async () => {
@@ -54,12 +58,13 @@
 
   $effect(() => {
     const path = sourcePath;
+    const listing = kind;
     assets = [];
     folder = "";
     error = "";
     if (!path) return;
     let stale = false;
-    scanLibrarySource(path)
+    scanLibrarySource(path, listing)
       .then((found) => {
         if (!stale) assets = found;
       })
@@ -88,6 +93,7 @@
   async function setPixelsPerCell(pixelsPerCell: number) {
     if (!source) return;
     sources = await addLibrarySource(source.path, pixelsPerCell);
+    if (pattern) onpattern({ ...pattern, pixelsPerCell: sourceFor(pattern.path, sources)?.pixelsPerCell ?? pattern.pixelsPerCell });
     if (!picked) return;
     const resized = picked.assets.map((a) => ({ ...a, pixelsPerCell: sourceFor(a.path, sources)?.pixelsPerCell ?? a.pixelsPerCell }));
     onpick({ ...picked, assets: resized });
@@ -95,6 +101,8 @@
 
   function pick(asset: LibraryAsset, event: MouseEvent) {
     if (!source) return;
+    // A floor is filled with one pattern at a time.
+    if (kind === "patterns") return onpattern({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
     const order = shown.map((a) => a.path);
     const keys = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
     const next = selectAssets(order, [...selectedPaths], anchor, asset.path, keys);
@@ -186,7 +194,7 @@
     {#key source.path}
       <FolderTree {folders} {counts} total={assets.length} rootName={sourceName(source.path)} bind:folder />
     {/key}
-    <input class="search" type="search" placeholder="Search assets" bind:value={query} />
+    <input class="search" type="search" placeholder={kind === "patterns" ? "Search patterns" : "Search assets"} bind:value={query} />
     <div class="count">{shown.length} of {assets.length}</div>
   {/if}
 

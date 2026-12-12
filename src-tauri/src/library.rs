@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use walkdir::WalkDir;
 
-use crate::pack::{OBJECTS_DIR, PackTags, Packs, is_pack, split_pack_path};
+use crate::pack::{OBJECTS_DIR, PATTERNS_DIR, PackTags, Packs, is_pack, split_pack_path};
 
 pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 
@@ -24,6 +24,23 @@ pub struct LibraryAsset {
     path: PathBuf,
     name: String,
     folder: String,
+}
+
+// What the asset is used for: objects are placed as stamps, patterns tile across floors.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AssetKind {
+    Objects,
+    Patterns,
+}
+
+impl AssetKind {
+    fn pack_dir(self) -> &'static str {
+        match self {
+            AssetKind::Objects => OBJECTS_DIR,
+            AssetKind::Patterns => PATTERNS_DIR,
+        }
+    }
 }
 
 pub struct Library {
@@ -109,14 +126,15 @@ fn scan(root: &Path) -> Vec<LibraryAsset> {
         .collect()
 }
 
-// Folders inside a pack are shown from the objects folder down, as DungeonDraft shows them.
-fn scan_pack(packs: &Packs, path: &Path) -> std::io::Result<Vec<LibraryAsset>> {
+// Folders inside a pack are shown from the objects or patterns folder down, as DungeonDraft shows them.
+fn scan_pack(packs: &Packs, path: &Path, kind: AssetKind) -> std::io::Result<Vec<LibraryAsset>> {
     let pack = packs.get(path)?;
+    let dir = kind.pack_dir();
     let assets = pack
-        .objects()
+        .images(dir)
         .into_iter()
         .map(|inner| {
-            let relative = &inner[OBJECTS_DIR.len()..];
+            let relative = &inner[dir.len()..];
             let (folder, file) = relative.rsplit_once('/').unwrap_or(("", relative));
             let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string();
             LibraryAsset { path: path.join(inner), name, folder: folder.to_string() }
@@ -154,12 +172,14 @@ pub async fn scan_library_source(
     library: State<'_, Library>,
     packs: State<'_, Packs>,
     path: PathBuf,
+    kind: AssetKind,
 ) -> Result<Vec<LibraryAsset>, String> {
     if !library.sources().iter().any(|s| s.path == path) {
         return Err(format!("{} is not a library folder", path.display()));
     }
     let packs = packs.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || if is_pack(&path) { scan_pack(&packs, &path) } else { Ok(scan(&path)) })
+    // A plain folder has no set layout, so any of its images can be used either way.
+    tauri::async_runtime::spawn_blocking(move || if is_pack(&path) { scan_pack(&packs, &path, kind) } else { Ok(scan(&path)) })
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
@@ -235,11 +255,26 @@ mod tests {
             &[("textures/objects/Barrel.webp", b""), ("textures/objects/Crates/Crate_2x2.webp", b"")],
         );
 
-        let assets = scan_pack(&Packs::default(), &path).unwrap();
+        let assets = scan_pack(&Packs::default(), &path, AssetKind::Objects).unwrap();
 
         let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
         assert_eq!(found, [("", "Barrel"), ("Crates", "Crate_2x2")]);
         assert_eq!(assets[0].path, path.join("textures/objects/Barrel.webp"));
+    }
+
+    #[test]
+    fn lists_a_packs_patterns_apart_from_its_objects() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Floors.dungeondraft_pack");
+        crate::pack::tests::write_pack(
+            &path,
+            &[("textures/objects/Barrel.webp", b""), ("textures/patterns/normal/Wood/Planks_A.webp", b"")],
+        );
+
+        let assets = scan_pack(&Packs::default(), &path, AssetKind::Patterns).unwrap();
+
+        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
+        assert_eq!(found, [("normal/Wood", "Planks_A")]);
     }
 
     #[test]

@@ -12,6 +12,9 @@
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
+  import FloorBar from "$lib/floors/FloorBar.svelte";
+  import { createFloorTool, type FloorSettings } from "$lib/floors/floorTool";
+  import { PatternPick } from "$lib/floors/patternPick.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
@@ -28,7 +31,7 @@
     updateLights,
     updateStamps,
   } from "$lib/map/commands";
-  import { createLightingLayer, createMap, type Layer, type MapDocument } from "$lib/map/document";
+  import { createFloorLayer, createLightingLayer, createMap, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
@@ -52,6 +55,7 @@
   const wallSelection = new Selection();
   const groups = new GroupLibrary();
   const brush = new Brush();
+  const pattern = new PatternPick();
   let picked = $state<Pick | null>(null);
   let mode = $state<Mode>("place");
   // Tab leaves Edit mode for whichever mode it came from.
@@ -69,6 +73,7 @@
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
   let wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
+  let floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -81,7 +86,7 @@
     return layer !== undefined && layer.visible && !layer.locked;
   });
   // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
-  const activeMode = $derived<Mode>(ctrlHeld && mode !== "light" && mode !== "wall" ? "edit" : mode);
+  const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
   const editing = $derived(activeMode === "edit");
   const lighting = $derived(activeMode === "light");
   const walling = $derived(activeMode === "wall");
@@ -94,11 +99,17 @@
     const light = lighting && layer?.kind === "lighting" ? layer.lights.find((l) => $lightSelection.ids.has(l.id)) : undefined;
     return light ? { ...light } : null;
   });
+  // A number first, so a stroke's previews, which update the editor but not the cell size, leave the tool in place.
+  const cellSize = $derived($editor.map.cellSize);
+  const floorPattern = $derived(pattern.pattern(cellSize, placeScale));
   const tool = $derived.by(() => {
     // Walls belong to the map rather than a layer, so they ignore which layer is active.
     if (walling) return createWallTool(editor, wallSelection, wallSettings, snapping);
     if (!layerId || !layerUsable) return null;
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
+    if (activeMode === "floor") {
+      return layerKind === "floor" ? createFloorTool(editor, layerId, brush, floorSettings, floorPattern, snapping) : null;
+    }
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
@@ -157,19 +168,20 @@
 
   function pick(next: Pick) {
     picked = next;
-    if (mode === "edit" || mode === "light" || mode === "wall") chooseMode("place");
+    if (mode !== "place" && mode !== "scatter") chooseMode("place");
   }
 
   const topmost = (kind: Layer["kind"]) => editor.map.layers.findLast((l) => l.kind === kind);
 
-  // Light mode works on a lighting layer and every other mode on a stamp layer, so changing one follows the other.
+  // Light mode works on a lighting layer, floor mode on a floor layer and every other mode on a stamp layer, so changing
+  // one follows the other. Floors start at the bottom of the stack and lighting at the top.
   function chooseMode(next: Mode) {
-    const kind = next === "light" ? "lighting" : "stamps";
+    const kind = next === "light" ? "lighting" : next === "floor" ? "floor" : "stamps";
     if (next !== "wall" && layerKind !== kind) {
       let layer = topmost(kind);
-      if (!layer && kind === "lighting") {
-        layer = createLightingLayer("Lighting");
-        editor.run(addLayer(layer, editor.map.layers.length));
+      if (!layer && kind !== "stamps") {
+        layer = kind === "floor" ? createFloorLayer("Floor") : createLightingLayer("Lighting");
+        editor.run(addLayer(layer, kind === "floor" ? 0 : editor.map.layers.length));
       }
       if (layer) chosenLayerId = layer.id;
     }
@@ -179,10 +191,11 @@
   function activateLayer(id: string) {
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
-    if (kind === "lighting" && mode !== "light") {
+    const next = kind === "lighting" ? "light" : kind === "floor" ? "floor" : null;
+    if (next && mode !== next) {
       if (mode === "edit") modeBeforeEdit = "place";
-      mode = "light";
-    } else if (kind === "stamps" && mode === "light") {
+      mode = next;
+    } else if (kind === "stamps" && (mode === "light" || mode === "floor")) {
       mode = "place";
     }
   }
@@ -270,7 +283,7 @@
         modeBeforeEdit = mode;
         chooseMode("edit");
       }
-    } else if (activeMode === "scatter" && (event.key === "[" || event.key === "]")) {
+    } else if ((activeMode === "scatter" || activeMode === "floor") && (event.key === "[" || event.key === "]")) {
       brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
@@ -309,6 +322,11 @@
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
+        {:else if activeMode === "floor"}
+          <FloorBar bind:settings={floorSettings} patternName={pattern.name} />
+          {#if floorSettings.drawing === "brush"}
+            <BrushBar {brush} />
+          {/if}
         {:else if walling}
           <WallBar {editor} selection={wallSelection} bind:settings={wallSettings} />
         {:else if lighting}
@@ -345,9 +363,12 @@
         onstopplacing={() => (picked = null)}
       />
       <AssetBrowser
+        kind={activeMode === "floor" ? "patterns" : "objects"}
         {picked}
         onpick={pick}
-        group={groupMarks}
+        pattern={pattern.asset}
+        onpattern={(asset) => pattern.pick(asset)}
+        group={activeMode === "floor" ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
         onscale={(s) => (placeScale = s)}

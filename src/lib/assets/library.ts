@@ -18,7 +18,11 @@ export const addLibrarySource = (path: string, pixelsPerCell: number) =>
 
 export const removeLibrarySource = (path: string) => invoke<Source[]>("remove_library_source", { path });
 
-export const scanLibrarySource = (path: string) => invoke<LibraryAsset[]>("scan_library_source", { path });
+// Objects are placed as stamps; patterns tile across floors.
+export type AssetKind = "objects" | "patterns";
+
+export const scanLibrarySource = (path: string, kind: AssetKind) =>
+  invoke<LibraryAsset[]>("scan_library_source", { path, kind });
 
 export interface PackTag {
   name: string;

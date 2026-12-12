@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use crate::library::is_image;
 
 pub const PACK_EXTENSION: &str = "dungeondraft_pack";
-// Objects are what DungeonDraft places as props; the pack's other textures are terrain, walls and paths.
+// Objects are what DungeonDraft places as props and patterns are the tiles it fills floors with; the pack's other
+// textures are terrain, walls and paths.
 pub const OBJECTS_DIR: &str = "textures/objects/";
+pub const PATTERNS_DIR: &str = "textures/patterns/";
 const TAGS_FILE: &str = "data/default.dungeondraft_tags";
 // Paths are short; anything longer means the file is not a pack, and would otherwise be a huge allocation.
 const MAX_PATH_LENGTH: usize = 4096;
@@ -151,15 +153,15 @@ impl Pack {
         Ok(bytes)
     }
 
-    pub fn objects(&self) -> Vec<&str> {
-        let mut objects: Vec<&str> = self
+    pub fn images(&self, dir: &str) -> Vec<&str> {
+        let mut images: Vec<&str> = self
             .entries
             .keys()
             .map(String::as_str)
-            .filter(|inner| inner.starts_with(OBJECTS_DIR) && is_image(Path::new(inner)))
+            .filter(|inner| inner.starts_with(dir) && is_image(Path::new(inner)))
             .collect();
-        objects.sort_unstable();
-        objects
+        images.sort_unstable();
+        images
     }
 
     // Tags without any asset in the pack are left out, along with sets left empty by that.
@@ -170,7 +172,7 @@ impl Pack {
         let text = String::from_utf8_lossy(&self.read(TAGS_FILE)?).into_owned();
         let file: TagFile = serde_json::from_str(&strip_trailing_commas(&text)).map_err(|e| invalid(e.to_string()))?;
         // Tag files name images as they were before packing, often .png where the pack holds .webp.
-        let objects: HashMap<&str, &str> = self.objects().into_iter().map(|inner| (without_extension(inner), inner)).collect();
+        let objects: HashMap<&str, &str> = self.images(OBJECTS_DIR).into_iter().map(|inner| (without_extension(inner), inner)).collect();
         let tags: Vec<PackTag> = file
             .tags
             .into_iter()
@@ -301,7 +303,7 @@ pub mod tests {
         let dir = tempfile::tempdir().unwrap();
         let pack = Pack::open(&sample_pack(dir.path())).unwrap();
 
-        assert_eq!(pack.objects(), ["textures/objects/Barrel.webp", "textures/objects/Crates/Crate.webp"]);
+        assert_eq!(pack.images(OBJECTS_DIR), ["textures/objects/Barrel.webp", "textures/objects/Crates/Crate.webp"]);
         assert_eq!(pack.read("textures/objects/Crates/Crate.webp").unwrap(), b"crate");
     }
 
