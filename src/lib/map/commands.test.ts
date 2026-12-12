@@ -5,6 +5,8 @@ import {
   moveLayer,
   removeLayer,
   removeStamps,
+  setCellSize,
+  updateGrid,
   updateLayer,
   updateStamps,
   type Command,
@@ -43,6 +45,8 @@ describe("commands", () => {
     expectRevertRestores(map, addStamps(ground.id, [stamp(9)]));
     expectRevertRestores(map, removeStamps(ground.id, [second.id, fourth.id]));
     expectRevertRestores(map, updateStamps(ground.id, new Map([[second.id, { x: 50, tint: "#ff0000" }]])));
+    expectRevertRestores(map, updateGrid({ style: "dotted", color: "#ffffff" }));
+    expectRevertRestores(map, setCellSize(128));
   });
 
   it("restores removed stamps to their original stacking order", () => {

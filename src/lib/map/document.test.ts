@@ -8,6 +8,12 @@ describe("parseMap", () => {
     expect(parseMap(JSON.stringify(map))).toEqual(map);
   });
 
+  it("gives maps saved before grid settings existed the default grid", () => {
+    const { grid, ...older } = createMap("Crypt", 20, 15);
+
+    expect(parseMap(JSON.stringify(older)).grid).toEqual(grid);
+  });
+
   it("rejects maps from an unknown format version", () => {
     expect(() => parseMap('{"version": 7}')).toThrow("Unsupported map version: 7");
   });

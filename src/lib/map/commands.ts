@@ -1,4 +1,4 @@
-import type { Layer, MapDocument, Stamp } from "./document";
+import type { Grid, Layer, MapDocument, Stamp } from "./document";
 
 export interface Command {
   apply(map: MapDocument): void;
@@ -16,6 +16,31 @@ function findLayer(map: MapDocument, id: string) {
 
 function pick<T extends object>(source: T, keys: (keyof T)[]): Partial<T> {
   return Object.fromEntries(keys.map((key) => [key, source[key]])) as Partial<T>;
+}
+
+export function updateGrid(changes: Partial<Grid>): Command {
+  let previous: Partial<Grid>;
+  return {
+    apply: (map) => {
+      previous = pick(map.grid, Object.keys(changes) as (keyof Grid)[]);
+      Object.assign(map.grid, changes);
+    },
+    revert: (map) => Object.assign(map.grid, previous),
+  };
+}
+
+// Stamps keep their pixel positions; only the grid drawn over them changes.
+export function setCellSize(cellSize: number): Command {
+  let previous: number;
+  return {
+    apply: (map) => {
+      previous = map.cellSize;
+      map.cellSize = cellSize;
+    },
+    revert: (map) => {
+      map.cellSize = previous;
+    },
+  };
 }
 
 export function addLayer(layer: Layer, index: number): Command {
