@@ -23,6 +23,7 @@
   import { defaultScatter } from "$lib/scatter/scatter";
   import ScatterBar from "$lib/scatter/ScatterBar.svelte";
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
+  import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
@@ -46,6 +47,7 @@
   // How big new stamps land, relative to their natural size of one image square per map square.
   let placeScale = $state(1);
   let scatter = $state(defaultScatter());
+  let showScatterPreview = $state(true);
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -224,6 +226,17 @@
         {/if}
       </ViewportHeader>
       <GridMenu {editor} />
+      {#if activeMode === "scatter"}
+        <ScatterPreview
+          {editor}
+          {brush}
+          pick={picked && picked.assets.length > 0 ? picked : null}
+          settings={scatter}
+          {placeScale}
+          open={showScatterPreview}
+          ontoggle={() => (showScatterPreview = !showScatterPreview)}
+        />
+      {/if}
     </div>
     <div class="sidebar">
       <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={(id) => (chosenLayerId = id)} />
