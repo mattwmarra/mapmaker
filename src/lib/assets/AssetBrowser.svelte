@@ -4,6 +4,7 @@
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
   import { filterAssets, folderList } from "./filter";
+  import { selectAssets } from "./multiSelect";
   import {
     addLibrarySource,
     librarySources,
@@ -31,11 +32,14 @@
   let folder = $state("");
   let query = $state("");
   let error = $state("");
+  let anchor: string | null = null;
 
   const source = $derived(sources.find((s) => s.path === sourcePath));
   const folders = $derived(folderList(assets));
   const shown = $derived(filterAssets(assets, folder, query));
-  const selectedPath = $derived(picked && !picked.groupId ? picked.assets[0].path : null);
+  // The selection is whatever is being placed, unless that is a group.
+  const selected = $derived(picked && !picked.groupId ? picked.assets : []);
+  const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
 
   onMount(async () => {
     sources = await librarySources();
@@ -79,8 +83,16 @@
     onpick({ ...picked, assets: resized });
   }
 
-  function pick(asset: LibraryAsset) {
-    if (source) onpick({ groupId: null, assets: [{ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 }] });
+  function pick(asset: LibraryAsset, event: MouseEvent) {
+    if (!source) return;
+    const order = shown.map((a) => a.path);
+    const keys = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
+    const next = selectAssets(order, [...selectedPaths], anchor, asset.path, keys);
+    anchor = next.anchor;
+    // Assets already selected from another folder keep the size of their own folder.
+    const pixelsPerCell = source.pixelsPerCell;
+    const assets = next.selected.map((path) => selected.find((a) => a.path === path) ?? { path, pixelsPerCell, weight: 1 });
+    onpick({ groupId: null, assets });
   }
 
   async function removeFolder() {
@@ -95,6 +107,14 @@
 </script>
 
 <aside>
+  <header>
+    <h2>Assets</h2>
+    {#if selected.length > 0}
+      <span class="selected" title="Ctrl+click or Shift+click to select more. Ctrl+G makes a group from the selection.">
+        {selected.length} selected
+      </span>
+    {/if}
+  </header>
   <div class="row">
     <select bind:value={sourcePath} disabled={sources.length === 0}>
       {#each sources as s (s.path)}
@@ -132,7 +152,7 @@
 
   <AssetGrid
     assets={shown}
-    {selectedPath}
+    {selectedPaths}
     onselect={pick}
     {group}
     ontogglemember={(asset) => ontogglemember(asset.path)}
@@ -151,6 +171,24 @@
     color: #d6d8dc;
     font-size: 13px;
     box-sizing: border-box;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 24px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .selected {
+    color: #d9a441;
+    font-size: 12px;
   }
 
   .row {

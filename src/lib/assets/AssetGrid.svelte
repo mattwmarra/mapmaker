@@ -4,13 +4,13 @@
 
   interface Props {
     assets: LibraryAsset[];
-    selectedPath: string | null;
-    onselect: (asset: LibraryAsset) => void;
+    selectedPaths: Set<string>;
+    onselect: (asset: LibraryAsset, event: MouseEvent) => void;
     group: GroupMarks | null;
     ontogglemember: (asset: LibraryAsset) => void;
   }
 
-  let { assets, selectedPath, onselect, group, ontogglemember }: Props = $props();
+  let { assets, selectedPaths, onselect, group, ontogglemember }: Props = $props();
 
   const cell = 84;
   let width = $state(0);
@@ -36,9 +36,9 @@
       <div class="cell" style:left="{(index % columns) * cell}px" style:top="{Math.floor(index / columns) * cell}px">
         <button
           class="thumb"
-          class:selected={selectedPath === asset.path}
+          class:selected={selectedPaths.has(asset.path)}
           title={asset.name}
-          onclick={() => onselect(asset)}
+          onclick={(event) => onselect(asset, event)}
         >
           <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
         </button>
@@ -60,9 +60,11 @@
 </div>
 
 <style>
+  /* Shift+click selects a run of assets, so it must not also select the page's text and images. */
   .scroller {
     flex: 1;
     overflow-y: auto;
+    user-select: none;
   }
 
   .content {
