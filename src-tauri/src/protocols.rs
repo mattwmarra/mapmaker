@@ -1,0 +1,40 @@
+use std::path::PathBuf;
+
+use percent_encoding::percent_decode_str;
+use tauri::http::{Request, Response};
+use tauri::{AppHandle, Manager, UriSchemeContext, UriSchemeResponder, Wry};
+
+use crate::library::Library;
+use crate::thumbnails::Thumbnails;
+
+fn respond(status: u16, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> {
+    // Pixi uploads these as WebGL textures, which needs CORS clearance from the webview origin.
+    Response::builder()
+        .status(status)
+        .header("Content-Type", mime)
+        .header("Access-Control-Allow-Origin", "*")
+        .body(body)
+        .expect("static headers are valid")
+}
+
+fn decoded_path(request: &Request<Vec<u8>>) -> String {
+    percent_decode_str(request.uri().path().trim_start_matches('/'))
+        .decode_utf8_lossy()
+        .into_owned()
+}
+
+fn thumbnail_response(app: &AppHandle, path: PathBuf) -> Response<Vec<u8>> {
+    if !app.state::<Library>().contains(&path) {
+        return respond(403, "text/plain", b"not in a library folder".to_vec());
+    }
+    match app.state::<Thumbnails>().get(&path) {
+        Ok(bytes) => respond(200, "image/png", bytes),
+        Err(e) => respond(500, "text/plain", e.to_string().into_bytes()),
+    }
+}
+
+pub fn thumbnail(ctx: UriSchemeContext<'_, Wry>, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
+    let app = ctx.app_handle().clone();
+    let path = PathBuf::from(decoded_path(&request));
+    tauri::async_runtime::spawn_blocking(move || responder.respond(thumbnail_response(&app, path)));
+}

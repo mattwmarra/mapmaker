@@ -1,0 +1,176 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::State;
+use walkdir::WalkDir;
+
+pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Source {
+    pub path: PathBuf,
+    pub pixels_per_cell: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryAsset {
+    path: PathBuf,
+    name: String,
+    folder: String,
+}
+
+pub struct Library {
+    config_path: PathBuf,
+    sources: Mutex<Vec<Source>>,
+}
+
+impl Library {
+    pub fn load(config_path: PathBuf) -> Self {
+        // A missing or unreadable config means the user has not added any folders yet.
+        let sources = fs::read_to_string(&config_path)
+            .ok()
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default();
+        Self { config_path, sources: Mutex::new(sources) }
+    }
+
+    pub fn sources(&self) -> Vec<Source> {
+        self.sources.lock().unwrap().clone()
+    }
+
+    pub fn add(&self, path: &Path, pixels_per_cell: u32) -> io::Result<Vec<Source>> {
+        let path = dunce::canonicalize(path)?;
+        let mut sources = self.sources.lock().unwrap();
+        sources.retain(|s| s.path != path);
+        sources.push(Source { path, pixels_per_cell });
+        self.save(&sources)?;
+        Ok(sources.clone())
+    }
+
+    pub fn remove(&self, path: &Path) -> io::Result<Vec<Source>> {
+        let mut sources = self.sources.lock().unwrap();
+        sources.retain(|s| s.path != path);
+        self.save(&sources)?;
+        Ok(sources.clone())
+    }
+
+    // Canonicalizing first stops `..` segments from escaping a library folder.
+    pub fn contains(&self, path: &Path) -> bool {
+        let Ok(path) = dunce::canonicalize(path) else {
+            return false;
+        };
+        self.sources.lock().unwrap().iter().any(|s| path.starts_with(&s.path))
+    }
+
+    fn save(&self, sources: &[Source]) -> io::Result<()> {
+        if let Some(dir) = self.config_path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(&self.config_path, serde_json::to_string_pretty(sources)?)
+    }
+}
+
+pub fn is_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+}
+
+fn scan(root: &Path) -> Vec<LibraryAsset> {
+    WalkDir::new(root)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_file() && is_image(entry.path()))
+        .map(|entry| {
+            let path = entry.path();
+            let folder = path
+                .parent()
+                .and_then(|parent| parent.strip_prefix(root).ok())
+                .map(|relative| relative.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default();
+            let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            LibraryAsset { path: path.to_path_buf(), name, folder }
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn library_sources(library: State<Library>) -> Vec<Source> {
+    library.sources()
+}
+
+#[tauri::command]
+pub fn add_library_source(library: State<Library>, path: PathBuf, pixels_per_cell: u32) -> Result<Vec<Source>, String> {
+    library.add(&path, pixels_per_cell).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn remove_library_source(library: State<Library>, path: PathBuf) -> Result<Vec<Source>, String> {
+    library.remove(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn scan_library_source(library: State<'_, Library>, path: PathBuf) -> Result<Vec<LibraryAsset>, String> {
+    if !library.sources().iter().any(|s| s.path == path) {
+        return Err(format!("{} is not a library folder", path.display()));
+    }
+    tauri::async_runtime::spawn_blocking(move || scan(&path))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn library_in(dir: &Path) -> Library {
+        Library::load(dir.join("library.json"))
+    }
+
+    #[test]
+    fn finds_images_in_nested_folders_and_skips_other_files() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("Clutter/Paper")).unwrap();
+        fs::write(root.path().join("Clutter/Paper/Ledger_1x1.png"), b"").unwrap();
+        fs::write(root.path().join("Barrel.WEBP"), b"").unwrap();
+        fs::write(root.path().join("readme.txt"), b"").unwrap();
+
+        let assets = scan(root.path());
+
+        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
+        assert_eq!(found, [("", "Barrel"), ("Clutter/Paper", "Ledger_1x1")]);
+    }
+
+    #[test]
+    fn remembers_sources_across_restarts() {
+        let config = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+
+        library_in(config.path()).add(folder.path(), 200).unwrap();
+        let sources = library_in(config.path()).sources();
+
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].pixels_per_cell, 200);
+    }
+
+    #[test]
+    fn rejects_paths_that_climb_out_of_a_source() {
+        let config = tempfile::tempdir().unwrap();
+        let parent = tempfile::tempdir().unwrap();
+        let folder = parent.path().join("assets");
+        fs::create_dir(&folder).unwrap();
+        fs::write(parent.path().join("secret.png"), b"").unwrap();
+        fs::write(folder.join("tree.png"), b"").unwrap();
+        let library = library_in(config.path());
+        library.add(&folder, 200).unwrap();
+
+        assert!(library.contains(&folder.join("tree.png")));
+        assert!(!library.contains(&folder.join("../secret.png")));
+    }
+}
