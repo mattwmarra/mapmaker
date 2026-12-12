@@ -50,6 +50,13 @@ describe("scatterPoints", () => {
     }
   });
 
+  it("keeps new points clear of thousands of existing stamps", () => {
+    const existing = scatterPoints(center, 2000, 3000, 0, []);
+    const points = scatterPoints(center, 2000, 3000, 20, existing);
+    const nearest = (p: Point) => Math.min(...existing.map((e) => distance(e, p)));
+    expect(points.every((p) => nearest(p) >= 20)).toBe(true);
+  });
+
   it("stops short instead of overlapping once the circle is full", () => {
     expect(scatterPoints(center, 10, 50, 15, []).length).toBeLessThan(5);
   });

@@ -59,13 +59,37 @@ export function scatterPoints(
   existing: Point[],
   random = Math.random,
 ): Point[] {
-  const taken = existing.filter((p) => distance(p, center) <= radius + minDistance);
   const placed: Point[] = [];
+  if (minDistance <= 0) {
+    for (let i = 0; i < count; i++) placed.push(pointInCircle(center, radius, random));
+    return placed;
+  }
+
+  // Buckets points into cells one minDistance wide, so a spot only has to check the nine cells around it.
+  const cells = new Map<string, Point[]>();
+  const cellOf = (p: Point) => [Math.floor(p.x / minDistance), Math.floor(p.y / minDistance)];
+  const take = (p: Point) => {
+    const key = cellOf(p).join();
+    const cell = cells.get(key);
+    if (cell) cell.push(p);
+    else cells.set(key, [p]);
+  };
+  const isClear = (spot: Point) => {
+    const [col, row] = cellOf(spot);
+    for (let c = col - 1; c <= col + 1; c++) {
+      for (let r = row - 1; r <= row + 1; r++) {
+        if (cells.get(`${c},${r}`)?.some((p) => distance(p, spot) < minDistance)) return false;
+      }
+    }
+    return true;
+  };
+
+  for (const p of existing) if (distance(p, center) <= radius + minDistance) take(p);
   for (let i = 0; i < count; i++) {
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const spot = pointInCircle(center, radius, random);
-      if (taken.every((p) => distance(p, spot) >= minDistance)) {
-        taken.push(spot);
+      if (isClear(spot)) {
+        take(spot);
         placed.push(spot);
         break;
       }

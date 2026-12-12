@@ -30,20 +30,22 @@ export function createScatterPainter(
   // The whole stroke so far is re-previewed on each dab, so it lands as one undo step on release.
   function scatterAt(at: Point, radius: number) {
     if (!pick) return;
+    // A plain copy, so placing thousands of stamps does not read through the reactive proxy each time.
+    const scatter = { ...settings };
     const cell = editor.map.cellSize;
     // The first dab covers its whole circle; each later one adds the band swept since the dab before.
     const area = firstDab ? Math.PI * radius * radius : 2 * radius * radius;
-    const count = roundRandomly((settings.density * area) / (cell * cell));
+    const count = roundRandomly((scatter.density * area) / (cell * cell));
     // The layer already holds this stroke's stamps through the preview, so spacing applies to them too.
     const { width, height } = editor.map;
-    const spots = scatterPoints(at, radius, count, settings.spacing * cell, layer().stamps).filter(
+    const spots = scatterPoints(at, radius, count, scatter.spacing * cell, layer().stamps).filter(
       (s) => s.x >= 0 && s.y >= 0 && s.x <= width && s.y <= height,
     );
     for (const spot of spots) {
       const drawn = drawAsset(pick);
       const asset = loaded.get(drawn.path);
       if (!asset) continue;
-      const { scale, ...varied } = variation(settings);
+      const { scale, ...varied } = variation(scatter);
       const size = stampScale(cell, drawn.pixelsPerCell) * placeScale * scale;
       placed.push({ ...createStamp(asset.key, spot, size), ...varied });
     }

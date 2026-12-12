@@ -23,6 +23,9 @@
 
   let canvas = $state<HTMLCanvasElement>();
   let loaded = $state.raw(new Map<string, HTMLImageElement>());
+  // Every edit notifies the editor, so the preview depends on these two values instead of the whole map.
+  const cellSize = $derived($editor.map.cellSize);
+  const background = $derived($editor.map.background);
 
   $effect(() => {
     let stale = false;
@@ -46,7 +49,6 @@
     canvas.height = SIZE * ratio;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
 
-    const { cellSize, background } = $editor.map;
     const radius = $brush.squares * cellSize;
     const k = (SIZE - MARGIN * 2) / (radius * 2);
     const middle = SIZE / 2;
@@ -67,13 +69,15 @@
       g.stroke();
     }
 
-    if (pick && !settings.erase) {
+    // One plain copy, so the loop below does not go through the reactive proxy for every stamp.
+    const scatter = { ...settings };
+    if (pick && !scatter.erase) {
       const random = seededRandom(7);
-      const count = roundRandomly((settings.density * Math.PI * radius * radius) / (cellSize * cellSize), random);
-      const spots = scatterPoints({ x: 0, y: 0 }, radius, count, settings.spacing * cellSize, [], random);
+      const count = roundRandomly((scatter.density * Math.PI * radius * radius) / (cellSize * cellSize), random);
+      const spots = scatterPoints({ x: 0, y: 0 }, radius, count, scatter.spacing * cellSize, [], random);
       for (const spot of spots) {
         const drawn = drawAsset(pick, random);
-        const v = variation(settings, random);
+        const v = variation(scatter, random);
         const image = loaded.get(drawn.path);
         if (!image) continue;
         const scale = stampScale(cellSize, drawn.pixelsPerCell) * placeScale * v.scale * k;
@@ -82,7 +86,8 @@
         g.rotate(v.rotation);
         g.scale(v.flipX ? -scale : scale, scale);
         g.globalAlpha = v.opacity;
-        g.filter = `brightness(${parseInt(v.tint.slice(1, 3), 16) / 255})`;
+        // Canvas filters are slow, so unshaded stamps skip it.
+        if (v.tint !== "#ffffff") g.filter = `brightness(${parseInt(v.tint.slice(1, 3), 16) / 255})`;
         g.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
         g.restore();
       }
