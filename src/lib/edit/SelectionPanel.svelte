@@ -69,6 +69,7 @@
       <span>Scale %</span>
       <NumberField
         value={Math.round(first.scale * 100)}
+        logarithmic
         min={1}
         max={2000}
         oninput={(v) => preview({ scale: v / 100 })}

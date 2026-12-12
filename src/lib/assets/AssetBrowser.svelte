@@ -101,7 +101,7 @@
   {#if source}
     <div class="row">
       <span class="label">Pixels per square</span>
-      <NumberField value={source.pixelsPerCell} min={1} max={2048} onchange={setPixelsPerCell} />
+      <NumberField value={source.pixelsPerCell} logarithmic min={1} max={2048} onchange={setPixelsPerCell} />
     </div>
     <div class="row">
       <select bind:value={folder}>

@@ -1,24 +1,27 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { decimals, scrubbed, snap } from "./scrub";
+  import { decimals, scrubbed, scrubbedLog, snap } from "./scrub";
 
   interface Props {
     value: number;
     min?: number;
     max?: number;
     step?: number;
+    // For sizes, where a fixed step is too coarse at the small end and too slow at the large end.
+    logarithmic?: boolean;
     oninput?: (value: number) => void;
     onchange: (value: number) => void;
   }
 
-  let { value, min = -Infinity, max = Infinity, step = 1, oninput, onchange }: Props = $props();
+  let { value, min = -Infinity, max = Infinity, step = 1, logarithmic = false, oninput, onchange }: Props = $props();
 
   const DRAG_THRESHOLD = 3;
 
   let input: HTMLInputElement;
   let editing = $state(false);
   let preview = $state<number | null>(null);
-  let drag: { lastX: number; total: number; moved: boolean } | null = null;
+  // The drag is measured from where it started, because live previews feed new values back in mid-drag.
+  let drag: { start: number; lastX: number; total: number; moved: boolean } | null = null;
 
   const range = $derived({ min, max, step });
   const text = $derived((preview ?? value).toFixed(decimals(step)));
@@ -27,7 +30,7 @@
     if (editing || event.button !== 0) return;
     // Stops the click from focusing the field, so a drag never starts a text edit.
     event.preventDefault();
-    drag = { lastX: event.clientX, total: 0, moved: false };
+    drag = { start: value, lastX: event.clientX, total: 0, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -37,16 +40,16 @@
     drag.lastX = event.clientX;
     if (!drag.moved && Math.abs(drag.total) < DRAG_THRESHOLD) return;
     drag.moved = true;
-    preview = scrubbed(value, drag.total, range);
+    preview = (logarithmic ? scrubbedLog : scrubbed)(drag.start, drag.total, range);
     oninput?.(preview);
   }
 
   async function onpointerup() {
     if (!drag) return;
-    const { moved } = drag;
+    const { moved, start } = drag;
     drag = null;
     if (moved) {
-      if (preview !== null && preview !== value) onchange(preview);
+      if (preview !== null && preview !== start) onchange(preview);
       preview = null;
       return;
     }

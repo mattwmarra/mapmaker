@@ -40,7 +40,7 @@
     </div>
     <div class="row">
       <span>Pixels per square</span>
-      <NumberField value={cellSize} min={16} max={1024} onchange={(v) => (cellSize = v)} />
+      <NumberField value={cellSize} logarithmic min={16} max={1024} onchange={(v) => (cellSize = v)} />
     </div>
     <p class="hint">{width * cellSize} × {height * cellSize} px</p>
     <div class="actions">
