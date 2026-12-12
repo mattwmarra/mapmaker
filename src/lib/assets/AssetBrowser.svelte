@@ -9,12 +9,20 @@
     librarySources,
     removeLibrarySource,
     scanLibrarySource,
+    type GroupMarks,
     type LibraryAsset,
-    type PickedAsset,
     type Source,
   } from "./library";
+  import { sourceFor, type Pick } from "./pick";
 
-  let { picked, onpick }: { picked: PickedAsset | null; onpick: (picked: PickedAsset) => void } = $props();
+  interface Props {
+    picked: Pick | null;
+    onpick: (pick: Pick) => void;
+    group: GroupMarks | null;
+    ontogglemember: (path: string) => void;
+  }
+
+  let { picked, onpick, group, ontogglemember }: Props = $props();
 
   // Raw state, because proxying thousands of scan results buys nothing: the list is replaced, never edited.
   let sources = $state.raw<Source[]>([]);
@@ -27,6 +35,7 @@
   const source = $derived(sources.find((s) => s.path === sourcePath));
   const folders = $derived(folderList(assets));
   const shown = $derived(filterAssets(assets, folder, query));
+  const selectedPath = $derived(picked && !picked.groupId ? picked.assets[0].path : null);
 
   onMount(async () => {
     sources = await librarySources();
@@ -65,11 +74,13 @@
   async function setPixelsPerCell(pixelsPerCell: number) {
     if (!source) return;
     sources = await addLibrarySource(source.path, pixelsPerCell);
-    if (picked?.sourcePath === source.path) onpick({ ...picked, pixelsPerCell });
+    if (!picked) return;
+    const resized = picked.assets.map((a) => ({ ...a, pixelsPerCell: sourceFor(a.path, sources)?.pixelsPerCell ?? a.pixelsPerCell }));
+    onpick({ ...picked, assets: resized });
   }
 
   function pick(asset: LibraryAsset) {
-    if (source) onpick({ asset, sourcePath: source.path, pixelsPerCell: source.pixelsPerCell });
+    if (source) onpick({ groupId: null, assets: [{ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 }] });
   }
 
   async function removeFolder() {
@@ -119,7 +130,13 @@
     <p class="error">{error}</p>
   {/if}
 
-  <AssetGrid assets={shown} selectedPath={picked?.asset.path ?? null} onselect={pick} />
+  <AssetGrid
+    assets={shown}
+    {selectedPath}
+    onselect={pick}
+    {group}
+    ontogglemember={(asset) => ontogglemember(asset.path)}
+  />
 </aside>
 
 <style>

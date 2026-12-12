@@ -22,10 +22,10 @@ export const scanLibrarySource = (path: string) => invoke<LibraryAsset[]>("scan_
 
 export const thumbnailUrl = (path: string) => convertFileSrc(path, "thumb");
 
-export interface PickedAsset {
-  asset: LibraryAsset;
-  sourcePath: string;
-  pixelsPerCell: number;
+// The group being filled from the library, so the browser can star its members.
+export interface GroupMarks {
+  name: string;
+  paths: Set<string>;
 }
 
 export const importAsset = (path: string) => invoke<string>("import_asset", { path });
