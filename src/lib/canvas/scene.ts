@@ -53,6 +53,7 @@ export class MapScene {
   private sprites = new Map<string, Sprite>();
   private lights = new Map<string, LightMesh>();
   private lastMap: MapDocument | null = null;
+  private loading = new Set<Promise<void>>();
   onTextureLoad = () => {};
 
   sync(map: MapDocument) {
@@ -168,6 +169,11 @@ export class MapScene {
     return texture;
   }
 
+  // An export taken earlier would leave out stamps whose images are still on their way.
+  async texturesLoaded() {
+    await Promise.all(this.loading);
+  }
+
   // Searches from the top of the stack, so the stamp you can see is the one you get.
   stampAt(layer: StampLayer, point: Point) {
     for (let i = layer.stamps.length - 1; i >= 0; i--) {
@@ -196,13 +202,15 @@ export class MapScene {
 
   private createSprite(asset: string) {
     const sprite = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
-    Assets.load<Texture>(assetUrl(asset)).then((texture) => {
+    const load = Assets.load<Texture>(assetUrl(asset)).then((texture) => {
       if (sprite.destroyed) return;
       sprite.texture = texture;
       // A stamp's size is only known once its image loads, and it may turn out to hang past the light map.
       if (this.lastMap) this.fitLightMaps(this.lastMap);
       this.onTextureLoad();
     });
+    this.loading.add(load);
+    load.finally(() => this.loading.delete(load));
     return sprite;
   }
 }

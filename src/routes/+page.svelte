@@ -11,6 +11,7 @@
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
+  import ExportDialog from "$lib/export/ExportDialog.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
@@ -57,6 +58,8 @@
   let modeBeforeEdit: Mode = "place";
   let ctrlHeld = $state(false);
   let creatingMap = $state(false);
+  let exporting = $state(false);
+  let mapCanvas = $state<MapCanvas>();
   let chosenLayerId = $state<string | null>(null);
   let thumbnails = $state.raw(new Map<string, string>());
   let snapping = $state(true);
@@ -132,6 +135,8 @@
     "separator",
     { label: "Save", shortcut: shortcut("S"), action: () => saveMap(editor) },
     { label: "Save As…", shortcut: shortcut("S", true), action: () => saveMap(editor, true) },
+    "separator",
+    { label: "Export…", shortcut: shortcut("E"), action: () => (exporting = true) },
   ]);
 
   const editMenu = $derived<MenuEntry[]>([
@@ -240,7 +245,7 @@
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
-    if (creatingMap || isTyping(event)) return;
+    if (creatingMap || exporting || isTyping(event)) return;
 
     if (event.ctrlKey || event.metaKey) {
       const key = event.key.toLowerCase();
@@ -249,6 +254,7 @@
       else if (key === "n") newMap();
       else if (key === "o") openMap(editor);
       else if (key === "s") saveMap(editor, event.shiftKey);
+      else if (key === "e") exporting = true;
       else if (key === "a" && editing) selectAll();
       else if (key === "g") groupSelectedAssets();
       else return;
@@ -293,7 +299,7 @@
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
     <div class="workspace">
-      <MapCanvas {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
+      <MapCanvas bind:this={mapCanvas} {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
         mode={activeMode}
         {snapping}
@@ -349,6 +355,10 @@
     </div>
   </div>
 </main>
+
+{#if exporting && mapCanvas}
+  <ExportDialog map={editor.map} renderTile={mapCanvas.renderMapTile} onclose={() => (exporting = false)} />
+{/if}
 
 {#if creatingMap}
   <NewMapDialog oncreate={createNewMap} oncancel={() => (creatingMap = false)} />

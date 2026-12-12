@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Application, Assets, Container, Graphics } from "pixi.js";
+  import { Application, Assets, Container, Graphics, Rectangle } from "pixi.js";
   import { onMount } from "svelte";
   import { GridOverlay } from "$lib/grid/gridOverlay";
+  import type { Rect } from "$lib/edit/box";
   import type { MapDocument } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import { MapScene } from "./scene";
@@ -24,6 +25,9 @@
   let canvas: HTMLCanvasElement;
   const overlay = new Container();
   const scene = new MapScene();
+  const app = new Application();
+  const world = new Container();
+  const grid = new GridOverlay();
   let ready = $state(false);
   let zoom = 1;
 
@@ -37,11 +41,33 @@
     };
   });
 
+  // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
+  // are set aside for the render, so the image holds only what the map itself shows.
+  export async function renderMapTile(frame: Rect, scale: number, withGrid: boolean) {
+    await scene.texturesLoaded();
+    const { x, y } = world.position;
+    const zoom = world.scale.x;
+    const gridShown = grid.mesh.visible;
+    world.position.set(0, 0);
+    world.scale.set(1);
+    overlay.visible = false;
+    grid.mesh.visible = withGrid && gridShown;
+    const texture = app.renderer.generateTexture({
+      target: world,
+      frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),
+      resolution: scale,
+    });
+    world.position.set(x, y);
+    world.scale.set(zoom);
+    overlay.visible = true;
+    grid.mesh.visible = gridShown;
+    const { pixels, width } = app.renderer.extract.pixels(texture);
+    texture.destroy(true);
+    return { pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength), width };
+  }
+
   onMount(() => {
-    const app = new Application();
-    const world = new Container();
     const background = new Graphics();
-    const grid = new GridOverlay();
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: Point | null = null;
