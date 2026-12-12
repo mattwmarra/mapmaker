@@ -6,6 +6,7 @@
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
+  import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { removeStamps, updateStamps } from "$lib/map/commands";
   import { createMap, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
@@ -23,15 +24,23 @@
   let mode = $state<Mode>("place");
   let ctrlHeld = $state(false);
   let creatingMap = $state(false);
+  let chosenLayerId = $state<string | null>(null);
 
-  // The top layer stands in for the active layer until there is a layer panel to choose one.
-  const layerId = $derived($editor.map.layers.at(-1)?.id ?? null);
+  // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
+  const layerId = $derived(
+    $editor.map.layers.some((l) => l.id === chosenLayerId) ? chosenLayerId : ($editor.map.layers.at(-1)?.id ?? null),
+  );
+  // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
+  const layerUsable = $derived.by(() => {
+    const layer = $editor.map.layers.find((l) => l.id === layerId);
+    return layer !== undefined && layer.visible && !layer.locked;
+  });
   // Holding Ctrl borrows Edit mode for quick changes without leaving the current mode.
   const activeMode = $derived<Mode>(ctrlHeld ? "edit" : mode);
   const editing = $derived(activeMode === "edit");
   const hasSelection = $derived(editing && $selection.ids.size > 0);
   const tool = $derived.by(() => {
-    if (!layerId) return null;
+    if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, selection);
     return picked ? createStampTool(editor, picked, layerId) : null;
   });
@@ -132,7 +141,8 @@
       <ModeSelector mode={activeMode} onmode={(m) => (mode = m)} />
     </div>
     <div class="sidebar">
-      {#if editing && layerId}
+      <LayerPanel {editor} activeLayerId={layerId} onactivate={(id) => (chosenLayerId = id)} />
+      {#if editing && layerId && layerUsable}
         <SelectionPanel {editor} {selection} {layerId} />
       {/if}
       <AssetBrowser {picked} onpick={pick} />
