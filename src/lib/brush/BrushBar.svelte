@@ -1,0 +1,42 @@
+<script lang="ts">
+  import NumberField from "$lib/ui/NumberField.svelte";
+  import type { Brush } from "./brush";
+
+  let { brush }: { brush: Brush } = $props();
+</script>
+
+<div class="brush-bar" title="Brush size. [ and ] shrink and grow it.">
+  <span>Size</span>
+  <NumberField
+    value={$brush.squares}
+    min={0.25}
+    max={32}
+    step={0.25}
+    logarithmic
+    oninput={(v) => brush.setSize(v)}
+    onchange={(v) => brush.setSize(v)}
+  />
+  <span class="unit">sq</span>
+</div>
+
+<style>
+  .brush-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+  }
+
+  .brush-bar :global(input) {
+    width: 52px;
+    padding: 2px 4px;
+  }
+
+  .unit {
+    opacity: 0.6;
+  }
+</style>
