@@ -1,11 +1,16 @@
 <script lang="ts">
+  import { onMount, untrack } from "svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
-  import type { PickedAsset } from "$lib/assets/library";
+  import { librarySources } from "$lib/assets/library";
+  import type { Pick } from "$lib/assets/pick";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { createEditTool } from "$lib/edit/editTool";
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
+  import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
+  import GroupPanel from "$lib/groups/GroupPanel.svelte";
+  import { groupPick, toggleMember } from "$lib/groups/groups";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { removeStamps, updateStamps } from "$lib/map/commands";
   import { createMap, type MapDocument } from "$lib/map/document";
@@ -21,7 +26,8 @@
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
-  let picked = $state<PickedAsset | null>(null);
+  const groups = new GroupLibrary();
+  let picked = $state<Pick | null>(null);
   let mode = $state<Mode>("place");
   let ctrlHeld = $state(false);
   let creatingMap = $state(false);
@@ -45,7 +51,27 @@
   const tool = $derived.by(() => {
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
-    return picked ? createStampTool(editor, picked, layerId, snapping) : null;
+    return picked && picked.assets.length > 0 ? createStampTool(editor, picked, layerId, snapping) : null;
+  });
+  const groupMarks = $derived(
+    groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
+  );
+
+  onMount(() => groups.load());
+
+  // Editing the group being placed from should change what gets placed, without re-picking it.
+  $effect(() => {
+    const all = groups.groups;
+    const groupId = untrack(() => picked?.groupId);
+    if (!groupId) return;
+    const group = all.find((g) => g.id === groupId);
+    if (!group) {
+      picked = null;
+      return;
+    }
+    librarySources().then((sources) => {
+      if (picked?.groupId === group.id) picked = groupPick(group, sources);
+    });
   });
 
   const fileMenu = $derived<MenuEntry[]>([
@@ -65,9 +91,13 @@
     { label: "Flip", shortcut: "F", disabled: !hasSelection, action: flipSelection },
   ]);
 
-  function pick(asset: PickedAsset | null) {
-    picked = asset;
-    if (asset) mode = "place";
+  function pick(next: Pick) {
+    picked = next;
+    mode = "place";
+  }
+
+  function toggleGroupMember(path: string) {
+    if (groups.active) groups.update(toggleMember(groups.active, path));
   }
 
   async function newMap() {
@@ -155,7 +185,8 @@
       {#if editing && layerId && layerUsable}
         <SelectionPanel {editor} {selection} {layerId} />
       {/if}
-      <AssetBrowser {picked} onpick={pick} />
+      <GroupPanel library={groups} pickedGroupId={picked?.groupId ?? null} onpick={pick} />
+      <AssetBrowser {picked} onpick={pick} group={groupMarks} ontogglemember={toggleGroupMember} />
     </div>
   </div>
 </main>

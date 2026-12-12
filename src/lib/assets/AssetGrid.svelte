@@ -1,14 +1,16 @@
 <script lang="ts">
   import { visibleRows } from "./grid";
-  import { thumbnailUrl, type LibraryAsset } from "./library";
+  import { thumbnailUrl, type GroupMarks, type LibraryAsset } from "./library";
 
   interface Props {
     assets: LibraryAsset[];
     selectedPath: string | null;
     onselect: (asset: LibraryAsset) => void;
+    group: GroupMarks | null;
+    ontogglemember: (asset: LibraryAsset) => void;
   }
 
-  let { assets, selectedPath, onselect }: Props = $props();
+  let { assets, selectedPath, onselect, group, ontogglemember }: Props = $props();
 
   const cell = 84;
   let width = $state(0);
@@ -30,16 +32,29 @@
   <div class="content" style:height="{rowCount * cell}px">
     {#each shown as asset, i (asset.path)}
       {@const index = rows.first * columns + i}
-      <button
-        class="cell"
-        class:selected={selectedPath === asset.path}
-        style:left="{(index % columns) * cell}px"
-        style:top="{Math.floor(index / columns) * cell}px"
-        title={asset.name}
-        onclick={() => onselect(asset)}
-      >
-        <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
-      </button>
+      {@const member = group?.paths.has(asset.path) ?? false}
+      <div class="cell" style:left="{(index % columns) * cell}px" style:top="{Math.floor(index / columns) * cell}px">
+        <button
+          class="thumb"
+          class:selected={selectedPath === asset.path}
+          title={asset.name}
+          onclick={() => onselect(asset)}
+        >
+          <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
+        </button>
+        {#if group}
+          <button
+            class="star"
+            class:member
+            title={member ? `Remove from ${group.name}` : `Add to ${group.name}`}
+            onclick={() => ontogglemember(asset)}
+          >
+            <svg viewBox="0 0 16 16">
+              <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" />
+            </svg>
+          </button>
+        {/if}
+      </div>
     {/each}
   </div>
 </div>
@@ -58,17 +73,22 @@
     position: absolute;
     width: 80px;
     height: 80px;
+  }
+
+  .thumb {
+    width: 100%;
+    height: 100%;
     padding: 6px;
     background: #2b2e36;
     border: 2px solid transparent;
     border-radius: 6px;
   }
 
-  .cell:hover {
+  .thumb:hover {
     border-color: #4a4e58;
   }
 
-  .cell.selected {
+  .thumb.selected {
     border-color: #d9a441;
   }
 
@@ -76,5 +96,42 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+  }
+
+  .star {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: none;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: rgb(27 29 34 / 0.85);
+    border: none;
+    border-radius: 4px;
+    color: #d6d8dc;
+  }
+
+  .cell:hover .star,
+  .star.member {
+    display: grid;
+  }
+
+  .star.member {
+    color: #d9a441;
+  }
+
+  .star svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linejoin: round;
+  }
+
+  .star.member svg {
+    fill: currentColor;
   }
 </style>
