@@ -2,11 +2,13 @@ import { message } from "@tauri-apps/plugin-dialog";
 import { Assets, Sprite, Texture } from "pixi.js";
 import { assetUrl, importAsset, type PickedAsset } from "$lib/assets/library";
 import type { CanvasTool } from "$lib/canvas/tool";
+import type { Point } from "$lib/canvas/viewport";
+import { snapPoint } from "$lib/grid/snap";
 import { addStamps } from "$lib/map/commands";
 import type { Editor } from "$lib/map/editor";
 import { createStamp, stampScale } from "./stamp";
 
-export function createStampTool(editor: Editor, picked: PickedAsset, layerId: string): CanvasTool {
+export function createStampTool(editor: Editor, picked: PickedAsset, layerId: string, snap: boolean): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
   let key: string | null = null;
 
@@ -20,11 +22,18 @@ export function createStampTool(editor: Editor, picked: PickedAsset, layerId: st
 
   const scale = () => stampScale(editor.map.cellSize, picked.pixelsPerCell);
 
+  function placeAt(point: Point) {
+    if (!snap) return point;
+    const size = { width: preview.texture.width * scale(), height: preview.texture.height * scale() };
+    return snapPoint(point, size, editor.map.cellSize);
+  }
+
   return {
     attach: ({ overlay }) => overlay.addChild(preview),
     detach: () => preview.destroy(),
     move: (point) => {
-      preview.position.set(point.x, point.y);
+      const at = placeAt(point);
+      preview.position.set(at.x, at.y);
       preview.scale.set(scale());
       preview.visible = key !== null;
     },
@@ -32,7 +41,7 @@ export function createStampTool(editor: Editor, picked: PickedAsset, layerId: st
       preview.visible = false;
     },
     down: (point) => {
-      if (key) editor.run(addStamps(layerId, [createStamp(key, point, scale())]));
+      if (key) editor.run(addStamps(layerId, [createStamp(key, placeAt(point), scale())]));
     },
     up: () => {},
     viewChanged: () => {},

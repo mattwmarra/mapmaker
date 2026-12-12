@@ -1,6 +1,7 @@
 import { Graphics } from "pixi.js";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
+import { snapPoint, type Size } from "$lib/grid/snap";
 import { updateStamps } from "$lib/map/commands";
 import type { Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
@@ -16,8 +17,9 @@ const ROTATE_HANDLE_GAP = 28;
 
 type Handle = "scale" | "rotate";
 
+// A move snaps the stamp that was grabbed; the rest of the selection follows by the same offset.
 type Gesture =
-  | { kind: "move"; from: Point; originals: Stamp[] }
+  | { kind: "move"; from: Point; originals: Stamp[]; anchor: Point; anchorSize: Size }
   | { kind: "scale"; center: Point; startDistance: number; originals: Stamp[] }
   | { kind: "rotate"; center: Point; startAngle: number; originals: Stamp[] }
   | { kind: "box"; from: Point; to: Point; additive: boolean };
@@ -25,6 +27,12 @@ type Gesture =
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
 const center = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+
+function boundsOf(corners: Point[]): Rect {
+  const xs = corners.map((c) => c.x);
+  const ys = corners.map((c) => c.y);
+  return rectBetween({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
+}
 
 function boxCorners(r: Rect): Point[] {
   return [
@@ -35,7 +43,7 @@ function boxCorners(r: Rect): Point[] {
   ];
 }
 
-export function createEditTool(editor: Editor, layerId: string, selection: Selection): CanvasTool {
+export function createEditTool(editor: Editor, layerId: string, selection: Selection, snap: boolean): CanvasTool {
   const outlines = new Graphics();
   const gizmo = new Graphics();
   let context: CanvasContext;
@@ -55,10 +63,7 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
 
   function bounds(): Rect | null {
     const corners = [...selection.ids].flatMap((id) => context.scene.stampCorners(id) ?? []);
-    if (corners.length === 0) return null;
-    const xs = corners.map((c) => c.x);
-    const ys = corners.map((c) => c.y);
-    return rectBetween({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
+    return corners.length === 0 ? null : boundsOf(corners);
   }
 
   const px = () => 1 / context.zoom();
@@ -106,6 +111,14 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
 
   function preview(changes: StampChanges) {
     editor.preview(updateStamps(layerId, changes));
+  }
+
+  function moveOffset(move: Extract<Gesture, { kind: "move" }>, point: Point): Point {
+    const offset = { x: point.x - move.from.x, y: point.y - move.from.y };
+    if (!snap) return offset;
+    const landing = { x: move.anchor.x + offset.x, y: move.anchor.y + offset.y };
+    const snapped = snapPoint(landing, move.anchorSize, editor.map.cellSize);
+    return { x: snapped.x - move.anchor.x, y: snapped.y - move.anchor.y };
   }
 
   function finishBox(from: Point, to: Point, additive: boolean) {
@@ -156,7 +169,12 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
         selection.toggle(hit);
       } else if (hit) {
         if (!selection.ids.has(hit)) selection.set([hit]);
-        gesture = { kind: "move", from: point, originals: selectionSnapshot() };
+        const originals = selectionSnapshot();
+        const grabbed = originals.find((s) => s.id === hit);
+        const corners = context.scene.stampCorners(hit);
+        if (!grabbed || !corners) return;
+        const { width, height } = boundsOf(corners);
+        gesture = { kind: "move", from: point, originals, anchor: { x: grabbed.x, y: grabbed.y }, anchorSize: { width, height } };
       } else {
         if (!event.shiftKey) selection.set([]);
         gesture = { kind: "box", from: point, to: point, additive: event.shiftKey };
@@ -170,7 +188,7 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
       }
       switch (gesture.kind) {
         case "move":
-          preview(moved(gesture.originals, { x: point.x - gesture.from.x, y: point.y - gesture.from.y }));
+          preview(moved(gesture.originals, moveOffset(gesture, point)));
           break;
         case "scale":
           preview(scaled(gesture.originals, gesture.center, distance(gesture.center, point) / gesture.startDistance));
