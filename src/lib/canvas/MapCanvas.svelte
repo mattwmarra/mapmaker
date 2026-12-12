@@ -18,6 +18,7 @@
 
   const THUMBNAIL_PIXELS = 96;
   const THUMBNAIL_DELAY_MS = 300;
+  const INPUT_EVENTS = ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel", "input", "change"];
 
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
@@ -49,9 +50,22 @@
     let destroyed = false;
     let unsubscribe = () => {};
     let thumbnailTimer = 0;
+    let frameRequested = false;
+
+    // Large maps cost real GPU time per frame, so a frame is drawn only when something asks for one.
+    function requestFrame() {
+      if (frameRequested) return;
+      frameRequested = true;
+      requestAnimationFrame(() => {
+        frameRequested = false;
+        if (!destroyed) app.render();
+      });
+    }
 
     // Waits for edits to settle, so thumbnails cost nothing during a drag or a run of placements.
     function scheduleThumbnails() {
+      // Textures can finish loading after the canvas is gone.
+      if (destroyed) return;
       window.clearTimeout(thumbnailTimer);
       thumbnailTimer = window.setTimeout(renderThumbnails, THUMBNAIL_DELAY_MS);
     }
@@ -74,6 +88,7 @@
       world.scale.set(view.zoom);
       zoom = view.zoom;
       if (ready) tool?.viewChanged();
+      requestFrame();
     }
 
     function mapPoint(event: PointerEvent | WheelEvent): Point {
@@ -87,6 +102,7 @@
       scene.sync(map);
       grid.update(map);
       scheduleThumbnails();
+      requestFrame();
       // A different map object means a file was opened, so frame the new map.
       if (map !== shownMap) {
         shownMap = map;
@@ -140,14 +156,27 @@
 
     // init is async, so the component can unmount before it resolves.
     // The back buffer is what overlay, darken and lighten layers blend against.
-    app.init({ canvas, resizeTo: host, background: "#1b1d22", antialias: true, preference: "webgl", useBackBuffer: true }).then(() => {
+    // Input reaches tools through the DOM listeners below, so Pixi's own hit testing of every sprite is switched off.
+    app.init({
+      canvas,
+      resizeTo: host,
+      background: "#1b1d22",
+      antialias: true,
+      preference: "webgl",
+      useBackBuffer: true,
+      autoStart: false,
+      eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
+    }).then(() => {
       if (destroyed) {
         app.destroy();
         return;
       }
       world.addChild(background, scene.root, grid.mesh, overlay);
       app.stage.addChild(world);
-      scene.onTextureLoad = scheduleThumbnails;
+      scene.onTextureLoad = () => {
+        scheduleThumbnails();
+        requestFrame();
+      };
       unsubscribe = editor.subscribe(drawMap);
       ready = true;
     });
@@ -159,6 +188,8 @@
     host.addEventListener("pointerleave", () => tool?.leave());
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
+    // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
+    for (const type of INPUT_EVENTS) window.addEventListener(type, requestFrame, true);
 
     return () => {
       destroyed = true;
@@ -166,6 +197,7 @@
       unsubscribe();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
+      for (const type of INPUT_EVENTS) window.removeEventListener(type, requestFrame, true);
       if (app.renderer) app.destroy();
     };
   });
