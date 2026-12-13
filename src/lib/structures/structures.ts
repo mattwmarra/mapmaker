@@ -82,6 +82,14 @@ export function wallSegments(structure: Structure): Segment[] {
   return wallLines(structure).flatMap((wall) => cutOpenings(start(wall), end(wall), structure.doors));
 }
 
+// The stretches of wall between two of the structure's rooms, where a door would lead from one to the other.
+export function sharedWalls(structure: Structure): Segment[] {
+  const rooms = structure.rooms.map((room) => edges(room.shape));
+  return rooms.flatMap((a, i) =>
+    rooms.slice(i + 1).flatMap((b) => a.flatMap((edge) => b.flatMap((other) => overlap(edge, other) ?? []))),
+  );
+}
+
 export function sharedEdges(shape: Shape, structure: Structure): Segment[] {
   const walls = wallLines(structure);
   return edges(shape).flatMap((edge) => walls.flatMap((wall) => overlap(edge, wall) ?? []));
@@ -133,13 +141,19 @@ export const longest = (segments: Segment[]) => segments.reduce((best, s) => (le
 
 export const midpoint = (s: Segment) => ({ x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 });
 
-export function wallAt(structures: Structure[], point: Point, reach: number) {
+function wallNear(structures: Structure[], point: Point, reach: number, walls: (s: Structure) => Segment[]) {
   for (const structure of structures.toReversed()) {
-    const wall = wallSegments(structure).find((w) => distanceToSegment(point, start(w), end(w)) <= reach);
+    const wall = walls(structure).find((w) => distanceToSegment(point, start(w), end(w)) <= reach);
     if (wall) return { structure, wall };
   }
   return null;
 }
+
+export const wallAt = (structures: Structure[], point: Point, reach: number) =>
+  wallNear(structures, point, reach, wallSegments);
+
+export const sharedWallAt = (structures: Structure[], point: Point, reach: number) =>
+  wallNear(structures, point, reach, sharedWalls);
 
 export function doorUnder(structures: Structure[], point: Point, reach: number) {
   for (const structure of structures.toReversed()) {

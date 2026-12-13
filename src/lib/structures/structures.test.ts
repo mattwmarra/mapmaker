@@ -8,6 +8,8 @@ import {
   freeShape,
   joinRooms,
   roomAt,
+  sharedWallAt,
+  sharedWalls,
   structureSight,
   touching,
   wallLines,
@@ -131,5 +133,30 @@ describe("structureSight", () => {
     expect(structureSight(map).edges).toHaveLength(4);
     layer.visible = false;
     expect(structureSight(map).edges).toEqual([]);
+  });
+});
+
+describe("sharedWalls", () => {
+  it("finds the stretch two rooms share and none of the outside walls", () => {
+    const structure = structureOf(box(0, 0, 100, 300), box(100, 100, 100, 100));
+
+    const walls = sharedWalls(structure);
+
+    expect(walls).toHaveLength(1);
+    expect(walls[0]).toMatchObject({ x1: 100, x2: 100 });
+    expect(totalLength(walls)).toBe(100);
+  });
+
+  it("finds nothing in a structure of one room", () => {
+    expect(sharedWalls(structureOf(box(0, 0, 100, 100)))).toEqual([]);
+  });
+});
+
+describe("sharedWallAt", () => {
+  it("finds a shared wall near the point and ignores an outside wall", () => {
+    const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
+
+    expect(sharedWallAt([structure], { x: 104, y: 50 }, 10)?.structure).toBe(structure);
+    expect(sharedWallAt([structure], { x: 4, y: 50 }, 10)).toBeNull();
   });
 });

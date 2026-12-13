@@ -1,14 +1,26 @@
 <script lang="ts">
-  // Null cancels the room.
-  let { onanswer }: { onanswer: (withDoor: boolean | null) => void } = $props();
+  interface Props {
+    // A new room joining a structure, rather than a door going into a wall its rooms already share.
+    joining: boolean;
+    // Null cancels: the room goes unbuilt, or the wall stays as it is.
+    onanswer: (withDoor: boolean | null) => void;
+  }
+
+  let { joining, onanswer }: Props = $props();
 </script>
 
 <!-- The shared walls are lit on the canvas, so the question only needs to say what they are. -->
-<div class="prompt" role="dialog" aria-label="Join structures">
-  <p>This room touches a structure along the highlighted wall. Put a door there?</p>
+<div class="prompt" role="dialog" aria-label={joining ? "Join structures" : "Add door"}>
+  <p>
+    {joining
+      ? "This room touches a structure along the highlighted wall. Put a door there?"
+      : "Put a door in the highlighted wall?"}
+  </p>
   <div class="buttons">
     <button class="primary" onclick={() => onanswer(true)}>Door here</button>
-    <button onclick={() => onanswer(false)}>Solid wall</button>
+    {#if joining}
+      <button onclick={() => onanswer(false)}>Solid wall</button>
+    {/if}
     <button onclick={() => onanswer(null)} title="Esc">Cancel</button>
   </div>
 </div>

@@ -34,7 +34,7 @@
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
-  import JoinPrompt from "$lib/structures/JoinPrompt.svelte";
+  import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { artKinds, StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
@@ -343,7 +343,9 @@
         />
       {/if}
       {#if building && structures.question}
-        <JoinPrompt onanswer={(withDoor) => structures.answer(withDoor)} />
+        <DoorPrompt joining onanswer={(withDoor) => structures.answer(withDoor)} />
+      {:else if building && structures.doorQuestion}
+        <DoorPrompt joining={false} onanswer={(yes) => structures.answerDoor(yes === true)} />
       {/if}
       {#if activeMode === "scatter"}
         <ScatterPreview

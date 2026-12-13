@@ -18,6 +18,7 @@ import {
   createDoorTool,
   createRoomTool,
   createSelectTool,
+  type DoorQuestion,
   type JoinQuestion,
 } from "./structureTools";
 
@@ -39,6 +40,7 @@ export class StructureMode {
   floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
   wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
   question = $state.raw<JoinQuestion | null>(null);
+  doorQuestion = $state.raw<DoorQuestion | null>(null);
   readonly floor = new ArtPick();
   readonly wall = new ArtPick();
   readonly door = new ArtPick();
@@ -58,9 +60,10 @@ export class StructureMode {
     this.browsing = tool === "door" ? "doors" : "patterns";
   }
 
-  // Esc backs out one step: the join question, then the sight wall or structure picked.
+  // Esc backs out one step: an open question, then the sight wall or structure picked.
   escape() {
     if (this.question) this.answer(null);
+    else if (this.doorQuestion) this.answerDoor(false);
     else if (this.tool === "walls") this.wallSelection.set([]);
     else this.selection.set(null);
   }
@@ -75,7 +78,8 @@ export class StructureMode {
     const { editor, selection } = this;
     if (this.tool === "walls") return createWallTool(editor, this.wallSelection, this.wallSettings, snapToGrid);
     if (!layerId) return null;
-    if (this.question) return createCalloutTool(this.question.edges);
+    if (this.question) return createCalloutTool(this.question.edges, null);
+    if (this.doorQuestion) return createCalloutTool([this.doorQuestion.wall], this.doorQuestion.door);
     const door = this.door.look(cellSize, scale);
     const doorSpan = this.door.span(cellSize, scale);
     switch (this.tool) {
@@ -88,7 +92,7 @@ export class StructureMode {
       case "door":
         return createDoorTool(editor, layerId, selection, door, doorSpan);
       case "select":
-        return createSelectTool(editor, layerId, selection);
+        return createSelectTool(editor, layerId, selection, door, doorSpan, (q) => (this.doorQuestion = q));
     }
   }
 
@@ -106,6 +110,16 @@ export class StructureMode {
     );
     this.editor.run(setStructures(layerId, structures));
     this.selection.set({ structureId: ids[0], roomId: room.id, doorId: door?.id ?? null });
+  }
+
+  answerDoor(yes: boolean) {
+    const question = this.doorQuestion;
+    this.doorQuestion = null;
+    if (!question || !yes) return;
+    const { layerId, structureId, door, look } = question;
+    const add = (s: Structure) => (s.id === structureId ? { ...s, door: s.door ?? look, doors: [...s.doors, door] } : s);
+    this.editor.run(setStructures(layerId, structureLayer(this.editor.map, layerId).structures.map(add)));
+    this.selection.set({ structureId, roomId: null, doorId: door.id });
   }
 
   // A pick sets what the next room or structure gets, and changes whatever is selected that it applies to: a picked
