@@ -224,7 +224,7 @@
     <button class="icon" onclick={() => add(createStampLayer(`Layer ${editor.map.layers.length + 1}`))} title="New layer">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
-    <button class="icon" onclick={() => add(createFloorLayer("Floor"))} title="New floor layer">
+    <button class="icon" onclick={() => add(createFloorLayer("Patterns"))} title="New pattern layer">
       <svg viewBox="0 0 16 16">
         <path d="M2.5 2.5h11v11h-11zM2.5 6.2h11M2.5 9.8h11M6 2.5v3.7M10 6.2v3.6M6 9.8v3.7" />
       </svg>

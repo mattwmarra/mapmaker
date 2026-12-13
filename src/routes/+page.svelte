@@ -12,6 +12,8 @@
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
+  import FloorBar from "$lib/floors/FloorBar.svelte";
+  import { PaintMode } from "$lib/floors/paintMode.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
@@ -51,6 +53,7 @@
   const groups = new GroupLibrary();
   const brush = new Brush();
   const structures = new StructureMode(editor);
+  const paint = new PaintMode();
   const wallSelection = structures.wallSelection;
   const structureSelection = structures.selection;
   let picked = $state<Pick | null>(null);
@@ -84,6 +87,7 @@
   const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
   const editing = $derived(activeMode === "edit");
   const lighting = $derived(activeMode === "light");
+  const painting = $derived(activeMode === "paint");
   const building = $derived(activeMode === "structure");
   const walling = $derived(building && structures.tool === "walls");
   const hasSelection = $derived(
@@ -111,6 +115,7 @@
     }
     if (!layerId || !layerUsable) return null;
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
+    if (painting) return layerKind === "floor" ? paint.createTool(editor, layerId, brush, snapping, cellSize, placeScale) : null;
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
@@ -176,15 +181,17 @@
     if (mode !== "place" && mode !== "scatter") chooseMode("place");
   }
 
-  // Light mode works on a lighting layer, Structure mode on a structure or floor layer depending on its tool, and every
-  // other mode on a stamp layer, so changing one follows the other, making the layer if the map has none.
+  // Light mode works on a lighting layer, Paint mode on a pattern layer, Structure mode on a structure or floor layer
+  // depending on its tool, and every other mode on a stamp layer, so changing one follows the other, making the layer if the map has none.
   function followLayer(kind: Layer["kind"] | null) {
     if (!kind || layerKind === kind) return;
     chosenLayerId = layerFor(editor, kind) ?? chosenLayerId;
   }
 
   function chooseMode(next: Mode) {
-    followLayer(next === "light" ? "lighting" : next === "structure" ? structures.layerKind : "stamps");
+    followLayer(
+      next === "light" ? "lighting" : next === "paint" ? "floor" : next === "structure" ? structures.layerKind : "stamps",
+    );
     mode = next;
   }
 
@@ -197,13 +204,17 @@
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
     if (kind === "stamps") {
-      if (mode === "light" || mode === "structure") mode = "place";
+      if (mode === "light" || mode === "paint" || mode === "structure") mode = "place";
       return;
     }
     if (mode === "edit") modeBeforeEdit = "place";
-    mode = kind === "lighting" ? "light" : "structure";
-    if (kind === "floor") structures.tool = "floor";
-    else if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
+    // A pattern layer opens Paint mode, unless Structure mode is already painting floors on it.
+    if (kind === "floor" && !(mode === "structure" && structures.tool === "floor")) mode = "paint";
+    else if (kind === "lighting") mode = "light";
+    else if (kind === "structure") {
+      mode = "structure";
+      if (structures.layerKind !== "structure") structures.tool = "room";
+    }
   }
 
   // With a light selected the bar edits it; otherwise it sets up the next light drawn.
@@ -285,7 +296,10 @@
         modeBeforeEdit = mode;
         chooseMode("edit");
       }
-    } else if ((activeMode === "scatter" || (building && structures.tool === "floor")) && (event.key === "[" || event.key === "]")) {
+    } else if (
+      (activeMode === "scatter" || painting || (building && structures.tool === "floor")) &&
+      (event.key === "[" || event.key === "]")
+    ) {
       brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
@@ -324,6 +338,11 @@
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
+        {:else if painting}
+          <FloorBar bind:settings={paint.settings} patternName={paint.pattern.name} />
+          {#if paint.settings.drawing === "brush"}
+            <BrushBar {brush} />
+          {/if}
         {:else if building}
           <StructureBar mode={structures} {editor} {brush} ontool={chooseStructureTool} />
         {:else if lighting}
@@ -375,14 +394,15 @@
         onstopplacing={() => (picked = null)}
       />
       <AssetBrowser
-        kind={building ? structures.browsing : "objects"}
+        kind={painting ? "patterns" : building ? structures.browsing : "objects"}
         kinds={building ? artKinds : []}
         onkind={(kind) => (structures.browsing = kind)}
         {picked}
         onpick={pick}
-        choice={building ? structures.art(structures.browsing).asset : null}
-        onchoose={(asset) => structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
-        group={building ? null : groupMarks}
+        choice={painting ? paint.pattern.asset : building ? structures.art(structures.browsing).asset : null}
+        onchoose={(asset) =>
+          painting ? paint.pattern.pick(asset) : structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
+        group={building || painting ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
         onscale={(s) => (placeScale = s)}
