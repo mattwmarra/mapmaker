@@ -1,0 +1,121 @@
+import { ArtPick } from "$lib/assets/artPick.svelte";
+import type { AssetKind } from "$lib/assets/library";
+import type { PickedAsset } from "$lib/assets/pick";
+import type { Brush } from "$lib/brush/brush";
+import type { CanvasTool } from "$lib/canvas/tool";
+import { Selection } from "$lib/edit/selection";
+import { createFloorTool, type FloorSettings } from "$lib/floors/floorTool";
+import { setStructures } from "$lib/map/commands";
+import { structureLayer, type Structure } from "$lib/map/document";
+import type { Editor } from "$lib/map/editor";
+import type { ShapeKind } from "$lib/shapes/shapes";
+import type { WallSettings } from "$lib/walls/walls";
+import { createWallTool } from "$lib/walls/wallTool";
+import { StructureSelection } from "./structureSelection";
+import { doorAt, joinRooms, longest, midpoint } from "./structures";
+import {
+  createCalloutTool,
+  createDoorTool,
+  createRoomTool,
+  createSelectTool,
+  type JoinQuestion,
+} from "./structureTools";
+
+// Floor paints floor layers and sight walls draws the map's free-standing walls and doors; the rest work on structures.
+export type StructureTool = "select" | "room" | "door" | "floor" | "walls";
+
+export class StructureMode {
+  tool = $state<StructureTool>("room");
+  shape = $state<ShapeKind>("rectangle");
+  floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
+  wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
+  question = $state.raw<JoinQuestion | null>(null);
+  readonly floor = new ArtPick();
+  readonly wall = new ArtPick();
+  readonly door = new ArtPick();
+  readonly selection = new StructureSelection();
+  readonly wallSelection = new Selection();
+
+  constructor(private editor: Editor) {}
+
+  get layerKind() {
+    if (this.tool === "walls") return null;
+    return this.tool === "floor" ? "floor" : "structure";
+  }
+
+  art(kind: AssetKind) {
+    if (kind === "walls") return this.wall;
+    return kind === "doors" ? this.door : this.floor;
+  }
+
+  // Sight walls belong to the map, so they are the one tool that works with no layer.
+  createTool(layerId: string | null, brush: Brush, snapToGrid: boolean, cellSize: number, scale: number): CanvasTool | null {
+    const { editor, selection } = this;
+    if (this.tool === "walls") return createWallTool(editor, this.wallSelection, this.wallSettings, snapToGrid);
+    if (!layerId) return null;
+    if (this.question) return createCalloutTool(this.question.edges);
+    const door = this.door.look(cellSize, scale);
+    const doorSpan = this.door.span(cellSize, scale);
+    switch (this.tool) {
+      case "floor":
+        return createFloorTool(editor, layerId, brush, this.floorSettings, this.floor.look(cellSize, scale), snapToGrid);
+      case "room": {
+        const looks = { floor: this.floor.look(cellSize, scale), wall: this.wall.look(cellSize, scale), door, doorSpan };
+        return createRoomTool(editor, layerId, this.shape, snapToGrid, looks, selection, (q) => (this.question = q));
+      }
+      case "door":
+        return createDoorTool(editor, layerId, selection, door, doorSpan);
+      case "select":
+        return createSelectTool(editor, layerId, selection);
+    }
+  }
+
+  // Joining either way makes one structure; a door goes in the middle of the longest wall the rooms share.
+  answer(withDoor: boolean | null) {
+    const question = this.question;
+    this.question = null;
+    if (!question || withDoor === null) return;
+    const { layerId, room, ids, edges, looks } = question;
+    const cellSize = this.editor.map.cellSize;
+    const shared = longest(edges);
+    const door = withDoor ? doorAt(shared, midpoint(shared), looks.doorSpan ?? cellSize, cellSize) : null;
+    const structures = joinRooms(structureLayer(this.editor.map, layerId).structures, ids, room, door).map((s) =>
+      s.id === ids[0] && door ? { ...s, door: s.door ?? looks.door } : s,
+    );
+    this.editor.run(setStructures(layerId, structures));
+    this.selection.set({ structureId: ids[0], roomId: room.id, doorId: door?.id ?? null });
+  }
+
+  // A pick sets what the next room or structure gets, and changes whatever is selected that it applies to: a picked
+  // room's floor, or the picked structure's wall or door art.
+  async choose(kind: AssetKind, asset: PickedAsset, layerId: string | null, cellSize: number, scale: number) {
+    const art = this.art(kind);
+    await art.pick(asset);
+    const look = art.look(cellSize, scale);
+    const picked = this.selection.picked;
+    const layer = this.editor.map.layers.find((l) => l.id === layerId);
+    if (!look || !picked || layer?.kind !== "structure") return;
+    const change = (s: Structure): Structure => {
+      if (kind === "walls") return { ...s, wall: look };
+      if (kind === "doors") return { ...s, door: look };
+      return { ...s, rooms: s.rooms.map((r) => (r.id === picked.roomId ? { ...r, floor: look } : r)) };
+    };
+    if (kind === "patterns" && !picked.roomId) return;
+    const structures = layer.structures.map((s) => (s.id === picked.structureId ? change(s) : s));
+    this.editor.run(setStructures(layer.id, structures));
+  }
+
+  // The picked door goes first, then the picked room, then the whole structure, along with any room it was the last of.
+  deleteSelected(layerId: string) {
+    const picked = this.selection.picked;
+    if (!picked) return;
+    const { structures } = structureLayer(this.editor.map, layerId);
+    const change = (s: Structure): Structure[] => {
+      if (picked.doorId) return [{ ...s, doors: s.doors.filter((d) => d.id !== picked.doorId) }];
+      const rooms = s.rooms.filter((r) => r.id !== picked.roomId);
+      return picked.roomId && rooms.length > 0 ? [{ ...s, rooms }] : [];
+    };
+    this.editor.run(setStructures(layerId, structures.flatMap((s) => (s.id === picked.structureId ? change(s) : [s]))));
+    this.selection.set(picked.doorId || picked.roomId ? { structureId: picked.structureId, roomId: null, doorId: null } : null);
+  }
+}

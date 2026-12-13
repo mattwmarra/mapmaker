@@ -3,8 +3,8 @@ import { createMap, type FloorArea, type Shape } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { eraseFloor, paintFloor, withinMap } from "./paint";
 
-const wood = { key: "wood", scale: 1 };
-const stone = { key: "stone", scale: 1 };
+const wood = { asset: "wood", scale: 1 };
+const stone = { asset: "stone", scale: 1 };
 
 const square = (x: number, y: number, size: number) => rectangleShape({ x, y }, { x: x + size, y: y + size });
 
@@ -43,7 +43,7 @@ describe("paintFloor", () => {
 
   it("keeps the same pattern at another scale as its own area", () => {
     const first = paintFloor([], square(0, 0, 100), wood);
-    const areas = paintFloor(first, square(200, 0, 100), { key: "wood", scale: 2 });
+    const areas = paintFloor(first, square(200, 0, 100), { asset: "wood", scale: 2 });
 
     expect(areas).toHaveLength(2);
   });

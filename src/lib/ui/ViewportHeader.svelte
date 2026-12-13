@@ -19,7 +19,7 @@
 <div class="header">
   <ModeSelector {mode} {onmode} />
   <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
-  {#if mode === "place" || mode === "edit" || mode === "floor" || mode === "wall"}
+  {#if mode === "place" || mode === "edit" || mode === "structure"}
     <button
       class="snap"
       class:on={snapping}

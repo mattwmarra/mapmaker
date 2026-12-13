@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
-  import { librarySources } from "$lib/assets/library";
+  import { librarySources, type AssetKind } from "$lib/assets/library";
   import type { Pick } from "$lib/assets/pick";
   import { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
@@ -12,9 +12,6 @@
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
-  import FloorBar from "$lib/floors/FloorBar.svelte";
-  import { createFloorTool, type FloorSettings } from "$lib/floors/floorTool";
-  import { PatternPick } from "$lib/floors/patternPick.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
@@ -31,7 +28,7 @@
     updateLights,
     updateStamps,
   } from "$lib/map/commands";
-  import { createFloorLayer, createLightingLayer, createMap, type Layer, type MapDocument } from "$lib/map/document";
+  import { createMap, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
@@ -40,22 +37,29 @@
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
+  import JoinPrompt from "$lib/structures/JoinPrompt.svelte";
+  import StructureBar from "$lib/structures/StructureBar.svelte";
+  import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
+  import { newLayer } from "$lib/ui/modeLayers";
   import type { Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
-  import WallBar from "$lib/walls/WallBar.svelte";
-  import type { WallSettings } from "$lib/walls/walls";
-  import { createWallTool } from "$lib/walls/wallTool";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
   const lightSelection = new Selection();
-  const wallSelection = new Selection();
   const groups = new GroupLibrary();
   const brush = new Brush();
-  const pattern = new PatternPick();
+  const structures = new StructureMode(editor);
+  const wallSelection = structures.wallSelection;
+  const structureSelection = structures.selection;
+  const artKinds: { kind: AssetKind; label: string }[] = [
+    { kind: "patterns", label: "Floors" },
+    { kind: "walls", label: "Walls" },
+    { kind: "doors", label: "Doors" },
+  ];
   let picked = $state<Pick | null>(null);
   let mode = $state<Mode>("place");
   // Tab leaves Edit mode for whichever mode it came from.
@@ -72,8 +76,7 @@
   let scatter = $state(defaultScatter());
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
-  let wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
-  let floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
+  let browserKind = $state<AssetKind>("patterns");
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -89,9 +92,16 @@
   const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
   const editing = $derived(activeMode === "edit");
   const lighting = $derived(activeMode === "light");
-  const walling = $derived(activeMode === "wall");
+  const building = $derived(activeMode === "structure");
+  const walling = $derived(building && structures.tool === "walls");
   const hasSelection = $derived(
-    editing ? $selection.ids.size > 0 : lighting ? $lightSelection.ids.size > 0 : walling && $wallSelection.ids.size > 0,
+    editing
+      ? $selection.ids.size > 0
+      : lighting
+        ? $lightSelection.ids.size > 0
+        : walling
+          ? $wallSelection.ids.size > 0
+          : building && $structureSelection.picked !== null,
   );
   // A copy, because edits change the light in place and Svelte only sees a new value as a change.
   const selectedLight = $derived.by(() => {
@@ -101,15 +111,14 @@
   });
   // A number first, so a stroke's previews, which update the editor but not the cell size, leave the tool in place.
   const cellSize = $derived($editor.map.cellSize);
-  const floorPattern = $derived(pattern.pattern(cellSize, placeScale));
   const tool = $derived.by(() => {
-    // Walls belong to the map rather than a layer, so they ignore which layer is active.
-    if (walling) return createWallTool(editor, wallSelection, wallSettings, snapping);
+    if (building) {
+      const kind = structures.layerKind;
+      if (kind && (layerKind !== kind || !layerUsable)) return null;
+      return structures.createTool(layerId, brush, snapping, cellSize, placeScale);
+    }
     if (!layerId || !layerUsable) return null;
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
-    if (activeMode === "floor") {
-      return layerKind === "floor" ? createFloorTool(editor, layerId, brush, floorSettings, floorPattern, snapping) : null;
-    }
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
@@ -173,31 +182,41 @@
 
   const topmost = (kind: Layer["kind"]) => editor.map.layers.findLast((l) => l.kind === kind);
 
-  // Light mode works on a lighting layer, floor mode on a floor layer and every other mode on a stamp layer, so changing
-  // one follows the other. Floors start at the bottom of the stack and lighting at the top.
-  function chooseMode(next: Mode) {
-    const kind = next === "light" ? "lighting" : next === "floor" ? "floor" : "stamps";
-    if (next !== "wall" && layerKind !== kind) {
-      let layer = topmost(kind);
-      if (!layer && kind !== "stamps") {
-        layer = kind === "floor" ? createFloorLayer("Floor") : createLightingLayer("Lighting");
-        editor.run(addLayer(layer, kind === "floor" ? 0 : editor.map.layers.length));
-      }
-      if (layer) chosenLayerId = layer.id;
+  // Light mode works on a lighting layer, Structure mode on a structure or floor layer depending on its tool, and every
+  // other mode on a stamp layer, so changing one follows the other, making the layer if the map has none.
+  function followLayer(kind: Layer["kind"] | null) {
+    if (!kind || layerKind === kind) return;
+    let layer = topmost(kind);
+    const made = layer ? null : newLayer(editor.map, kind);
+    if (made) {
+      editor.run(addLayer(made.layer, made.index));
+      layer = made.layer;
     }
+    if (layer) chosenLayerId = layer.id;
+  }
+
+  function chooseMode(next: Mode) {
+    followLayer(next === "light" ? "lighting" : next === "structure" ? structures.layerKind : "stamps");
     mode = next;
+  }
+
+  function chooseStructureTool(next: StructureTool) {
+    structures.tool = next;
+    browserKind = next === "door" ? "doors" : "patterns";
+    followLayer(structures.layerKind);
   }
 
   function activateLayer(id: string) {
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
-    const next = kind === "lighting" ? "light" : kind === "floor" ? "floor" : null;
-    if (next && mode !== next) {
-      if (mode === "edit") modeBeforeEdit = "place";
-      mode = next;
-    } else if (kind === "stamps" && (mode === "light" || mode === "floor")) {
-      mode = "place";
+    if (kind === "stamps") {
+      if (mode === "light" || mode === "structure") mode = "place";
+      return;
     }
+    if (mode === "edit") modeBeforeEdit = "place";
+    mode = kind === "lighting" ? "light" : "structure";
+    if (kind === "floor") structures.tool = "floor";
+    else if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
   }
 
   // With a light selected the bar edits it; otherwise it sets up the next light drawn.
@@ -242,6 +261,7 @@
       editor.run(editor.map.doors.some((d) => wallSelection.ids.has(d.id)) ? removeDoors(ids) : removeWalls(ids));
     }
     if (!layerId) return;
+    if (building && layerKind === "structure") structures.deleteSelected(layerId);
     if (lighting && lightSelection.ids.size) editor.run(removeLights(layerId, [...lightSelection.ids]));
     else if (editing && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
   }
@@ -283,17 +303,19 @@
         modeBeforeEdit = mode;
         chooseMode("edit");
       }
-    } else if ((activeMode === "scatter" || activeMode === "floor") && (event.key === "[" || event.key === "]")) {
+    } else if ((activeMode === "scatter" || (building && structures.tool === "floor")) && (event.key === "[" || event.key === "]")) {
       brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
       else if (lighting) lightSelection.set([]);
+      else if (building && structures.question) structures.answer(null);
       else if (walling) wallSelection.set([]);
+      else if (building) structureSelection.set(null);
       else {
         picked = null;
         groups.activeId = null;
       }
-    } else if ((editing || lighting || walling) && (event.key === "Delete" || event.key === "Backspace")) {
+    } else if ((editing || lighting || building) && (event.key === "Delete" || event.key === "Backspace")) {
       deleteSelection();
     } else if (editing && event.key.toLowerCase() === "f") {
       flipSelection();
@@ -322,13 +344,8 @@
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
-        {:else if activeMode === "floor"}
-          <FloorBar bind:settings={floorSettings} patternName={pattern.name} />
-          {#if floorSettings.drawing === "brush"}
-            <BrushBar {brush} />
-          {/if}
-        {:else if walling}
-          <WallBar {editor} selection={wallSelection} bind:settings={wallSettings} />
+        {:else if building}
+          <StructureBar mode={structures} {editor} {brush} ontool={chooseStructureTool} />
         {:else if lighting}
           <LightBar
             light={selectedLight ?? lightSettings}
@@ -339,6 +356,9 @@
         {/if}
       </ViewportHeader>
       <GridMenu {editor} />
+      {#if building && structures.question}
+        <JoinPrompt onanswer={(withDoor) => structures.answer(withDoor)} />
+      {/if}
       {#if activeMode === "scatter"}
         <ScatterPreview
           {editor}
@@ -363,14 +383,14 @@
         onstopplacing={() => (picked = null)}
       />
       <AssetBrowser
-        kind={activeMode === "floor" ? "patterns" : "objects"}
+        kind={building ? browserKind : "objects"}
+        kinds={building ? artKinds : []}
+        onkind={(kind) => (browserKind = kind)}
         {picked}
         onpick={pick}
-        kinds={[]}
-        onkind={() => {}}
-        choice={pattern.asset}
-        onchoose={(asset) => pattern.pick(asset)}
-        group={activeMode === "floor" ? null : groupMarks}
+        choice={building ? structures.art(browserKind).asset : null}
+        onchoose={(asset) => structures.choose(browserKind, asset, layerId, cellSize, placeScale)}
+        group={building ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
         onscale={(s) => (placeScale = s)}

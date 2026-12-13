@@ -1,10 +1,5 @@
 import clipping from "polygon-clipping";
-import { newId, type FloorArea, type MapDocument, type Shape } from "$lib/map/document";
-
-export interface Pattern {
-  key: string;
-  scale: number;
-}
+import { newId, type FloorArea, type Look, type MapDocument, type Shape } from "$lib/map/document";
 
 function bounds(shape: Shape) {
   const points = shape.flatMap((polygon) => polygon[0]);
@@ -31,12 +26,12 @@ export function eraseFloor(areas: FloorArea[], shape: Shape): FloorArea[] {
 
 // The painted shape replaces whatever floor was under it, and joins the area already filled with the same pattern,
 // so the tiling stays continuous across strokes.
-export function paintFloor(areas: FloorArea[], shape: Shape, pattern: Pattern): FloorArea[] {
+export function paintFloor(areas: FloorArea[], shape: Shape, pattern: Look): FloorArea[] {
   // Paint that fell entirely off the map.
   if (shape.length === 0) return areas;
   const kept = eraseFloor(areas, shape);
-  const same = kept.find((a) => a.pattern === pattern.key && a.scale === pattern.scale);
-  if (!same) return [...kept, { id: newId(), pattern: pattern.key, scale: pattern.scale, shape }];
+  const same = kept.find((a) => a.pattern === pattern.asset && a.scale === pattern.scale);
+  if (!same) return [...kept, { id: newId(), pattern: pattern.asset, scale: pattern.scale, shape }];
   return kept.map((a) => (a === same ? { ...a, shape: clipping.union(a.shape, shape) } : a));
 }
 

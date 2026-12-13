@@ -3,11 +3,11 @@ import type { Brush } from "$lib/brush/brush";
 import { createBrushTool, type BrushPainter } from "$lib/brush/brushTool";
 import type { Point } from "$lib/canvas/viewport";
 import { setFloorAreas } from "$lib/map/commands";
-import { floorLayer, type FloorArea, type Shape } from "$lib/map/document";
+import { floorLayer, type FloorArea, type Look, type Shape } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
 import { capsuleShape, type ShapeKind } from "$lib/shapes/shapes";
-import { eraseFloor, paintFloor, withinMap, type Pattern } from "./paint";
+import { eraseFloor, paintFloor, withinMap } from "./paint";
 
 export type FloorDrawing = "brush" | ShapeKind;
 
@@ -50,7 +50,7 @@ export function createFloorTool(
   layerId: string,
   brush: Brush,
   settings: FloorSettings,
-  pattern: Pattern | null,
+  pattern: Look | null,
   snapToGrid: boolean,
 ) {
   if (!pattern && !settings.erase) return null;
