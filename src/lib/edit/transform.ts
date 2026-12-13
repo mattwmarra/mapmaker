@@ -1,6 +1,6 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { StampProps } from "$lib/map/commands";
-import type { Stamp } from "$lib/map/document";
+import { newId, type Stamp } from "$lib/map/document";
 
 export type StampChanges = Map<string, Partial<StampProps>>;
 
@@ -39,6 +39,10 @@ export function mirrored(stamps: Stamp[]): StampChanges {
   const xs = stamps.map((s) => s.x);
   const centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
   return new Map(stamps.map((s) => [s.id, { x: 2 * centerX - s.x, rotation: -s.rotation, flipX: !s.flipX }]));
+}
+
+export function duplicated(stamps: Stamp[], offset: Point): Stamp[] {
+  return stamps.map((s) => ({ ...s, id: newId(), x: s.x + offset.x, y: s.y + offset.y }));
 }
 
 export function snapAngle(angle: number) {

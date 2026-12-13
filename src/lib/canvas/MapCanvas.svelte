@@ -5,6 +5,8 @@
   import type { Rect } from "$lib/edit/box";
   import type { MapDocument } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
+  import ContextMenu from "$lib/ui/ContextMenu.svelte";
+  import type { MenuEntry } from "$lib/ui/menu";
   import { MapScene } from "./scene";
   import type { CanvasTool } from "./tool";
   import { fitToScreen, screenToWorld, zoomAt, type Point, type Viewport } from "./viewport";
@@ -30,6 +32,7 @@
   const grid = new GridOverlay();
   let ready = $state(false);
   let zoom = 1;
+  let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
 
   $effect(() => {
     if (!ready || !tool) return;
@@ -38,6 +41,7 @@
     return () => {
       active.detach();
       host.style.cursor = "";
+      menu = null;
     };
   });
 
@@ -155,6 +159,9 @@
         toolDragging = true;
         host.setPointerCapture(event.pointerId);
         tool.down(mapPoint(event), event);
+      } else if (event.button === 2 && tool?.menu && !toolDragging) {
+        const entries = tool.menu(mapPoint(event));
+        if (entries.length > 0) menu = { x: event.clientX, y: event.clientY, entries };
       }
     }
 
@@ -231,6 +238,9 @@
 </script>
 
 <div class="canvas" bind:this={host}><canvas bind:this={canvas}></canvas></div>
+{#if menu}
+  <ContextMenu {...menu} onclose={() => (menu = null)} />
+{/if}
 
 <style>
   .canvas {

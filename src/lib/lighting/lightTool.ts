@@ -2,9 +2,10 @@ import { Graphics } from "pixi.js";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import type { Selection } from "$lib/edit/selection";
-import { addLights, updateLights, type LightProps } from "$lib/map/commands";
-import { lightingLayer, type Light } from "$lib/map/document";
+import { addLights, removeLights, updateLights, type LightProps } from "$lib/map/commands";
+import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
+import type { MenuEntry } from "$lib/ui/menu";
 import { createLight, lightContains, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
 
 const ACCENT = 0xd9a441;
@@ -126,6 +127,17 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     }
   }
 
+  // What a click without a drag makes, since a light with no reach would be invisible.
+  function defaultLight(light: Light): Light {
+    const reach = DEFAULT_REACH_SQUARES * editor.map.cellSize;
+    return { ...light, x2: light.x1 + reach, y2: light.y1 };
+  }
+
+  function addLight(light: Light) {
+    editor.run(addLights(layerId, [light]));
+    selection.set([light.id]);
+  }
+
   function previewChange(id: string, changes: Partial<LightProps>) {
     editor.preview(updateLights(layerId, new Map([[id, changes]])));
   }
@@ -209,8 +221,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       if (finished?.kind === "create") {
         let { light } = finished;
         if (distance(finished.from, lightEnd(light)) < CLICK_SLOP * px()) {
-          const reach = DEFAULT_REACH_SQUARES * editor.map.cellSize;
-          light = { ...light, x2: light.x1 + reach, y2: light.y1 };
+          light = defaultLight(light);
           editor.preview(addLights(layerId, [light]));
         }
         editor.commitPreview();
@@ -221,5 +232,27 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     },
     leave() {},
     viewChanged: draw,
+    menu(point): MenuEntry[] {
+      const hit = lightAt(point);
+      if (!hit) {
+        return [
+          { label: "Add Light Here", action: () => addLight(defaultLight(createLight(settings, point, point))) },
+          { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
+        ];
+      }
+      selection.set([hit.id]);
+      const half = editor.map.cellSize / 2;
+      const { x1, y1, x2, y2 } = hit;
+      return [
+        { label: "Duplicate", action: () => addLight({ ...hit, id: newId(), x1: x1 + half, y1: y1 + half, x2: x2 + half, y2: y2 + half }) },
+        {
+          label: "Global",
+          checked: hit.global,
+          action: () => editor.run(updateLights(layerId, new Map([[hit.id, { global: !hit.global }]]))),
+        },
+        "separator",
+        { label: "Delete", shortcut: "Del", action: () => editor.run(removeLights(layerId, [hit.id])) },
+      ];
+    },
   };
 }

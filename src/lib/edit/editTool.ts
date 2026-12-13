@@ -2,12 +2,13 @@ import { Graphics } from "pixi.js";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
-import { updateStamps } from "$lib/map/commands";
+import { addStamps, removeStamps, restackStamps, updateStamps } from "$lib/map/commands";
 import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
+import { shortcut, type MenuEntry } from "$lib/ui/menu";
 import { rectBetween, rectTouches, type Rect } from "./box";
 import { selectedStamps, type Selection } from "./selection";
-import { moved, rotated, scaled, snapAngle, type StampChanges } from "./transform";
+import { duplicated, mirrored, moved, rotated, scaled, snapAngle, type StampChanges } from "./transform";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
@@ -208,5 +209,31 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
     },
     leave() {},
     viewChanged: draw,
+    menu(point): MenuEntry[] {
+      const hit = context.scene.stampAt(layer(), point);
+      if (!hit) {
+        return [
+          { label: "Select All", shortcut: shortcut("A"), action: () => selection.set(layer().stamps.map((s) => s.id)) },
+          { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
+        ];
+      }
+      if (!selection.ids.has(hit)) selection.set([hit]);
+      const ids = [...selection.ids];
+      const stamps = () => selectedStamps(editor.map, layerId, selection.ids);
+      const duplicate = () => {
+        const half = editor.map.cellSize / 2;
+        const copies = duplicated(stamps(), { x: half, y: half });
+        editor.run(addStamps(layerId, copies));
+        selection.set(copies.map((s) => s.id));
+      };
+      return [
+        { label: "Duplicate", action: duplicate },
+        { label: "Flip", shortcut: "F", action: () => editor.run(updateStamps(layerId, mirrored(stamps()))) },
+        { label: "Bring to Front", action: () => editor.run(restackStamps(layerId, ids, true)) },
+        { label: "Send to Back", action: () => editor.run(restackStamps(layerId, ids, false)) },
+        "separator",
+        { label: "Delete", shortcut: "Del", action: () => editor.run(removeStamps(layerId, ids)) },
+      ];
+    },
   };
 }

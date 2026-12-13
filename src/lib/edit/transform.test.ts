@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { createStamp } from "$lib/stamps/stamp";
-import { mirrored, moved, rotated, scaled, snapAngle } from "./transform";
+import { duplicated, mirrored, moved, rotated, scaled, snapAngle } from "./transform";
 
 function stampAt(x: number, y: number) {
   return createStamp("tree.png", { x, y }, 1);
 }
 
 describe("stamp transforms", () => {
+  it("duplicates stamps under new ids at an offset", () => {
+    const a = stampAt(10, 10);
+
+    const [copy] = duplicated([a], { x: 50, y: 50 });
+
+    expect(copy.id).not.toBe(a.id);
+    expect(copy).toEqual({ ...a, id: copy.id, x: 60, y: 60 });
+  });
+
   it("moves every stamp by the same offset", () => {
     const a = stampAt(10, 10);
 

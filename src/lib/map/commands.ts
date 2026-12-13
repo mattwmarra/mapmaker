@@ -173,6 +173,23 @@ function removeItems<T extends { id: string }>(list: (map: MapDocument) => T[], 
   };
 }
 
+// Moves the items to the top or bottom of the stack, keeping their order among themselves.
+function restackItems<T extends { id: string }>(list: (map: MapDocument) => T[], itemIds: string[], front: boolean): Command {
+  const ids = new Set(itemIds);
+  let previous: T[];
+  const replace = (items: T[], order: T[]) => order.forEach((item, index) => (items[index] = item));
+  return {
+    apply: (map) => {
+      const items = list(map);
+      previous = [...items];
+      const moving = items.filter((item) => ids.has(item.id));
+      const staying = items.filter((item) => !ids.has(item.id));
+      replace(items, front ? [...staying, ...moving] : [...moving, ...staying]);
+    },
+    revert: (map) => replace(list(map), previous),
+  };
+}
+
 function updateItems<T extends { id: string }>(list: (map: MapDocument) => T[], changes: Map<string, Partial<T>>): Command {
   let previous: Map<string, Partial<T>>;
   return {
@@ -199,6 +216,8 @@ const lightsOf = (layerId: string) => (map: MapDocument) => lightingLayer(map, l
 
 export const addStamps = (layerId: string, stamps: Stamp[]) => addItems(stampsOf(layerId), stamps);
 export const removeStamps = (layerId: string, ids: string[]) => removeItems(stampsOf(layerId), ids);
+export const restackStamps = (layerId: string, ids: string[], front: boolean) =>
+  restackItems(stampsOf(layerId), ids, front);
 export const updateStamps = (layerId: string, changes: Map<string, Partial<StampProps>>) =>
   updateItems<Stamp>(stampsOf(layerId), changes);
 

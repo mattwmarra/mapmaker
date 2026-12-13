@@ -1,4 +1,5 @@
 import type { Container } from "pixi.js";
+import type { MenuEntry } from "$lib/ui/menu";
 import type { MapScene } from "./scene";
 import type { Point } from "./viewport";
 
@@ -18,4 +19,6 @@ export interface CanvasTool {
   up(): void;
   leave(): void;
   viewChanged(): void;
+  // What right-clicking the point offers. A tool may select what is there first, so the entries act on it.
+  menu?(point: Point): MenuEntry[];
 }

@@ -11,6 +11,7 @@ import {
   removeLights,
   removeStamps,
   removeWalls,
+  restackStamps,
   setAmbient,
   setCellSize,
   updateDoors,
@@ -98,6 +99,22 @@ describe("commands", () => {
     expect(ground.stamps.map((s) => s.id)).toEqual([order[1], order[3]]);
     command.revert(map);
     expect(ground.stamps.map((s) => s.id)).toEqual(order);
+  });
+
+  it("brings stamps to the front and sends them to the back in their own order", () => {
+    const { map, ground } = mapWithStamps();
+    const [a, b, c, d] = ground.stamps.map((s) => s.id);
+
+    restackStamps(ground.id, [c, a], true).apply(map);
+    expect(ground.stamps.map((s) => s.id)).toEqual([b, d, a, c]);
+    restackStamps(ground.id, [d, c], false).apply(map);
+    expect(ground.stamps.map((s) => s.id)).toEqual([d, c, b, a]);
+  });
+
+  it("puts restacked stamps back where they were on undo", () => {
+    const { map, ground } = mapWithStamps();
+
+    expectRevertRestores(map, restackStamps(ground.id, [ground.stamps[0].id], true));
   });
 
   it("throws when the layer no longer exists", () => {
