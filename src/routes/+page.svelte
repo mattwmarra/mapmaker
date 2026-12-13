@@ -116,9 +116,13 @@
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
-      return createBrushTool(editor, brush, createScatterPainter(editor, usablePick, layerId, placeScale, scatter));
+      const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
+      return createBrushTool(editor, brush, painter, () => [
+        { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
+        { label: "Stop Scattering", shortcut: "Esc", disabled: !usablePick, action: () => (picked = null) },
+      ]);
     }
-    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale) : null;
+    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale, () => (picked = null)) : null;
   });
   const groupMarks = $derived(
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },

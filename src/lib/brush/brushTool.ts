@@ -2,6 +2,7 @@ import { Graphics } from "pixi.js";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import type { Editor } from "$lib/map/editor";
+import type { MenuEntry } from "$lib/ui/menu";
 import type { Brush } from "./brush";
 import { dabsToward } from "./stroke";
 
@@ -15,7 +16,7 @@ export interface BrushPainter {
   end(): void;
 }
 
-export function createBrushTool(editor: Editor, brush: Brush, painter: BrushPainter): CanvasTool {
+export function createBrushTool(editor: Editor, brush: Brush, painter: BrushPainter, menu?: () => MenuEntry[]): CanvasTool {
   const ring = new Graphics();
   let context: CanvasContext;
   let pointer: Point | null = null;
@@ -74,5 +75,6 @@ export function createBrushTool(editor: Editor, brush: Brush, painter: BrushPain
       drawRing();
     },
     viewChanged: drawRing,
+    menu,
   };
 }

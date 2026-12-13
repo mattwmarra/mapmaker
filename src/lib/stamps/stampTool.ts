@@ -14,6 +14,7 @@ export function createStampTool(
   layerId: string,
   snap: boolean,
   placeScale: number,
+  onstop: () => void,
 ): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
   let next = drawAsset(pick);
@@ -44,6 +45,7 @@ export function createStampTool(
   }
 
   return {
+    menu: () => [{ label: "Stop Placing", shortcut: "Esc", action: onstop }],
     attach: ({ overlay }) => overlay.addChild(preview),
     detach: () => {
       attached = false;
