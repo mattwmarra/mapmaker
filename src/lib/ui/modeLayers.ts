@@ -1,3 +1,4 @@
+import { addLayer } from "$lib/map/commands";
 import {
   createFloorLayer,
   createLightingLayer,
@@ -5,11 +6,12 @@ import {
   type Layer,
   type MapDocument,
 } from "$lib/map/document";
+import type { Editor } from "$lib/map/editor";
 
 // A layer for a mode that needs one the map lacks, and where it goes in the stack: floors at the bottom, structures just
 // above the floors so stamp layers can furnish them, and lighting on top. Stamp layers are never made here, since a map
 // starts with one.
-export function newLayer(map: MapDocument, kind: Layer["kind"]): { layer: Layer; index: number } | null {
+function newLayer(map: MapDocument, kind: Layer["kind"]): { layer: Layer; index: number } | null {
   switch (kind) {
     case "floor":
       return { layer: createFloorLayer("Floor"), index: 0 };
@@ -20,4 +22,14 @@ export function newLayer(map: MapDocument, kind: Layer["kind"]): { layer: Layer;
     case "stamps":
       return null;
   }
+}
+
+// The topmost layer of a kind, made if the map has none. Stamps always have one, since a map starts with it.
+export function layerFor(editor: Editor, kind: Layer["kind"]): string | undefined {
+  const layer = editor.map.layers.findLast((l) => l.kind === kind);
+  if (layer) return layer.id;
+  const made = newLayer(editor.map, kind);
+  if (!made) return undefined;
+  editor.run(addLayer(made.layer, made.index));
+  return made.layer.id;
 }

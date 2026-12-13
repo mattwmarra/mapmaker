@@ -5,7 +5,7 @@ import type { Brush } from "$lib/brush/brush";
 import type { CanvasTool } from "$lib/canvas/tool";
 import { Selection } from "$lib/edit/selection";
 import { createFloorTool, type FloorSettings } from "$lib/floors/floorTool";
-import { setStructures } from "$lib/map/commands";
+import { removeDoors, removeWalls, setStructures } from "$lib/map/commands";
 import { structureLayer, type Structure } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { ShapeKind } from "$lib/shapes/shapes";
@@ -24,8 +24,17 @@ import {
 // Floor paints floor layers and sight walls draws the map's free-standing walls and doors; the rest work on structures.
 export type StructureTool = "select" | "room" | "door" | "floor" | "walls";
 
+// The art the asset browser offers while building, as tabs.
+export const artKinds: { kind: AssetKind; label: string }[] = [
+  { kind: "patterns", label: "Floors" },
+  { kind: "walls", label: "Walls" },
+  { kind: "doors", label: "Doors" },
+];
+
 export class StructureMode {
   tool = $state<StructureTool>("room");
+  // The art tab the asset browser shows.
+  browsing = $state<AssetKind>("patterns");
   shape = $state<ShapeKind>("rectangle");
   floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
   wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
@@ -41,6 +50,19 @@ export class StructureMode {
   get layerKind() {
     if (this.tool === "walls") return null;
     return this.tool === "floor" ? "floor" : "structure";
+  }
+
+  // The door tool wants door art; every other tool starts on floors.
+  use(tool: StructureTool) {
+    this.tool = tool;
+    this.browsing = tool === "door" ? "doors" : "patterns";
+  }
+
+  // Esc backs out one step: the join question, then the sight wall or structure picked.
+  escape() {
+    if (this.question) this.answer(null);
+    else if (this.tool === "walls") this.wallSelection.set([]);
+    else this.selection.set(null);
   }
 
   art(kind: AssetKind) {
@@ -106,9 +128,16 @@ export class StructureMode {
   }
 
   // The picked door goes first, then the picked room, then the whole structure, along with any room it was the last of.
-  deleteSelected(layerId: string) {
+  // With sight walls, the one wall or door picked goes.
+  deleteSelected(layerId: string | null) {
+    const walls = this.wallSelection.ids;
+    if (this.tool === "walls" && walls.size > 0) {
+      const ids = [...walls];
+      const isDoor = this.editor.map.doors.some((d) => walls.has(d.id));
+      return this.editor.run(isDoor ? removeDoors(ids) : removeWalls(ids));
+    }
     const picked = this.selection.picked;
-    if (!picked) return;
+    if (!picked || !layerId) return;
     const { structures } = structureLayer(this.editor.map, layerId);
     const change = (s: Structure): Structure[] => {
       if (picked.doorId) return [{ ...s, doors: s.doors.filter((d) => d.id !== picked.doorId) }];

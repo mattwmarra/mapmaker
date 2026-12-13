@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
-  import { librarySources, type AssetKind } from "$lib/assets/library";
+  import { librarySources } from "$lib/assets/library";
   import type { Pick } from "$lib/assets/pick";
   import { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
@@ -20,11 +20,8 @@
   import LightBar from "$lib/lighting/LightBar.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
   import {
-    addLayer,
-    removeDoors,
     removeLights,
     removeStamps,
-    removeWalls,
     updateLights,
     updateStamps,
   } from "$lib/map/commands";
@@ -40,10 +37,10 @@
   import JoinPrompt from "$lib/structures/JoinPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
-  import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
+  import { artKinds, StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
-  import { newLayer } from "$lib/ui/modeLayers";
+  import { layerFor } from "$lib/ui/modeLayers";
   import type { Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
@@ -56,11 +53,6 @@
   const structures = new StructureMode(editor);
   const wallSelection = structures.wallSelection;
   const structureSelection = structures.selection;
-  const artKinds: { kind: AssetKind; label: string }[] = [
-    { kind: "patterns", label: "Floors" },
-    { kind: "walls", label: "Walls" },
-    { kind: "doors", label: "Doors" },
-  ];
   let picked = $state<Pick | null>(null);
   let mode = $state<Mode>("place");
   // Tab leaves Edit mode for whichever mode it came from.
@@ -77,7 +69,6 @@
   let scatter = $state(defaultScatter());
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
-  let browserKind = $state<AssetKind>("patterns");
 
   // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
   const layerId = $derived(
@@ -181,19 +172,11 @@
     if (mode !== "place" && mode !== "scatter") chooseMode("place");
   }
 
-  const topmost = (kind: Layer["kind"]) => editor.map.layers.findLast((l) => l.kind === kind);
-
   // Light mode works on a lighting layer, Structure mode on a structure or floor layer depending on its tool, and every
   // other mode on a stamp layer, so changing one follows the other, making the layer if the map has none.
   function followLayer(kind: Layer["kind"] | null) {
     if (!kind || layerKind === kind) return;
-    let layer = topmost(kind);
-    const made = layer ? null : newLayer(editor.map, kind);
-    if (made) {
-      editor.run(addLayer(made.layer, made.index));
-      layer = made.layer;
-    }
-    if (layer) chosenLayerId = layer.id;
+    chosenLayerId = layerFor(editor, kind) ?? chosenLayerId;
   }
 
   function chooseMode(next: Mode) {
@@ -202,8 +185,7 @@
   }
 
   function chooseStructureTool(next: StructureTool) {
-    structures.tool = next;
-    browserKind = next === "door" ? "doors" : "patterns";
+    structures.use(next);
     followLayer(structures.layerKind);
   }
 
@@ -256,13 +238,8 @@
   }
 
   function deleteSelection() {
-    // The wall tool selects one wall or one door at a time.
-    if (walling && wallSelection.ids.size) {
-      const ids = [...wallSelection.ids];
-      editor.run(editor.map.doors.some((d) => wallSelection.ids.has(d.id)) ? removeDoors(ids) : removeWalls(ids));
-    }
+    if (building) return structures.deleteSelected(layerKind === "structure" ? layerId : null);
     if (!layerId) return;
-    if (building && layerKind === "structure") structures.deleteSelected(layerId);
     if (lighting && lightSelection.ids.size) editor.run(removeLights(layerId, [...lightSelection.ids]));
     else if (editing && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
   }
@@ -309,9 +286,7 @@
     } else if (event.key === "Escape") {
       if (editing) selection.set([]);
       else if (lighting) lightSelection.set([]);
-      else if (building && structures.question) structures.answer(null);
-      else if (walling) wallSelection.set([]);
-      else if (building) structureSelection.set(null);
+      else if (building) structures.escape();
       else {
         picked = null;
         groups.activeId = null;
@@ -363,7 +338,7 @@
           {layerId}
           mode={structures}
           selection={structureSelection}
-          onkind={(kind) => (browserKind = kind)}
+          onkind={(kind) => (structures.browsing = kind)}
           ontool={chooseStructureTool}
         />
       {/if}
@@ -394,13 +369,13 @@
         onstopplacing={() => (picked = null)}
       />
       <AssetBrowser
-        kind={building ? browserKind : "objects"}
+        kind={building ? structures.browsing : "objects"}
         kinds={building ? artKinds : []}
-        onkind={(kind) => (browserKind = kind)}
+        onkind={(kind) => (structures.browsing = kind)}
         {picked}
         onpick={pick}
-        choice={building ? structures.art(browserKind).asset : null}
-        onchoose={(asset) => structures.choose(browserKind, asset, layerId, cellSize, placeScale)}
+        choice={building ? structures.art(structures.browsing).asset : null}
+        onchoose={(asset) => structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
         group={building ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
