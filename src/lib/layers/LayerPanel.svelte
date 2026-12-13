@@ -3,6 +3,7 @@
   import {
     createFloorLayer,
     createLightingLayer,
+    createPaintLayer,
     createStampLayer,
     createStructureLayer,
     type BlendMode,
@@ -10,6 +11,7 @@
   } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import NumberField from "$lib/ui/NumberField.svelte";
+  import LayerIcon from "./LayerIcon.svelte";
 
   interface Props {
     editor: Editor;
@@ -21,6 +23,13 @@
   let { editor, thumbnails, activeLayerId, onactivate }: Props = $props();
 
   const blendModes: BlendMode[] = ["normal", "multiply", "screen", "overlay", "add", "darken", "lighten"];
+  const kindNames: Record<Layer["kind"], string> = {
+    stamps: "Stamp layer",
+    floor: "Pattern layer",
+    paint: "Paint layer",
+    structure: "Structure layer",
+    lighting: "Lighting layer",
+  };
 
   const DRAG_THRESHOLD = 4;
 
@@ -210,6 +219,7 @@
           {:else}
             <span class="name">{layer.name}</span>
           {/if}
+          <span class="kind" title={kindNames[layer.kind]}><LayerIcon kind={layer.kind} /></span>
         </button>
         {#if layer.locked}
           <button class="icon" title="Unlock layer" onclick={() => update(layer.id, { locked: false })}>
@@ -225,18 +235,16 @@
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
     <button class="icon" onclick={() => add(createFloorLayer("Patterns"))} title="New pattern layer">
-      <svg viewBox="0 0 16 16">
-        <path d="M2.5 2.5h11v11h-11zM2.5 6.2h11M2.5 9.8h11M6 2.5v3.7M10 6.2v3.6M6 9.8v3.7" />
-      </svg>
+      <LayerIcon kind="floor" />
+    </button>
+    <button class="icon" onclick={() => add(createPaintLayer("Paint"))} title="New paint layer">
+      <LayerIcon kind="paint" />
     </button>
     <button class="icon" onclick={() => add(createStructureLayer("Structures"))} title="New structure layer">
-      <svg viewBox="0 0 16 16"><path d="M2.5 13.5V6L8 2.5 13.5 6v7.5zM6.5 13.5v-4h3v4" /></svg>
+      <LayerIcon kind="structure" />
     </button>
     <button class="icon" onclick={() => add(createLightingLayer("Lighting"))} title="New lighting layer">
-      <svg viewBox="0 0 16 16">
-        <path d="M8 2a4 4 0 0 0-2.4 7.2c.5.4.9 1 .9 1.6V12h3v-1.2c0-.6.4-1.2.9-1.6A4 4 0 0 0 8 2Z" />
-        <path d="M6.5 14h3" />
-      </svg>
+      <LayerIcon kind="lighting" />
     </button>
     <button class="icon" onclick={remove} disabled={$editor.map.layers.length <= 1 || !active} title="Delete layer">
       <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
@@ -409,6 +417,12 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+  }
+
+  .kind {
+    display: grid;
+    flex: none;
+    opacity: 0.55;
   }
 
   .name {
