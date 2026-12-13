@@ -39,6 +39,7 @@
   import { createStampTool } from "$lib/stamps/stampTool";
   import JoinPrompt from "$lib/structures/JoinPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
+  import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
@@ -356,6 +357,16 @@
         {/if}
       </ViewportHeader>
       <GridMenu {editor} />
+      {#if building && layerId && layerKind === "structure"}
+        <StructureEditor
+          {editor}
+          {layerId}
+          mode={structures}
+          selection={structureSelection}
+          onkind={(kind) => (browserKind = kind)}
+          ontool={chooseStructureTool}
+        />
+      {/if}
       {#if building && structures.question}
         <JoinPrompt onanswer={(withDoor) => structures.answer(withDoor)} />
       {/if}

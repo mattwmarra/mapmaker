@@ -1,0 +1,271 @@
+<script lang="ts">
+  import { assetUrl, type AssetKind } from "$lib/assets/library";
+  import { setStructures } from "$lib/map/commands";
+  import type { Look, Structure } from "$lib/map/document";
+  import type { Editor } from "$lib/map/editor";
+  import type { StructureMode, StructureTool } from "./structureMode.svelte";
+  import type { StructureSelection } from "./structureSelection";
+
+  interface Props {
+    editor: Editor;
+    layerId: string;
+    mode: StructureMode;
+    selection: StructureSelection;
+    // Opens the asset browser on the kind of art to pick.
+    onkind: (kind: AssetKind) => void;
+    ontool: (tool: StructureTool) => void;
+  }
+
+  let { editor, layerId, mode, selection, onkind, ontool }: Props = $props();
+  const structure = $derived.by(() => {
+    const layer = $editor.map.layers.find((l) => l.id === layerId);
+    const picked = $selection.picked;
+    return layer?.kind === "structure" && picked ? layer.structures.find((s) => s.id === picked.structureId) : undefined;
+  });
+
+  function change(next: Structure) {
+    const layer = editor.map.layers.find((l) => l.id === layerId);
+    if (layer?.kind !== "structure") return;
+    editor.run(setStructures(layerId, layer.structures.map((s) => (s.id === next.id ? next : s))));
+  }
+
+  function pickRoom(roomId: string) {
+    if (!structure) return;
+    selection.set({ structureId: structure.id, roomId, doorId: null });
+    onkind("patterns");
+  }
+
+  function pickDoor(doorId: string) {
+    if (!structure) return;
+    selection.set({ structureId: structure.id, roomId: null, doorId });
+  }
+
+  function removeStructure() {
+    if (!structure) return;
+    selection.set({ structureId: structure.id, roomId: null, doorId: null });
+    mode.deleteSelected(layerId);
+  }
+</script>
+
+{#snippet art(look: Look | null, empty: string)}
+  {#if look}
+    <img src={assetUrl(look.asset)} alt="" draggable="false" />
+  {:else}
+    <span class="empty">{empty}</span>
+  {/if}
+{/snippet}
+
+{#if structure}
+  <!-- Floats over the canvas like Blender's sidebar, so the map stays in view while the structure changes. -->
+  <aside class="structure-editor" aria-label="Structure">
+    <header>
+      <h2>Structure</h2>
+      <button class="icon" title="Done (Esc)" onclick={() => selection.set(null)}>×</button>
+    </header>
+
+    <div class="art-row">
+      <button class="art" title="Pick wall art in Assets" onclick={() => onkind("walls")}>
+        <span class="label">Walls</span>
+        {@render art(structure.wall, "Plain")}
+      </button>
+      <button class="art" title="Pick door art in Assets" onclick={() => onkind("doors")}>
+        <span class="label">Doors</span>
+        {@render art(structure.door, "Opening")}
+      </button>
+    </div>
+
+    <h3>Rooms</h3>
+    <ul>
+      {#each structure.rooms as room, i (room.id)}
+        <li class:picked={$selection.picked?.roomId === room.id}>
+          <button class="row" title="Select to pick its floor in Assets" onclick={() => pickRoom(room.id)}>
+            <span class="thumb">{@render art(room.floor, "")}</span>
+            Room {i + 1}
+          </button>
+          <button
+            class="icon"
+            title="Delete room"
+            onclick={() => {
+              pickRoom(room.id);
+              mode.deleteSelected(layerId);
+            }}>×</button
+          >
+        </li>
+      {/each}
+    </ul>
+
+    {#if structure.doors.length > 0}
+      <h3>Doors</h3>
+      <ul>
+        {#each structure.doors as door, i (door.id)}
+          <li class:picked={$selection.picked?.doorId === door.id}>
+            <button class="row" onclick={() => pickDoor(door.id)}>Door {i + 1}</button>
+            <button
+              class="toggle"
+              title="Whether a virtual tabletop starts the door open. Light passes through an open door."
+              onclick={() =>
+                change({ ...structure, doors: structure.doors.map((d) => (d.id === door.id ? { ...d, open: !d.open } : d)) })}
+            >
+              {door.open ? "Open" : "Closed"}
+            </button>
+            <button
+              class="icon"
+              title="Delete door"
+              onclick={() => change({ ...structure, doors: structure.doors.filter((d) => d.id !== door.id) })}>×</button
+            >
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <footer>
+      <button onclick={() => ontool("room")}>Add room</button>
+      <button onclick={() => ontool("door")}>Add door</button>
+      <button class="danger" onclick={removeStructure}>Delete</button>
+    </footer>
+  </aside>
+{/if}
+
+<style>
+  .structure-editor {
+    position: absolute;
+    top: 48px;
+    left: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 240px;
+    max-height: calc(100% - 64px);
+    overflow: hidden auto;
+    padding: 8px;
+    background: #24272e;
+    border: 1px solid #3a3e47;
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
+    box-sizing: border-box;
+    color: #d6d8dc;
+    font-size: 13px;
+  }
+
+  header,
+  footer,
+  li,
+  .art-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  header {
+    justify-content: space-between;
+  }
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  h3 {
+    margin-top: 4px;
+    opacity: 0.7;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    border-radius: 4px;
+  }
+
+  li.picked {
+    background: #3a3e47;
+    box-shadow: inset 2px 0 #d9a441;
+  }
+
+  button {
+    height: 26px;
+    padding: 0 8px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .row {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border-color: transparent;
+    text-align: left;
+  }
+
+  .icon {
+    width: 26px;
+    padding: 0;
+    background: none;
+    border-color: transparent;
+  }
+
+  .art {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    height: auto;
+    padding: 4px;
+  }
+
+  .label {
+    font-size: 11px;
+    opacity: 0.7;
+  }
+
+  .art img,
+  .art .empty {
+    width: 100%;
+    height: 28px;
+    object-fit: cover;
+    line-height: 28px;
+  }
+
+  .thumb {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    overflow: hidden;
+    background: #1b1d22;
+    border-radius: 3px;
+  }
+
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  footer {
+    margin-top: 4px;
+  }
+
+  footer button {
+    flex: 1;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+
+  .danger:hover {
+    border-color: #c0504d;
+  }
+</style>

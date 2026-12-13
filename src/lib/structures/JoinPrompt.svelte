@@ -7,8 +7,8 @@
 <div class="prompt" role="dialog" aria-label="Join structures">
   <p>This room touches a structure along the highlighted wall. Put a door there?</p>
   <div class="buttons">
-    <button class="primary" onclick={() => onanswer(true)}>Add door</button>
-    <button onclick={() => onanswer(false)}>No door</button>
+    <button class="primary" onclick={() => onanswer(true)}>Door here</button>
+    <button onclick={() => onanswer(false)}>Solid wall</button>
     <button onclick={() => onanswer(null)} title="Esc">Cancel</button>
   </div>
 </div>
