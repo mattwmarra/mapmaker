@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use walkdir::WalkDir;
 
-use crate::pack::{OBJECTS_DIR, PATTERNS_DIR, PackTags, Packs, is_pack, split_pack_path};
+use crate::pack::{OBJECTS_DIR, PATTERNS_DIR, PORTALS_DIR, PackTags, Packs, WALLS_DIR, is_pack, split_pack_path};
 
 pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 
@@ -26,12 +26,15 @@ pub struct LibraryAsset {
     folder: String,
 }
 
-// What the asset is used for: objects are placed as stamps, patterns tile across floors.
+// What the asset is used for: objects are placed as stamps, patterns tile across floors, walls repeat along a
+// structure's walls and doors sit in them.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AssetKind {
     Objects,
     Patterns,
+    Walls,
+    Doors,
 }
 
 impl AssetKind {
@@ -39,6 +42,8 @@ impl AssetKind {
         match self {
             AssetKind::Objects => OBJECTS_DIR,
             AssetKind::Patterns => PATTERNS_DIR,
+            AssetKind::Walls => WALLS_DIR,
+            AssetKind::Doors => PORTALS_DIR,
         }
     }
 }
@@ -275,6 +280,21 @@ mod tests {
 
         let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
         assert_eq!(found, [("normal/Wood", "Planks_A")]);
+    }
+
+    #[test]
+    fn lists_a_packs_doors_from_its_portals() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Doors.dungeondraft_pack");
+        crate::pack::tests::write_pack(
+            &path,
+            &[("textures/walls/Brick_A.png", b""), ("textures/portals/Doors/Door_Wood_A_1x1.webp", b"")],
+        );
+
+        let assets = scan_pack(&Packs::default(), &path, AssetKind::Doors).unwrap();
+
+        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
+        assert_eq!(found, [("Doors", "Door_Wood_A_1x1")]);
     }
 
     #[test]

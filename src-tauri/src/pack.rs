@@ -10,10 +10,12 @@ use serde::{Deserialize, Serialize};
 use crate::library::is_image;
 
 pub const PACK_EXTENSION: &str = "dungeondraft_pack";
-// Objects are what DungeonDraft places as props and patterns are the tiles it fills floors with; the pack's other
-// textures are terrain, walls and paths.
+// Objects are what DungeonDraft places as props, patterns the tiles it fills floors with, walls the strips it repeats
+// along a wall and portals its doors and windows. The pack's other textures are terrain and paths.
 pub const OBJECTS_DIR: &str = "textures/objects/";
 pub const PATTERNS_DIR: &str = "textures/patterns/";
+pub const WALLS_DIR: &str = "textures/walls/";
+pub const PORTALS_DIR: &str = "textures/portals/";
 const TAGS_FILE: &str = "data/default.dungeondraft_tags";
 // Paths are short; anything longer means the file is not a pack, and would otherwise be a huge allocation.
 const MAX_PATH_LENGTH: usize = 4096;

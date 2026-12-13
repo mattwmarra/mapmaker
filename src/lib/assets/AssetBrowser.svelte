@@ -20,17 +20,21 @@
 
   interface Props {
     kind: AssetKind;
+    // The kinds to offer as tabs, when there is a choice.
+    kinds: { kind: AssetKind; label: string }[];
+    onkind: (kind: AssetKind) => void;
     picked: Pick | null;
     onpick: (pick: Pick) => void;
-    pattern: PickedAsset | null;
-    onpattern: (pattern: PickedAsset) => void;
+    // The one asset chosen of any kind other than objects, such as a floor pattern or a wall.
+    choice: PickedAsset | null;
+    onchoose: (asset: PickedAsset) => void;
     group: GroupMarks | null;
     ontogglemember: (path: string) => void;
     scale: number;
     onscale: (scale: number) => void;
   }
 
-  let { kind, picked, onpick, pattern, onpattern, group, ontogglemember, scale, onscale }: Props = $props();
+  let { kind, kinds, onkind, picked, onpick, choice, onchoose, group, ontogglemember, scale, onscale }: Props = $props();
 
   let showFolderSettings = $state(false);
 
@@ -48,7 +52,7 @@
   const counts = $derived(folderCounts(assets));
   const shown = $derived(filterAssets(assets, folder, query));
   // The selection is whatever is being placed, unless that is a group.
-  const selected = $derived(kind === "patterns" ? (pattern ? [pattern] : []) : picked && !picked.groupId ? picked.assets : []);
+  const selected = $derived(kind !== "objects" ? (choice ? [choice] : []) : picked && !picked.groupId ? picked.assets : []);
   const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
 
   onMount(async () => {
@@ -93,7 +97,7 @@
   async function setPixelsPerCell(pixelsPerCell: number) {
     if (!source) return;
     sources = await addLibrarySource(source.path, pixelsPerCell);
-    if (pattern) onpattern({ ...pattern, pixelsPerCell: sourceFor(pattern.path, sources)?.pixelsPerCell ?? pattern.pixelsPerCell });
+    if (choice) onchoose({ ...choice, pixelsPerCell: sourceFor(choice.path, sources)?.pixelsPerCell ?? choice.pixelsPerCell });
     if (!picked) return;
     const resized = picked.assets.map((a) => ({ ...a, pixelsPerCell: sourceFor(a.path, sources)?.pixelsPerCell ?? a.pixelsPerCell }));
     onpick({ ...picked, assets: resized });
@@ -101,8 +105,7 @@
 
   function pick(asset: LibraryAsset, event: MouseEvent) {
     if (!source) return;
-    // A floor is filled with one pattern at a time.
-    if (kind === "patterns") return onpattern({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
+    if (kind !== "objects") return onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
     const order = shown.map((a) => a.path);
     const keys = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
     const next = selectAssets(order, [...selectedPaths], anchor, asset.path, keys);
@@ -128,6 +131,15 @@
       </span>
     {/if}
   </header>
+  {#if kinds.length > 1}
+    <div class="kinds" role="tablist">
+      {#each kinds as k (k.kind)}
+        <button role="tab" class:on={k.kind === kind} aria-selected={k.kind === kind} onclick={() => onkind(k.kind)}>
+          {k.label}
+        </button>
+      {/each}
+    </div>
+  {/if}
   <div class="row">
     <select bind:value={sourcePath} disabled={sources.length === 0}>
       {#each sources as s (s.path)}
@@ -194,7 +206,7 @@
     {#key source.path}
       <FolderTree {folders} {counts} total={assets.length} rootName={sourceName(source.path)} bind:folder />
     {/key}
-    <input class="search" type="search" placeholder={kind === "patterns" ? "Search patterns" : "Search assets"} bind:value={query} />
+    <input class="search" type="search" placeholder={`Search ${kinds.find((k) => k.kind === kind)?.label.toLowerCase() ?? "assets"}`} bind:value={query} />
     <div class="count">{shown.length} of {assets.length}</div>
   {/if}
 
@@ -212,6 +224,28 @@
 </aside>
 
 <style>
+  .kinds {
+    display: flex;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+  }
+
+  .kinds button {
+    flex: 1;
+    height: 24px;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .kinds button.on {
+    background: #d9a441;
+    color: #1b1d22;
+  }
+
   aside {
     display: flex;
     flex: 1;

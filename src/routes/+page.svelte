@@ -366,8 +366,10 @@
         kind={activeMode === "floor" ? "patterns" : "objects"}
         {picked}
         onpick={pick}
-        pattern={pattern.asset}
-        onpattern={(asset) => pattern.pick(asset)}
+        kinds={[]}
+        onkind={() => {}}
+        choice={pattern.asset}
+        onchoose={(asset) => pattern.pick(asset)}
         group={activeMode === "floor" ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
