@@ -9,6 +9,9 @@
 
   let { oncreate, oncancel }: Props = $props();
 
+  // The tabletop convention: one square is five feet of the game world.
+  const FEET_PER_SQUARE = 5;
+
   let name = $state("Untitled map");
   let width = $state(30);
   let height = $state(20);
@@ -42,6 +45,7 @@
       <span>Pixels per square</span>
       <NumberField value={cellSize} logarithmic min={16} max={1024} onchange={(v) => (cellSize = v)} />
     </div>
+    <p class="size">{width * FEET_PER_SQUARE} × {height * FEET_PER_SQUARE} ft in game</p>
     <p class="hint">{width * cellSize} × {height * cellSize} px</p>
     <div class="actions">
       <button type="button" onclick={oncancel}>Cancel</button>
@@ -97,6 +101,11 @@
     color: inherit;
     font: inherit;
     padding: 4px 6px;
+  }
+
+  .size {
+    margin: 4px 0 0;
+    text-align: right;
   }
 
   .hint {
