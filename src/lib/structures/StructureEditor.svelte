@@ -31,18 +31,18 @@
 
   function pickRoom(roomId: string) {
     if (!structure) return;
-    selection.set({ structureId: structure.id, roomId, doorId: null });
+    selection.set({ structureId: structure.id, roomId, openingId: null });
     onkind("patterns");
   }
 
-  function pickDoor(doorId: string) {
+  function pickOpening(openingId: string) {
     if (!structure) return;
-    selection.set({ structureId: structure.id, roomId: null, doorId });
+    selection.set({ structureId: structure.id, roomId: null, openingId });
   }
 
   function removeStructure() {
     if (!structure) return;
-    selection.set({ structureId: structure.id, roomId: null, doorId: null });
+    selection.set({ structureId: structure.id, roomId: null, openingId: null });
     mode.deleteSelected(layerId);
   }
 </script>
@@ -60,6 +60,7 @@
   <aside class="structure-editor" aria-label="Structure">
     <header>
       <h2>Structure</h2>
+      <button class="danger" title="Delete the structure" onclick={removeStructure}>Delete</button>
       <button class="icon" title="Done (Esc)" onclick={() => selection.set(null)}>×</button>
     </header>
 
@@ -71,6 +72,10 @@
       <button class="art" title="Pick door art in Assets" onclick={() => onkind("doors")}>
         <span class="label">Doors</span>
         {@render art(structure.door, "Opening")}
+      </button>
+      <button class="art" title="Pick window art in Assets" onclick={() => onkind("windows")}>
+        <span class="label">Windows</span>
+        {@render art(structure.window, "Pane")}
       </button>
     </div>
 
@@ -98,8 +103,8 @@
       <h3>Doors</h3>
       <ul>
         {#each structure.doors as door, i (door.id)}
-          <li class:picked={$selection.picked?.doorId === door.id}>
-            <button class="row" onclick={() => pickDoor(door.id)}>Door {i + 1}</button>
+          <li class:picked={$selection.picked?.openingId === door.id}>
+            <button class="row" onclick={() => pickOpening(door.id)}>Door {i + 1}</button>
             <button
               class="toggle"
               title="Whether a virtual tabletop starts the door open. Light passes through an open door."
@@ -118,10 +123,28 @@
       </ul>
     {/if}
 
+    {#if structure.windows.length > 0}
+      <h3>Windows</h3>
+      <ul>
+        {#each structure.windows as pane, i (pane.id)}
+          <li class:picked={$selection.picked?.openingId === pane.id}>
+            <button class="row" onclick={() => pickOpening(pane.id)}>Window {i + 1}</button>
+            <button
+              class="icon"
+              title="Delete window"
+              onclick={() => change({ ...structure, windows: structure.windows.filter((w) => w.id !== pane.id) })}
+            >
+              ×
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
     <footer>
       <button onclick={() => ontool("room")}>Add room</button>
       <button onclick={() => ontool("door")}>Add door</button>
-      <button class="danger" onclick={removeStructure}>Delete</button>
+      <button onclick={() => ontool("window")}>Add window</button>
     </footer>
   </aside>
 {/if}
@@ -135,7 +158,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: 240px;
+    width: 270px;
     max-height: calc(100% - 64px);
     overflow: hidden auto;
     padding: 8px;
@@ -157,8 +180,8 @@
     gap: 4px;
   }
 
-  header {
-    justify-content: space-between;
+  h2 {
+    flex: 1;
   }
 
   h2,

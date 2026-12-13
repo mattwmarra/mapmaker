@@ -3,7 +3,7 @@ import { withinMap } from "$lib/floors/paint";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { setStructures } from "$lib/map/commands";
-import { structureLayer, type Look, type Room, type Structure, type StructureDoor } from "$lib/map/document";
+import { newId, structureLayer, type Look, type Room, type Structure, type StructureDoor } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
 import type { ShapeKind } from "$lib/shapes/shapes";
@@ -12,9 +12,9 @@ import type { StructureSelection } from "./structureSelection";
 import {
   createRoom,
   createStructure,
-  doorAt,
-  doorUnder,
   freeShape,
+  openingAt,
+  openingUnder,
   roomAt,
   sharedWallAt,
   touching,
@@ -32,9 +32,13 @@ export interface RoomLooks {
   floor: Look | null;
   wall: Look | null;
   door: Look | null;
+  window: Look | null;
   // How long a door is along its wall: the door art's width, or null for a square.
   doorSpan: number | null;
 }
+
+// Doors and windows are placed the same way, into a wall, sized from their art.
+export type OpeningKind = "door" | "window";
 
 // A room drawn against existing structures, waiting on whether to put a door in the wall they share.
 export interface JoinQuestion {
@@ -58,7 +62,7 @@ function line(graphics: Graphics, s: Segment) {
   graphics.moveTo(s.x1, s.y1).lineTo(s.x2, s.y2);
 }
 
-// The picked structure's walls, with the picked room or door drawn bolder.
+// The picked structure's walls, with the picked room, door or window drawn bolder.
 function drawPicked(graphics: Graphics, structures: Structure[], selection: StructureSelection, px: number) {
   graphics.clear();
   const picked = selection.picked;
@@ -69,9 +73,9 @@ function drawPicked(graphics: Graphics, structures: Structure[], selection: Stru
   const room = structure.rooms.find((r) => r.id === picked.roomId);
   for (const ring of room?.shape.flat() ?? []) graphics.poly(ring.flat(), true);
   if (room) graphics.stroke({ color: ACCENT, width: LINE_WIDTH * 2 * px, join: "round" });
-  const door = structure.doors.find((d) => d.id === picked.doorId);
-  if (door) line(graphics, door);
-  if (door) graphics.stroke({ color: ACCENT, width: LINE_WIDTH * 4 * px, cap: "round" });
+  const opening = [...structure.doors, ...structure.windows].find((o) => o.id === picked.openingId);
+  if (opening) line(graphics, opening);
+  if (opening) graphics.stroke({ color: ACCENT, width: LINE_WIDTH * 4 * px, cap: "round" });
 }
 
 export function createRoomTool(
@@ -90,9 +94,9 @@ export function createRoomTool(
     const room = createRoom(free, looks.floor);
     const near = touching(structures, free);
     if (near.ids.length > 0) return onjoin({ layerId, room, ...near, looks });
-    const structure = createStructure(room, looks.wall, looks.door);
+    const structure = createStructure(room, looks.wall, looks.door, looks.window);
     editor.run(setStructures(layerId, [...structures, structure]));
-    selection.set({ structureId: structure.id, roomId: room.id, doorId: null });
+    selection.set({ structureId: structure.id, roomId: room.id, openingId: null });
   });
 }
 
@@ -124,7 +128,7 @@ export function createCalloutTool(edges: Segment[], door: Segment | null): Canva
   };
 }
 
-// The select and door tools both show the picked structure and redraw when the map or the pick changes.
+// The select, door and window tools all show the picked structure and redraw when the map or the pick changes.
 function pickingTool(
   editor: Editor,
   layerId: string,
@@ -168,7 +172,7 @@ function pickingTool(
   };
 }
 
-// Picks rooms and doors, and offers a door in any wall two rooms share that the pointer is over.
+// Picks rooms, doors and windows, and offers a door in any wall two rooms share that the pointer is over.
 export function createSelectTool(
   editor: Editor,
   layerId: string,
@@ -180,11 +184,11 @@ export function createSelectTool(
   let pointer: Point | null = null;
   return pickingTool(editor, layerId, selection, ({ graphics, px, structures }) => {
     function doorway() {
-      if (!pointer || doorUnder(structures(), pointer, REACH * px())) return null;
+      if (!pointer || openingUnder(structures(), pointer, REACH * px())) return null;
       const hit = sharedWallAt(structures(), pointer, REACH * px());
       const cellSize = editor.map.cellSize;
-      const door = hit && doorAt(hit.wall, pointer, span ?? cellSize, cellSize);
-      return hit && door && { ...hit, door };
+      const opening = hit && openingAt(hit.wall, pointer, span ?? cellSize, cellSize);
+      return hit && opening && { ...hit, door: { id: newId(), ...opening, open: false } };
     }
     function draw() {
       graphics.clear();
@@ -196,12 +200,12 @@ export function createSelectTool(
     return {
       down(point: Point) {
         pointer = point;
-        const door = doorUnder(structures(), point, REACH * px());
-        if (door) return selection.set({ structureId: door.structure.id, roomId: null, doorId: door.door.id });
+        const hit = openingUnder(structures(), point, REACH * px());
+        if (hit) return selection.set({ structureId: hit.structure.id, roomId: null, openingId: hit.opening.id });
         const next = doorway();
         if (next) return onask({ layerId, structureId: next.structure.id, wall: next.wall, door: next.door, look });
         const room = roomAt(structures(), point);
-        selection.set(room && { structureId: room.structure.id, roomId: room.room.id, doorId: null });
+        selection.set(room && { structureId: room.structure.id, roomId: room.room.id, openingId: null });
       },
       move(point: Point) {
         pointer = point;
@@ -216,41 +220,47 @@ export function createSelectTool(
   });
 }
 
-// A door is as long as its art, or a square without any, and new doors pick up the art when the structure has none.
-export function createDoorTool(
+// A door or window is as long as its art, or a square without any, and the first one of its kind in a structure sets
+// the structure's art for it.
+export function createOpeningTool(
   editor: Editor,
   layerId: string,
   selection: StructureSelection,
+  kind: OpeningKind,
   look: Look | null,
   span: number | null,
 ): CanvasTool {
   let pointer: Point | null = null;
   return pickingTool(editor, layerId, selection, ({ graphics, px, structures }) => {
     function placing() {
-      if (!pointer || doorUnder(structures(), pointer, REACH * px())) return null;
+      if (!pointer || openingUnder(structures(), pointer, REACH * px())) return null;
       const hit = wallAt(structures(), pointer, REACH * px());
       const cellSize = editor.map.cellSize;
-      const door = hit && doorAt(hit.wall, pointer, span ?? cellSize, cellSize);
-      return hit && door && { structure: hit.structure, door };
+      const opening = hit && openingAt(hit.wall, pointer, span ?? cellSize, cellSize);
+      return hit && opening && { structure: hit.structure, opening };
     }
     function draw() {
       graphics.clear();
       const next = placing();
       if (!next) return;
-      line(graphics, next.door);
+      line(graphics, next.opening);
       graphics.stroke({ color: ACCENT, width: LINE_WIDTH * 4 * px(), alpha: 0.7, cap: "round" });
     }
     return {
       down(point: Point) {
         pointer = point;
-        const existing = doorUnder(structures(), point, REACH * px());
-        if (existing) return selection.set({ structureId: existing.structure.id, roomId: null, doorId: existing.door.id });
+        const hit = openingUnder(structures(), point, REACH * px());
+        if (hit) return selection.set({ structureId: hit.structure.id, roomId: null, openingId: hit.opening.id });
         const next = placing();
         if (!next) return;
-        const { structure, door } = next;
-        const changed = { ...structure, door: structure.door ?? look, doors: [...structure.doors, door] };
+        const { structure, opening } = next;
+        const id = newId();
+        const changed =
+          kind === "door"
+            ? { ...structure, door: structure.door ?? look, doors: [...structure.doors, { id, ...opening, open: false }] }
+            : { ...structure, window: structure.window ?? look, windows: [...structure.windows, { id, ...opening }] };
         editor.run(setStructures(layerId, structures().map((s) => (s === structure ? changed : s))));
-        selection.set({ structureId: structure.id, roomId: null, doorId: door.id });
+        selection.set({ structureId: structure.id, roomId: null, openingId: id });
       },
       move(point: Point) {
         pointer = point;

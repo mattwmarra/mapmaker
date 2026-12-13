@@ -4,9 +4,9 @@ type Listener = (selection: StructureSelection) => void;
 
 export interface Picked {
   structureId: string;
-  // A room or a door of the structure, or neither when the structure as a whole is picked.
+  // A room, or a door or window, of the structure, or neither when the structure as a whole is picked.
   roomId: string | null;
-  doorId: string | null;
+  openingId: string | null;
 }
 
 export class StructureSelection {
@@ -18,15 +18,16 @@ export class StructureSelection {
     this.notify();
   }
 
-  // Drops whatever no longer exists, such as after an undo, keeping the structure if only its room or door went.
+  // Drops whatever no longer exists, such as after an undo, keeping the structure if only its room or opening went.
   retain(structures: Structure[]) {
     if (!this.picked) return;
-    const { structureId, roomId, doorId } = this.picked;
+    const { structureId, roomId, openingId } = this.picked;
     const structure = structures.find((s) => s.id === structureId);
     if (!structure) return this.set(null);
     const room = roomId && structure.rooms.some((r) => r.id === roomId) ? roomId : null;
-    const door = doorId && structure.doors.some((d) => d.id === doorId) ? doorId : null;
-    if (room !== roomId || door !== doorId) this.set({ structureId, roomId: room, doorId: door });
+    const openings = [...structure.doors, ...structure.windows];
+    const opening = openingId && openings.some((o) => o.id === openingId) ? openingId : null;
+    if (room !== roomId || opening !== openingId) this.set({ structureId, roomId: room, openingId: opening });
   }
 
   subscribe(listener: Listener) {

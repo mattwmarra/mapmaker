@@ -18,9 +18,9 @@ export const addLibrarySource = (path: string, pixelsPerCell: number) =>
 
 export const removeLibrarySource = (path: string) => invoke<Source[]>("remove_library_source", { path });
 
-// Objects are placed as stamps, patterns tile across floors, walls repeat along a structure's walls and doors sit in
-// them.
-export type AssetKind = "objects" | "patterns" | "walls" | "doors";
+// Objects are placed as stamps, patterns tile across floors, walls repeat along a structure's walls and doors and
+// windows sit in them.
+export type AssetKind = "objects" | "patterns" | "walls" | "doors" | "windows";
 
 export const scanLibrarySource = (path: string, kind: AssetKind) =>
   invoke<LibraryAsset[]>("scan_library_source", { path, kind });

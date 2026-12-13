@@ -47,7 +47,8 @@ describe("lightBlockers", () => {
 describe("lightBlockers with structures", () => {
   it("blocks light at a structure's walls and its closed doors, but not its open ones", () => {
     const map = createMap("Test", 10, 10, 100);
-    const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null), null, null);
+    const room = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null);
+    const structure = createStructure(room, null, null, null);
     structure.doors = [
       { id: "shut", x1: 25, y1: 0, x2: 75, y2: 0, open: false },
       { id: "open", x1: 25, y1: 100, x2: 75, y2: 100, open: true },

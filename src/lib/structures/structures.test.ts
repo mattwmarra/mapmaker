@@ -4,9 +4,9 @@ import { rectangleShape } from "$lib/shapes/shapes";
 import {
   createRoom,
   createStructure,
-  doorAt,
   freeShape,
   joinRooms,
+  openingAt,
   roomAt,
   sharedWallAt,
   sharedWalls,
@@ -21,7 +21,7 @@ const box = (x: number, y: number, width: number, height: number) =>
 
 const structureOf = (...shapes: Shape[]) => {
   const [first, ...rest] = shapes.map((shape) => createRoom(shape, null));
-  return { ...createStructure(first, null, null), rooms: [first, ...rest] };
+  return { ...createStructure(first, null, null, null), rooms: [first, ...rest] };
 };
 
 const totalLength = (segments: { x1: number; y1: number; x2: number; y2: number }[]) =>
@@ -45,6 +45,13 @@ describe("wallSegments", () => {
   it("leaves an opening where a door sits", () => {
     const structure = structureOf(box(0, 0, 100, 100));
     structure.doors = [{ id: "door", x1: 25, y1: 0, x2: 75, y2: 0, open: false }];
+
+    expect(totalLength(wallSegments(structure))).toBe(350);
+  });
+
+  it("leaves an opening where a window sits", () => {
+    const structure = structureOf(box(0, 0, 100, 100));
+    structure.windows = [{ id: "window", x1: 0, y1: 25, x2: 0, y2: 75 }];
 
     expect(totalLength(wallSegments(structure))).toBe(350);
   });
@@ -97,21 +104,30 @@ describe("joinRooms", () => {
     expect(joined[0].rooms).toHaveLength(3);
     expect(joined[0].wall).toEqual({ asset: "brick", scale: 1 });
   });
+
+  it("keeps the windows of every structure it merges", () => {
+    const left = { ...structureOf(box(0, 0, 100, 100)), windows: [{ id: "west", x1: 0, y1: 25, x2: 0, y2: 75 }] };
+    const right = { ...structureOf(box(200, 0, 100, 100)), windows: [{ id: "east", x1: 300, y1: 25, x2: 300, y2: 75 }] };
+
+    const joined = joinRooms([left, right], [left.id, right.id], createRoom(box(100, 0, 100, 100), null), null);
+
+    expect(joined[0].windows.map((w) => w.id)).toEqual(["west", "east"]);
+  });
 });
 
-describe("doorAt", () => {
+describe("openingAt", () => {
   const wall = { x1: 0, y1: 0, x2: 400, y2: 0 };
 
   it("centers the door on whole squares nearest the point", () => {
-    expect(doorAt(wall, { x: 170, y: 5 }, 100, 100)).toMatchObject({ x1: 100, x2: 200 });
+    expect(openingAt(wall, { x: 170, y: 5 }, 100, 100)).toMatchObject({ x1: 100, x2: 200 });
   });
 
   it("keeps the door within the wall near its end", () => {
-    expect(doorAt(wall, { x: 395, y: 0 }, 100, 100)).toMatchObject({ x1: 300, x2: 400 });
+    expect(openingAt(wall, { x: 395, y: 0 }, 100, 100)).toMatchObject({ x1: 300, x2: 400 });
   });
 
   it("refuses a door longer than the wall", () => {
-    expect(doorAt(wall, { x: 200, y: 0 }, 500, 100)).toBeNull();
+    expect(openingAt(wall, { x: 200, y: 0 }, 500, 100)).toBeNull();
   });
 });
 
@@ -133,6 +149,18 @@ describe("structureSight", () => {
     expect(structureSight(map).edges).toHaveLength(4);
     layer.visible = false;
     expect(structureSight(map).edges).toEqual([]);
+  });
+
+  it("lets sight through a window, where a door would block it", () => {
+    const map = createMap("Test", 10, 10, 100);
+    const structure = structureOf(box(0, 0, 100, 100));
+    structure.windows = [{ id: "window", x1: 0, y1: 25, x2: 0, y2: 75 }];
+    map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
+
+    const sight = structureSight(map);
+
+    expect(totalLength(sight.edges)).toBe(350);
+    expect(sight.doors).toEqual([]);
   });
 });
 

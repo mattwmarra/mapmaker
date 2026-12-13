@@ -47,7 +47,8 @@ describe("universalVtt", () => {
 
   it("adds structure walls to the sight lines and their doors to the portals", () => {
     const map = createMap("Keep", 4, 3, 100);
-    const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, null);
+    const room = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null);
+    const structure = createStructure(room, null, null, null);
     structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false }];
     map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
 

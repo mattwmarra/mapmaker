@@ -120,14 +120,26 @@ export interface StructureDoor {
   open: boolean;
 }
 
+// Sits in a wall like a door, but never blocks sight or light.
+export interface StructureWindow {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 // Rooms that share their walls. Walls run along every room's edge, once where two rooms meet, and always block sight.
 export interface Structure {
   id: string;
   rooms: Room[];
-  // A plain line until wall art is picked, and a door is just its opening until door art is picked.
+  // A plain line until wall art is picked, a door is just its opening until door art is picked, and a window a thin
+  // pane until window art is.
   wall: Look | null;
   door: Look | null;
+  window: Look | null;
   doors: StructureDoor[];
+  windows: StructureWindow[];
 }
 
 // Rooms never overlap, within a structure or across the layer's structures.
@@ -254,7 +266,7 @@ function layerAssets(layer: Layer): string[] {
       return layer.areas.map((area) => area.pattern);
     case "structure":
       return layer.structures
-        .flatMap((s) => [s.wall, s.door, ...s.rooms.map((room) => room.floor)])
+        .flatMap((s) => [s.wall, s.door, s.window, ...s.rooms.map((room) => room.floor)])
         .flatMap((look) => (look ? [look.asset] : []));
     case "lighting":
       return [];
@@ -278,5 +290,13 @@ export function parseMap(json: string): MapDocument {
   // Lights from before walls could block them keep lighting everything they reach.
   for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
+  // And structures from before windows.
+  for (const layer of map.layers) {
+    if (layer.kind !== "structure") continue;
+    for (const structure of layer.structures) {
+      structure.window ??= null;
+      structure.windows ??= [];
+    }
+  }
   return map;
 }

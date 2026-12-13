@@ -77,9 +77,10 @@ export function wallLines(structure: Structure): Segment[] {
   return [...pieces.values()];
 }
 
-// The walls as drawn and as they block sight: the wall lines less the openings the doors sit in.
+// The walls as drawn and as they block sight: the wall lines less the openings doors and windows sit in.
 export function wallSegments(structure: Structure): Segment[] {
-  return wallLines(structure).flatMap((wall) => cutOpenings(start(wall), end(wall), structure.doors));
+  const openings = [...structure.doors, ...structure.windows];
+  return wallLines(structure).flatMap((wall) => cutOpenings(start(wall), end(wall), openings));
 }
 
 // The stretches of wall between two of the structure's rooms, where a door would lead from one to the other.
@@ -111,30 +112,31 @@ export function createRoom(shape: Shape, floor: Look | null): Room {
   return { id: newId(), shape, floor };
 }
 
-export function createStructure(room: Room, wall: Look | null, door: Look | null): Structure {
-  return { id: newId(), rooms: [room], wall, door, doors: [] };
+export function createStructure(room: Room, wall: Look | null, door: Look | null, window: Look | null): Structure {
+  return { id: newId(), rooms: [room], wall, door, window, doors: [], windows: [] };
 }
 
-// One structure from the room and every structure it touches. The first structure's wall and door art carry over.
+// One structure from the room and every structure it touches. The first structure's art carries over.
 export function joinRooms(structures: Structure[], ids: string[], room: Room, door: StructureDoor | null): Structure[] {
   const joined = structures.filter((s) => ids.includes(s.id));
   const merged: Structure = {
     ...joined[0],
     rooms: [...joined.flatMap((s) => s.rooms), room],
     doors: [...joined.flatMap((s) => s.doors), ...(door ? [door] : [])],
+    windows: joined.flatMap((s) => s.windows),
   };
   return [...structures.filter((s) => !ids.includes(s.id)), merged];
 }
 
-// Centered as near the point as whole squares along the wall allow, so a door in a wall drawn on the grid lands on it.
-// Null when the wall is too short for the door.
-export function doorAt(wall: Segment, point: Point, doorLength: number, cellSize: number): StructureDoor | null {
+// Where a door or window goes in the wall: centered as near the point as whole squares along the wall allow, so one in
+// a wall drawn on the grid lands on it. Null when the wall is too short for it.
+export function openingAt(wall: Segment, point: Point, span: number, cellSize: number): Segment | null {
   const wallLength = length(wall);
-  if (doorLength > wallLength + ON_LINE) return null;
+  if (span > wallLength + ON_LINE) return null;
   const distance = ((point.x - wall.x1) * (wall.x2 - wall.x1) + (point.y - wall.y1) * (wall.y2 - wall.y1)) / wallLength;
-  const snapped = Math.round((distance - doorLength / 2) / cellSize) * cellSize;
-  const from = Math.min(wallLength - doorLength, Math.max(0, snapped));
-  return { id: newId(), ...piece(wall, from / wallLength, (from + doorLength) / wallLength), open: false };
+  const snapped = Math.round((distance - span / 2) / cellSize) * cellSize;
+  const from = Math.min(wallLength - span, Math.max(0, snapped));
+  return piece(wall, from / wallLength, (from + span) / wallLength);
 }
 
 export const longest = (segments: Segment[]) => segments.reduce((best, s) => (length(s) > length(best) ? s : best));
@@ -155,10 +157,12 @@ export const wallAt = (structures: Structure[], point: Point, reach: number) =>
 export const sharedWallAt = (structures: Structure[], point: Point, reach: number) =>
   wallNear(structures, point, reach, sharedWalls);
 
-export function doorUnder(structures: Structure[], point: Point, reach: number) {
+export function openingUnder(structures: Structure[], point: Point, reach: number) {
   for (const structure of structures.toReversed()) {
-    const door = structure.doors.find((d) => distanceToSegment(point, start(d), end(d)) <= reach);
-    if (door) return { structure, door };
+    const opening = [...structure.doors, ...structure.windows].find(
+      (o) => distanceToSegment(point, start(o), end(o)) <= reach,
+    );
+    if (opening) return { structure, opening };
   }
   return null;
 }
@@ -184,7 +188,8 @@ export function roomAt(structures: Structure[], point: Point) {
   return null;
 }
 
-// Structure walls always block sight and light. Doors block both while closed.
+// Structure walls always block sight and light. Doors block both while closed, and windows never do, so they are left
+// as gaps in the walls.
 export function structureSight(map: MapDocument): { edges: Segment[]; doors: Door[] } {
   const structures = map.layers.flatMap((l) => (l.kind === "structure" && l.visible ? l.structures : []));
   return {

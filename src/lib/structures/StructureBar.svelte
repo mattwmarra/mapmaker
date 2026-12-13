@@ -17,9 +17,10 @@
   let { mode, editor, brush, ontool }: Props = $props();
 
   const tools: { id: StructureTool; label: string; title: string }[] = [
-    { id: "select", label: "Select", title: "Click a room or door to edit its structure." },
+    { id: "select", label: "Select", title: "Click a room, door or window to edit its structure." },
     { id: "room", label: "Room", title: "Draw a room. One touching a structure joins it." },
     { id: "door", label: "Door", title: "Click a wall to put a door in it." },
+    { id: "window", label: "Window", title: "Click a wall to put a window in it. Light and sight pass through it." },
     { id: "floor", label: "Floor", title: "Paint floor patterns with no walls, such as paths and yards." },
     { id: "walls", label: "Sight walls", title: "Draw walls and doors that only block sight, with no art." },
   ];
@@ -62,6 +63,8 @@
     </span>
   {:else if mode.tool === "door"}
     <span class="art" title="Door art for new doors. Pick it in Assets.">{mode.door.name ?? "Opening only"}</span>
+  {:else if mode.tool === "window"}
+    <span class="art" title="Window art for new windows. Pick it in Assets.">{mode.window.name ?? "Plain pane"}</span>
   {:else if mode.tool === "floor"}
     <FloorBar bind:settings={mode.floorSettings} patternName={mode.floor.name} />
     {#if mode.floorSettings.drawing === "brush"}

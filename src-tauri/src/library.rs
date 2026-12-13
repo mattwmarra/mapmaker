@@ -27,7 +27,7 @@ pub struct LibraryAsset {
 }
 
 // What the asset is used for: objects are placed as stamps, patterns tile across floors, walls repeat along a
-// structure's walls and doors sit in them.
+// structure's walls and doors and windows sit in them.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AssetKind {
@@ -35,6 +35,7 @@ pub enum AssetKind {
     Patterns,
     Walls,
     Doors,
+    Windows,
 }
 
 impl AssetKind {
@@ -43,7 +44,17 @@ impl AssetKind {
             AssetKind::Objects => OBJECTS_DIR,
             AssetKind::Patterns => PATTERNS_DIR,
             AssetKind::Walls => WALLS_DIR,
-            AssetKind::Doors => PORTALS_DIR,
+            AssetKind::Doors | AssetKind::Windows => PORTALS_DIR,
+        }
+    }
+
+    // Packs keep doors and windows together under portals, told apart only by their folder or file names.
+    fn includes(self, relative: &str) -> bool {
+        let window = relative.to_lowercase().contains("window");
+        match self {
+            AssetKind::Doors => !window,
+            AssetKind::Windows => window,
+            _ => true,
         }
     }
 }
@@ -138,6 +149,7 @@ fn scan_pack(packs: &Packs, path: &Path, kind: AssetKind) -> std::io::Result<Vec
     let assets = pack
         .images(dir)
         .into_iter()
+        .filter(|inner| kind.includes(&inner[dir.len()..]))
         .map(|inner| {
             let relative = &inner[dir.len()..];
             let (folder, file) = relative.rsplit_once('/').unwrap_or(("", relative));
@@ -283,18 +295,25 @@ mod tests {
     }
 
     #[test]
-    fn lists_a_packs_doors_from_its_portals() {
+    fn lists_a_packs_doors_apart_from_its_windows() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("Doors.dungeondraft_pack");
         crate::pack::tests::write_pack(
             &path,
-            &[("textures/walls/Brick_A.png", b""), ("textures/portals/Doors/Door_Wood_A_1x1.webp", b"")],
+            &[
+                ("textures/walls/Brick_A.png", b""),
+                ("textures/portals/Doors/Door_Wood_A_1x1.webp", b""),
+                ("textures/portals/Windows/Window_Glass_A_1x1.webp", b""),
+            ],
         );
 
-        let assets = scan_pack(&Packs::default(), &path, AssetKind::Doors).unwrap();
+        let names = |kind| {
+            let assets = scan_pack(&Packs::default(), &path, kind).unwrap();
+            assets.into_iter().map(|a| (a.folder, a.name)).collect::<Vec<_>>()
+        };
 
-        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
-        assert_eq!(found, [("Doors", "Door_Wood_A_1x1")]);
+        assert_eq!(names(AssetKind::Doors), [("Doors".to_string(), "Door_Wood_A_1x1".to_string())]);
+        assert_eq!(names(AssetKind::Windows), [("Windows".to_string(), "Window_Glass_A_1x1".to_string())]);
     }
 
     #[test]
