@@ -11,6 +11,18 @@ import { eraseFloor, paintFloor, withinMap } from "./paint";
 
 export type FloorDrawing = "brush" | ShapeKind;
 
+export const floorDrawings: { id: FloorDrawing; label: string; title: string }[] = [
+  { id: "brush", label: "Brush", title: "Paint freehand. [ and ] shrink and grow the brush." },
+  { id: "rectangle", label: "Rectangle", title: "Drag corner to corner. Shift makes a square." },
+  { id: "ellipse", label: "Ellipse", title: "Drag corner to corner. Shift makes a circle." },
+  {
+    id: "polygon",
+    label: "Polygon",
+    title: "Click to add points. Double-click, Enter or clicking the first point finishes, Esc cancels.",
+  },
+  { id: "lasso", label: "Lasso", title: "Drag around the area to fill. Letting go closes it." },
+];
+
 // What the next stroke or shape does to the floor.
 export interface FloorSettings {
   drawing: FloorDrawing;

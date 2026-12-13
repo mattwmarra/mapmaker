@@ -1,7 +1,7 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { Shape } from "$lib/map/document";
 
-export type ShapeKind = "rectangle" | "ellipse" | "polygon";
+export type ShapeKind = "rectangle" | "ellipse" | "polygon" | "lasso";
 
 // Enough points that the flat edges of a curve stay under a map pixel deep at brush and room sizes.
 const CURVE_POINTS = 96;

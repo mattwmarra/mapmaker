@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMap, type FloorArea, type Shape } from "$lib/map/document";
-import { rectangleShape } from "$lib/shapes/shapes";
+import { polygonShape, rectangleShape } from "$lib/shapes/shapes";
 import { eraseFloor, paintFloor, withinMap } from "./paint";
 
 const wood = { asset: "wood", scale: 1 };
@@ -21,6 +21,19 @@ describe("paintFloor", () => {
     expect(areas).toHaveLength(1);
     expect(areas[0].pattern).toBe("wood");
     expect(area(areas[0].shape)).toBe(10000);
+  });
+
+  it("fills both loops of a lasso that crosses itself", () => {
+    const bowTie = polygonShape([
+      { x: 0, y: 0 },
+      { x: 100, y: 100 },
+      { x: 100, y: 0 },
+      { x: 0, y: 100 },
+    ]);
+
+    const areas = paintFloor([], withinMap(bowTie, createMap("Test", 1, 1, 100)), wood);
+
+    expect(area(areas[0].shape)).toBe(5000);
   });
 
   it("joins overlapping paint of the same pattern into one area", () => {

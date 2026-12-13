@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FloorDrawing, FloorSettings } from "./floorTool";
+  import { floorDrawings, type FloorSettings } from "./floorTool";
 
   interface Props {
     settings: FloorSettings;
@@ -8,22 +8,11 @@
   }
 
   let { settings = $bindable(), patternName }: Props = $props();
-
-  const drawings: { id: FloorDrawing; label: string; title: string }[] = [
-    { id: "brush", label: "Brush", title: "Paint freehand. [ and ] shrink and grow the brush." },
-    { id: "rectangle", label: "Rectangle", title: "Drag corner to corner. Shift makes a square." },
-    { id: "ellipse", label: "Ellipse", title: "Drag corner to corner. Shift makes a circle." },
-    {
-      id: "polygon",
-      label: "Polygon",
-      title: "Click to add points. Double-click, Enter or clicking the first point finishes, Esc cancels.",
-    },
-  ];
 </script>
 
 <div class="floor-bar">
   <div class="group">
-    {#each drawings as drawing (drawing.id)}
+    {#each floorDrawings as drawing (drawing.id)}
       <button
         class:on={settings.drawing === drawing.id}
         aria-pressed={settings.drawing === drawing.id}

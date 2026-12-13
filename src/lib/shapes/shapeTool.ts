@@ -11,11 +11,13 @@ const LINE_WIDTH = 2;
 const HANDLE_SIZE = 8;
 const REACH = 10;
 const DOUBLE_CLICK_MS = 400;
+// Screen pixels between lasso points, so a slow drag doesn't pile up thousands of them.
+const LASSO_STEP = 4;
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Rectangles and ellipses are dragged corner to corner, Shift making them square. Polygons are clicked point by point,
-// like walls. What to do with the finished shape is up to the caller, so floors and rooms can share the tool.
+// like walls, and a lasso is dragged freehand and closes on release. What to do with the finished shape is up to the caller, so floors and rooms can share the tool.
 export function createShapeTool(
   editor: Editor,
   kind: ShapeKind,
@@ -26,6 +28,7 @@ export function createShapeTool(
   let context: CanvasContext;
   let drag: { from: Point; to: Point; square: boolean } | null = null;
   let draft: Point[] | null = null;
+  let lasso: Point[] | null = null;
   let cursor: Point | null = null;
   let lastClick = { at: { x: 0, y: 0 }, time: 0 };
 
@@ -46,7 +49,7 @@ export function createShapeTool(
 
   function draw() {
     outline.clear();
-    const shape = dragged() ?? (draft && cursor ? polygonShape([...draft, cursor]) : null);
+    const shape = dragged() ?? (draft && cursor ? polygonShape([...draft, cursor]) : lasso && polygonShape(lasso));
     if (shape) {
       outline
         .poly(shape[0][0].flat())
@@ -107,17 +110,23 @@ export function createShapeTool(
     },
     down(point, event) {
       if (kind === "polygon") return addPoint(point);
+      if (kind === "lasso") {
+        lasso = [point];
+        return;
+      }
       const from = snap(point);
       drag = { from, to: from, square: event.shiftKey };
     },
     move(point, event) {
+      if (lasso && distance(point, lasso[lasso.length - 1]) >= LASSO_STEP * px()) lasso.push(point);
       if (drag) drag = { ...drag, to: snap(point), square: event.shiftKey };
       cursor = draft ? snap(point) : null;
       draw();
     },
     up() {
-      const shape = dragged();
+      const shape = dragged() ?? (lasso && lasso.length >= 3 ? polygonShape(lasso) : null);
       drag = null;
+      lasso = null;
       if (shape) onshape(shape);
       draw();
     },
