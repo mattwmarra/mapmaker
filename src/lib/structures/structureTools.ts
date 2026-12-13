@@ -3,10 +3,19 @@ import { withinMap } from "$lib/floors/paint";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { setStructures } from "$lib/map/commands";
-import { newId, structureLayer, type Look, type Room, type Structure, type StructureDoor } from "$lib/map/document";
+import {
+  newId,
+  structureLayer,
+  type Look,
+  type Room,
+  type Structure,
+  type StructureDoor,
+  type StructureWindow,
+} from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
 import type { ShapeKind } from "$lib/shapes/shapes";
+import type { MenuEntry } from "$lib/ui/menu";
 import type { Segment } from "$lib/walls/walls";
 import type { StructureSelection } from "./structureSelection";
 import {
@@ -39,6 +48,16 @@ export interface RoomLooks {
 
 // Doors and windows are placed the same way, into a wall, sized from their art.
 export type OpeningKind = "door" | "window";
+
+// What right-clicking offers at a point, given how near a wall or opening has to be.
+type MenuAt = (point: Point, reach: number) => MenuEntry[];
+
+// The first door or window of its kind in a structure sets the structure's art for it.
+export function withOpening(structure: Structure, kind: OpeningKind, opening: StructureWindow, look: Look | null): Structure {
+  return kind === "door"
+    ? { ...structure, door: structure.door ?? look, doors: [...structure.doors, { ...opening, open: false }] }
+    : { ...structure, window: structure.window ?? look, windows: [...structure.windows, opening] };
+}
 
 // A room drawn against existing structures, waiting on whether to put a door in the wall they share.
 export interface JoinQuestion {
@@ -86,8 +105,10 @@ export function createRoomTool(
   looks: RoomLooks,
   selection: StructureSelection,
   onjoin: (question: JoinQuestion) => void,
+  onmenu: MenuAt,
 ): CanvasTool {
-  return createShapeTool(editor, shape, snapToGrid, (drawn) => {
+  let zoom = () => 1;
+  const tool = createShapeTool(editor, shape, snapToGrid, (drawn) => {
     const { structures } = structureLayer(editor.map, layerId);
     const free = freeShape(structures, withinMap(drawn, editor.map));
     if (free.length === 0) return;
@@ -98,6 +119,14 @@ export function createRoomTool(
     editor.run(setStructures(layerId, [...structures, structure]));
     selection.set({ structureId: structure.id, roomId: room.id, openingId: null });
   });
+  return {
+    ...tool,
+    attach(canvas) {
+      zoom = canvas.zoom;
+      tool.attach(canvas);
+    },
+    menu: (point) => onmenu(point, REACH / zoom()),
+  };
 }
 
 // Keeps the shared walls lit, and the door if one is already placed, while the question is open. It takes no input,
@@ -180,6 +209,7 @@ export function createSelectTool(
   look: Look | null,
   span: number | null,
   onask: (question: DoorQuestion) => void,
+  onmenu: MenuAt,
 ): CanvasTool {
   let pointer: Point | null = null;
   return pickingTool(editor, layerId, selection, ({ graphics, px, structures }) => {
@@ -207,6 +237,7 @@ export function createSelectTool(
         const room = roomAt(structures(), point);
         selection.set(room && { structureId: room.structure.id, roomId: room.room.id, openingId: null });
       },
+      menu: (point: Point) => onmenu(point, REACH * px()),
       move(point: Point) {
         pointer = point;
         draw();
@@ -229,6 +260,7 @@ export function createOpeningTool(
   kind: OpeningKind,
   look: Look | null,
   span: number | null,
+  onmenu: MenuAt,
 ): CanvasTool {
   let pointer: Point | null = null;
   return pickingTool(editor, layerId, selection, ({ graphics, px, structures }) => {
@@ -255,13 +287,11 @@ export function createOpeningTool(
         if (!next) return;
         const { structure, opening } = next;
         const id = newId();
-        const changed =
-          kind === "door"
-            ? { ...structure, door: structure.door ?? look, doors: [...structure.doors, { id, ...opening, open: false }] }
-            : { ...structure, window: structure.window ?? look, windows: [...structure.windows, { id, ...opening }] };
+        const changed = withOpening(structure, kind, { id, ...opening }, look);
         editor.run(setStructures(layerId, structures().map((s) => (s === structure ? changed : s))));
         selection.set({ structureId: structure.id, roomId: null, openingId: id });
       },
+      menu: (point: Point) => onmenu(point, REACH * px()),
       move(point: Point) {
         pointer = point;
         draw();

@@ -3,24 +3,35 @@ import type { AssetKind } from "$lib/assets/library";
 import type { PickedAsset } from "$lib/assets/pick";
 import type { Brush } from "$lib/brush/brush";
 import type { CanvasTool } from "$lib/canvas/tool";
+import type { Point } from "$lib/canvas/viewport";
 import { Selection } from "$lib/edit/selection";
 import { createFloorTool, type FloorSettings } from "$lib/floors/floorTool";
 import { removeDoors, removeWalls, setStructures } from "$lib/map/commands";
-import { newId, structureLayer, type Structure } from "$lib/map/document";
+import { newId, structureLayer, type Look, type Structure } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { ShapeKind } from "$lib/shapes/shapes";
+import type { MenuEntry } from "$lib/ui/menu";
 import type { WallSettings } from "$lib/walls/walls";
 import { createWallTool } from "$lib/walls/wallTool";
 import { StructureSelection } from "./structureSelection";
-import { joinRooms, longest, midpoint, openingAt } from "./structures";
+import { joinRooms, longest, midpoint, openingAt, openingUnder, roomAt, sharedWallAt, wallAt } from "./structures";
 import {
   createCalloutTool,
   createOpeningTool,
   createRoomTool,
   createSelectTool,
+  withOpening,
   type DoorQuestion,
   type JoinQuestion,
 } from "./structureTools";
+
+// The door and window art right-click places, with how long each is along its wall.
+interface OpeningArt {
+  door: Look | null;
+  doorSpan: number | null;
+  window: Look | null;
+  windowSpan: number | null;
+}
 
 // Floor paints floor layers and sight walls draws the map's free-standing walls and doors; the rest work on structures.
 export type StructureTool = "select" | "room" | "door" | "window" | "floor" | "walls";
@@ -86,21 +97,88 @@ export class StructureMode {
     const door = this.door.look(cellSize, scale);
     const doorSpan = this.door.span(cellSize, scale);
     const window = this.window.look(cellSize, scale);
+    const art = { door, doorSpan, window, windowSpan: this.window.span(cellSize, scale) };
+    const onmenu = (point: Point, reach: number) => this.menu(layerId, point, reach, art);
     switch (this.tool) {
       case "floor":
         return createFloorTool(editor, layerId, brush, this.floorSettings, this.floor.look(cellSize, scale), snapToGrid);
       case "room": {
         const floor = this.floor.look(cellSize, scale);
         const looks = { floor, wall: this.wall.look(cellSize, scale), door, window, doorSpan };
-        return createRoomTool(editor, layerId, this.shape, snapToGrid, looks, selection, (q) => (this.question = q));
+        return createRoomTool(editor, layerId, this.shape, snapToGrid, looks, selection, (q) => (this.question = q), onmenu);
       }
       case "door":
-        return createOpeningTool(editor, layerId, selection, "door", door, doorSpan);
+        return createOpeningTool(editor, layerId, selection, "door", door, doorSpan, onmenu);
       case "window":
-        return createOpeningTool(editor, layerId, selection, "window", window, this.window.span(cellSize, scale));
+        return createOpeningTool(editor, layerId, selection, "window", window, art.windowSpan, onmenu);
       case "select":
-        return createSelectTool(editor, layerId, selection, door, doorSpan, (q) => (this.doorQuestion = q));
+        return createSelectTool(editor, layerId, selection, door, doorSpan, (q) => (this.doorQuestion = q), onmenu);
     }
+  }
+
+  // Offers what fits the door, window, wall or room under the pointer, in that order, picking it first so the editor
+  // shows what the entries act on.
+  menu(layerId: string, point: Point, reach: number, art: OpeningArt): MenuEntry[] {
+    const { editor, selection } = this;
+    const { structures } = structureLayer(editor.map, layerId);
+    const cellSize = editor.map.cellSize;
+    const save = (changed: Structure) =>
+      editor.run(setStructures(layerId, structures.map((s) => (s.id === changed.id ? changed : s))));
+    const remove = (label: string) => ({ label, shortcut: "Del", action: () => this.deleteSelected(layerId) });
+
+    const under = openingUnder(structures, point, reach);
+    if (under) {
+      const { structure, opening } = under;
+      selection.set({ structureId: structure.id, roomId: null, openingId: opening.id });
+      const door = structure.doors.find((d) => d.id === opening.id);
+      if (!door) return [remove("Delete Window")];
+      const toggle = () => save({ ...structure, doors: structure.doors.map((d) => (d === door ? { ...d, open: !d.open } : d)) });
+      return [{ label: door.open ? "Close Door" : "Open Door", action: toggle }, "separator", remove("Delete Door")];
+    }
+
+    const shared = sharedWallAt(structures, point, reach);
+    const doorway = shared && openingAt(shared.wall, point, art.doorSpan ?? cellSize, cellSize);
+    if (shared && doorway) {
+      const door = { id: newId(), ...doorway, open: false };
+      const ask = () => (this.doorQuestion = { layerId, structureId: shared.structure.id, wall: shared.wall, door, look: art.door });
+      return [{ label: "Add Door Here…", action: ask }];
+    }
+
+    const wall = wallAt(structures, point, reach);
+    if (wall) {
+      const add = (kind: "door" | "window", look: Look | null, span: number | null) => {
+        const opening = openingAt(wall.wall, point, span ?? cellSize, cellSize);
+        const place = () => {
+          if (!opening) return;
+          const id = newId();
+          save(withOpening(wall.structure, kind, { id, ...opening }, look));
+          selection.set({ structureId: wall.structure.id, roomId: null, openingId: id });
+        };
+        return { label: kind === "door" ? "Add Door Here" : "Add Window Here", disabled: !opening, action: place };
+      };
+      return [add("door", art.door, art.doorSpan), add("window", art.window, art.windowSpan)];
+    }
+
+    const hit = roomAt(structures, point);
+    if (hit) {
+      const structureId = hit.structure.id;
+      selection.set({ structureId, roomId: hit.room.id, openingId: null });
+      const removeStructure = () => {
+        selection.set({ structureId, roomId: null, openingId: null });
+        this.deleteSelected(layerId);
+      };
+      return [
+        { label: "Change Floor…", action: () => (this.browsing = "patterns") },
+        remove("Delete Room"),
+        "separator",
+        { label: "Delete Structure", action: removeStructure },
+      ];
+    }
+
+    return [
+      { label: "Draw Room", action: () => this.use("room") },
+      { label: "Deselect", shortcut: "Esc", disabled: !selection.picked, action: () => selection.set(null) },
+    ];
   }
 
   // Joining either way makes one structure; a door goes in the middle of the longest wall the rooms share.
