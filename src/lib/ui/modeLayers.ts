@@ -10,7 +10,7 @@ import type { Editor } from "$lib/map/editor";
 
 // A layer for a mode that needs one the map lacks, and where it goes in the stack: floors at the bottom, structures just
 // above the floors so stamp layers can furnish them, and lighting on top. Stamp layers are never made here, since a map
-// starts with one.
+// starts with one, and neither are paint layers, since Paint mode starts on a floor.
 function newLayer(map: MapDocument, kind: Layer["kind"]): { layer: Layer; index: number } | null {
   switch (kind) {
     case "floor":
@@ -20,6 +20,7 @@ function newLayer(map: MapDocument, kind: Layer["kind"]): { layer: Layer; index:
     case "lighting":
       return { layer: createLightingLayer("Lighting"), index: map.layers.length };
     case "stamps":
+    case "paint":
       return null;
   }
 }

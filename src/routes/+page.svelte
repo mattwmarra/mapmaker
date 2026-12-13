@@ -12,14 +12,14 @@
   import { Selection, selectedStamps } from "$lib/edit/selection";
   import { mirrored } from "$lib/edit/transform";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
-  import FloorBar from "$lib/floors/FloorBar.svelte";
-  import { PaintMode } from "$lib/floors/paintMode.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import LightBar from "$lib/lighting/LightBar.svelte";
+  import PaintBar from "$lib/paint/PaintBar.svelte";
+  import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
   import {
     removeLights,
@@ -115,7 +115,10 @@
     }
     if (!layerId || !layerUsable) return null;
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
-    if (painting) return layerKind === "floor" ? paint.createTool(editor, layerId, brush, snapping, cellSize, placeScale) : null;
+    if (painting) {
+      if (layerKind !== "floor" && layerKind !== "paint") return null;
+      return paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
+    }
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
@@ -190,7 +193,13 @@
 
   function chooseMode(next: Mode) {
     followLayer(
-      next === "light" ? "lighting" : next === "paint" ? "floor" : next === "structure" ? structures.layerKind : "stamps",
+      next === "light"
+        ? "lighting"
+        : next === "paint"
+          ? layerKind === "paint" ? "paint" : "floor"
+          : next === "structure"
+            ? structures.layerKind
+            : "stamps",
     );
     mode = next;
   }
@@ -208,8 +217,8 @@
       return;
     }
     if (mode === "edit") modeBeforeEdit = "place";
-    // A pattern layer opens Paint mode, unless Structure mode is already painting floors on it.
-    if (kind === "floor" && !(mode === "structure" && structures.tool === "floor")) mode = "paint";
+    // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
+    if (kind === "paint" || (kind === "floor" && !(mode === "structure" && structures.tool === "floor"))) mode = "paint";
     else if (kind === "lighting") mode = "light";
     else if (kind === "structure") {
       mode = "structure";
@@ -339,10 +348,7 @@
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
         {:else if painting}
-          <FloorBar bind:settings={paint.settings} patternName={paint.pattern.name} />
-          {#if paint.settings.drawing === "brush"}
-            <BrushBar {brush} />
-          {/if}
+          <PaintBar {paint} {brush} soft={layerKind === "paint"} />
         {:else if building}
           <StructureBar mode={structures} {editor} {brush} ontool={chooseStructureTool} />
         {:else if lighting}

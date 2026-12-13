@@ -12,6 +12,8 @@ import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import { lightBlockers } from "$lib/lighting/blockers";
 import { LightMesh } from "$lib/lighting/lightMesh";
+import { PaintMarkView } from "$lib/paint/paintView";
+import { marksOverlap } from "$lib/paint/softMask";
 import { StructureView } from "$lib/structures/structureView";
 import type { Rect } from "$lib/edit/box";
 import type {
@@ -20,7 +22,10 @@ import type {
   FloorLayer,
   Layer,
   LightingLayer,
+  Look,
   MapDocument,
+  PaintLayer,
+  PaintMark,
   Stamp,
   StampLayer,
   StructureLayer,
@@ -76,6 +81,8 @@ export class MapScene {
   // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
+  // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
+  private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
   private loading = new Set<Promise<void>>();
   onTextureLoad = () => {};
@@ -97,6 +104,7 @@ export class MapScene {
       applyLayer(view, layer);
       if (layer.kind === "stamps") this.syncStamps(view.container, layer, liveItems);
       else if (layer.kind === "floor") this.syncFloors(view.container, layer, liveItems);
+      else if (layer.kind === "paint") this.syncPaint(view.container, layer, liveItems, map.cellSize);
       else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
       else this.syncLights(view, layer, liveItems);
     });
@@ -116,6 +124,11 @@ export class MapScene {
       if (liveItems.has(id)) continue;
       floor.graphics.destroy();
       this.floors.delete(id);
+    }
+    for (const [id, paint] of this.paintMarks) {
+      if (liveItems.has(id)) continue;
+      paint.view.destroy();
+      this.paintMarks.delete(id);
     }
     for (const [id, structure] of this.structures) {
       if (liveItems.has(id)) continue;
@@ -168,6 +181,45 @@ export class MapScene {
         if (graphics.destroyed || this.floors.get(area.id)?.area !== area) return;
         graphics.clear();
         fillShape(graphics, area.shape, texture, area.scale);
+        this.onTextureLoad();
+      }),
+    );
+  }
+
+  private syncPaint(container: Container, layer: PaintLayer, live: Set<string>, cellSize: number) {
+    layer.marks.forEach((mark, index) => {
+      // An eraser shows nothing itself; it cuts into the masks of the marks painted before it.
+      if (!mark.pattern) return;
+      live.add(mark.id);
+      const erasers = layer.marks.slice(index + 1).filter((e) => !e.pattern && marksOverlap(mark, e));
+      let paint = this.paintMarks.get(mark.id);
+      if (!paint) {
+        paint = { view: new PaintMarkView(), mark: null, erasers: [] };
+        this.paintMarks.set(mark.id, paint);
+      }
+      const sameErasers = erasers.length === paint.erasers.length && erasers.every((e, i) => e === paint.erasers[i]);
+      if (paint.mark !== mark || !sameErasers) {
+        paint.mark = mark;
+        paint.erasers = erasers;
+        this.drawPaintMark(paint, mark, mark.pattern, erasers, cellSize);
+      }
+      if (paint.view.container.parent !== container) container.addChild(paint.view.container);
+      paint.view.container.zIndex = index;
+    });
+  }
+
+  private drawPaintMark(
+    paint: { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] },
+    mark: PaintMark,
+    look: Look,
+    erasers: PaintMark[],
+    cellSize: number,
+  ) {
+    this.track(
+      Assets.load<Texture>(assetUrl(look.asset)).then((texture) => {
+        // A later edit may have replaced the mark, or what erases it, while its pattern was loading.
+        if (paint.view.container.destroyed || paint.mark !== mark || paint.erasers !== erasers) return;
+        paint.view.draw(mark, look, erasers, texture, cellSize);
         this.onTextureLoad();
       }),
     );

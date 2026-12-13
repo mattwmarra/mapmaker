@@ -1,6 +1,7 @@
 import {
   floorLayer,
   lightingLayer,
+  paintLayer,
   stampLayer,
   structureLayer,
   type Door,
@@ -9,6 +10,7 @@ import {
   type Layer,
   type Light,
   type MapDocument,
+  type PaintMark,
   type Stamp,
   type Structure,
   type Wall,
@@ -46,6 +48,21 @@ export function setFloorAreas(layerId: string, areas: FloorArea[]): Command {
     },
     revert: (map) => {
       floorLayer(map, layerId).areas = previous;
+    },
+  };
+}
+
+// Like floors, since a stroke is previewed whole on every dab.
+export function setPaintMarks(layerId: string, marks: PaintMark[]): Command {
+  let previous: PaintMark[];
+  return {
+    apply: (map) => {
+      const layer = paintLayer(map, layerId);
+      previous = layer.marks;
+      layer.marks = marks;
+    },
+    revert: (map) => {
+      paintLayer(map, layerId).marks = previous;
     },
   };
 }

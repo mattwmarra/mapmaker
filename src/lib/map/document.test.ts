@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createLightingLayer, createMap, createStampLayer, parseMap, usedAssets, type LightingLayer, type StampLayer } from "./document";
+import {
+  createLightingLayer,
+  createMap,
+  createPaintLayer,
+  createStampLayer,
+  parseMap,
+  usedAssets,
+  type LightingLayer,
+  type StampLayer,
+} from "./document";
 
 describe("parseMap", () => {
   it("reads back a serialized map", () => {
@@ -59,5 +68,15 @@ describe("usedAssets", () => {
     props.stamps = [place("tree.png")];
 
     expect(usedAssets(map)).toEqual(["rug.png", "tree.png"]);
+  });
+
+  it("lists the patterns paint is laid with, but nothing for erasing", () => {
+    const map = createMap("Crypt", 10, 10);
+    const paint = createPaintLayer("Paint");
+    map.layers.push(paint);
+    const mark = (pattern: { asset: string; scale: number } | null) => ({ id: "m", pattern, shape: [], softness: 0, opacity: 1 });
+    paint.marks = [mark({ asset: "moss.png", scale: 1 }), mark(null)];
+
+    expect(usedAssets(map)).toEqual(["moss.png"]);
   });
 });

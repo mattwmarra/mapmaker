@@ -97,6 +97,22 @@ export interface FloorLayer extends LayerBase {
   areas: FloorArea[];
 }
 
+// One soft stroke or fill, drawn over the marks before it. Softness is how far its edge fades, in map pixels. A mark
+// with no pattern erases the marks under it instead.
+export interface PaintMark {
+  id: string;
+  pattern: Look | null;
+  shape: Shape;
+  softness: number;
+  opacity: number;
+}
+
+// Paint blends patterns into each other with soft edges, where a floor layer's crisp areas only ever replace each other.
+export interface PaintLayer extends LayerBase {
+  kind: "paint";
+  marks: PaintMark[];
+}
+
 // An image as laid on the map: its asset key, and map pixels per image pixel.
 export interface Look {
   asset: string;
@@ -148,7 +164,7 @@ export interface StructureLayer extends LayerBase {
   structures: Structure[];
 }
 
-export type Layer = StampLayer | LightingLayer | FloorLayer | StructureLayer;
+export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | StructureLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -206,6 +222,10 @@ export function createFloorLayer(name: string): FloorLayer {
   return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, areas: [] };
 }
 
+export function createPaintLayer(name: string): PaintLayer {
+  return { id: newId(), kind: "paint", name, blendMode: "normal", opacity: 1, visible: true, locked: false, marks: [] };
+}
+
 export function createStructureLayer(name: string): StructureLayer {
   return {
     id: newId(),
@@ -252,6 +272,12 @@ export function floorLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function paintLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "paint") throw new Error(`No paint layer with id ${id}`);
+  return layer;
+}
+
 export function structureLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
   if (layer?.kind !== "structure") throw new Error(`No structure layer with id ${id}`);
@@ -264,6 +290,8 @@ function layerAssets(layer: Layer): string[] {
       return layer.stamps.map((stamp) => stamp.asset);
     case "floor":
       return layer.areas.map((area) => area.pattern);
+    case "paint":
+      return layer.marks.flatMap((mark) => (mark.pattern ? [mark.pattern.asset] : []));
     case "structure":
       return layer.structures
         .flatMap((s) => [s.wall, s.door, s.window, ...s.rooms.map((room) => room.floor)])
