@@ -1,0 +1,180 @@
+import clipping from "polygon-clipping";
+import { distanceToSegment } from "$lib/canvas/geometry";
+import type { Point } from "$lib/canvas/viewport";
+import {
+  newId,
+  type Door,
+  type Look,
+  type MapDocument,
+  type Room,
+  type Shape,
+  type Structure,
+  type StructureDoor,
+} from "$lib/map/document";
+import { cutOpenings, type Segment } from "$lib/walls/walls";
+
+// How far, in map pixels, a point may sit off a line and still count as on it.
+const ON_LINE = 0.5;
+// Shorter overlaps, in map pixels, are corners touching or rounding left over from clipping, not shared walls.
+const MIN_WALL = 1;
+
+const start = (s: Segment) => ({ x: s.x1, y: s.y1 });
+const end = (s: Segment) => ({ x: s.x2, y: s.y2 });
+const length = (s: Segment) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+
+function piece(s: Segment, from: number, to: number): Segment {
+  const dx = s.x2 - s.x1;
+  const dy = s.y2 - s.y1;
+  return { x1: s.x1 + dx * from, y1: s.y1 + dy * from, x2: s.x1 + dx * to, y2: s.y1 + dy * to };
+}
+
+function edges(shape: Shape): Segment[] {
+  return shape.flatMap((polygon) =>
+    polygon.flatMap((ring) => ring.slice(1).map(([x2, y2], i) => ({ x1: ring[i][0], y1: ring[i][1], x2, y2 }))),
+  );
+}
+
+// Where b's ends fall along a, from 0 at a's start to 1 at its end, when b lies on the same line.
+function along(a: Segment, b: Segment): [number, number] | null {
+  const dx = a.x2 - a.x1;
+  const dy = a.y2 - a.y1;
+  const size = Math.hypot(dx, dy);
+  if (size === 0) return null;
+  const offLine = (x: number, y: number) => Math.abs((x - a.x1) * dy - (y - a.y1) * dx) / size;
+  if (offLine(b.x1, b.y1) > ON_LINE || offLine(b.x2, b.y2) > ON_LINE) return null;
+  const at = (x: number, y: number) => ((x - a.x1) * dx + (y - a.y1) * dy) / (size * size);
+  return [at(b.x1, b.y1), at(b.x2, b.y2)];
+}
+
+function overlap(a: Segment, b: Segment): Segment | null {
+  const ends = along(a, b);
+  if (!ends) return null;
+  const from = Math.max(0, Math.min(...ends));
+  const to = Math.min(1, Math.max(...ends));
+  return (to - from) * length(a) >= MIN_WALL ? piece(a, from, to) : null;
+}
+
+// The same stretch of wall, whichever room it came from and whichever way that room ran around it.
+const wallKey = (s: Segment) =>
+  [start(s), end(s)]
+    .map((p) => `${Math.round(p.x)},${Math.round(p.y)}`)
+    .sort()
+    .join(" ");
+
+// Every room edge, split wherever another edge on the same line starts or stops, so the stretch two rooms share comes
+// out as the same piece from both and is kept once.
+export function wallLines(structure: Structure): Segment[] {
+  const all = structure.rooms.flatMap((room) => edges(room.shape));
+  const pieces = new Map<string, Segment>();
+  for (const edge of all) {
+    const cuts = all.flatMap((other) => (other === edge ? [] : (along(edge, other) ?? []))).filter((t) => t > 0 && t < 1);
+    const stops = [0, ...cuts.sort((a, b) => a - b), 1];
+    for (let i = 1; i < stops.length; i++) {
+      const wall = piece(edge, stops[i - 1], stops[i]);
+      if (length(wall) >= MIN_WALL) pieces.set(wallKey(wall), wall);
+    }
+  }
+  return [...pieces.values()];
+}
+
+// The walls as drawn and as they block sight: the wall lines less the openings the doors sit in.
+export function wallSegments(structure: Structure): Segment[] {
+  return wallLines(structure).flatMap((wall) => cutOpenings(start(wall), end(wall), structure.doors));
+}
+
+export function sharedEdges(shape: Shape, structure: Structure): Segment[] {
+  const walls = wallLines(structure);
+  return edges(shape).flatMap((edge) => walls.flatMap((wall) => overlap(edge, wall) ?? []));
+}
+
+// A new room gives way to the rooms already on the layer, so drawing over a structure extends it around its rooms.
+export function freeShape(structures: Structure[], shape: Shape): Shape {
+  const rooms = structures.flatMap((s) => s.rooms.map((room) => room.shape));
+  return rooms.length > 0 ? clipping.difference(shape, ...rooms) : shape;
+}
+
+export function touching(structures: Structure[], shape: Shape) {
+  const found = structures.map((structure) => ({ structure, edges: sharedEdges(shape, structure) }));
+  const touched = found.filter((f) => f.edges.length > 0);
+  return { ids: touched.map((t) => t.structure.id), edges: touched.flatMap((t) => t.edges) };
+}
+
+export function createRoom(shape: Shape, floor: Look | null): Room {
+  return { id: newId(), shape, floor };
+}
+
+export function createStructure(room: Room, wall: Look | null, door: Look | null): Structure {
+  return { id: newId(), rooms: [room], wall, door, doors: [] };
+}
+
+// One structure from the room and every structure it touches. The first structure's wall and door art carry over.
+export function joinRooms(structures: Structure[], ids: string[], room: Room, door: StructureDoor | null): Structure[] {
+  const joined = structures.filter((s) => ids.includes(s.id));
+  const merged: Structure = {
+    ...joined[0],
+    rooms: [...joined.flatMap((s) => s.rooms), room],
+    doors: [...joined.flatMap((s) => s.doors), ...(door ? [door] : [])],
+  };
+  return [...structures.filter((s) => !ids.includes(s.id)), merged];
+}
+
+// Centered as near the point as whole squares along the wall allow, so a door in a wall drawn on the grid lands on it.
+// Null when the wall is too short for the door.
+export function doorAt(wall: Segment, point: Point, doorLength: number, cellSize: number): StructureDoor | null {
+  const wallLength = length(wall);
+  if (doorLength > wallLength + ON_LINE) return null;
+  const distance = ((point.x - wall.x1) * (wall.x2 - wall.x1) + (point.y - wall.y1) * (wall.y2 - wall.y1)) / wallLength;
+  const snapped = Math.round((distance - doorLength / 2) / cellSize) * cellSize;
+  const from = Math.min(wallLength - doorLength, Math.max(0, snapped));
+  return { id: newId(), ...piece(wall, from / wallLength, (from + doorLength) / wallLength), open: false };
+}
+
+export const longest = (segments: Segment[]) => segments.reduce((best, s) => (length(s) > length(best) ? s : best));
+
+export const midpoint = (s: Segment) => ({ x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 });
+
+export function wallAt(structures: Structure[], point: Point, reach: number) {
+  for (const structure of structures.toReversed()) {
+    const wall = wallSegments(structure).find((w) => distanceToSegment(point, start(w), end(w)) <= reach);
+    if (wall) return { structure, wall };
+  }
+  return null;
+}
+
+export function doorUnder(structures: Structure[], point: Point, reach: number) {
+  for (const structure of structures.toReversed()) {
+    const door = structure.doors.find((d) => distanceToSegment(point, start(d), end(d)) <= reach);
+    if (door) return { structure, door };
+  }
+  return null;
+}
+
+// Even-odd over every ring, so a point in a room's hole is outside it.
+function inside(shape: Shape, point: Point) {
+  let crossings = 0;
+  for (const ring of shape.flat()) {
+    for (let i = 1; i < ring.length; i++) {
+      const [x1, y1] = ring[i - 1];
+      const [x2, y2] = ring[i];
+      if (y1 > point.y !== y2 > point.y && point.x < x1 + ((point.y - y1) / (y2 - y1)) * (x2 - x1)) crossings++;
+    }
+  }
+  return crossings % 2 === 1;
+}
+
+export function roomAt(structures: Structure[], point: Point) {
+  for (const structure of structures) {
+    const room = structure.rooms.find((r) => inside(r.shape, point));
+    if (room) return { structure, room };
+  }
+  return null;
+}
+
+// Structure walls always block sight and light. Doors block both while closed.
+export function structureSight(map: MapDocument): { edges: Segment[]; doors: Door[] } {
+  const structures = map.layers.flatMap((l) => (l.kind === "structure" && l.visible ? l.structures : []));
+  return {
+    edges: structures.flatMap(wallSegments),
+    doors: structures.flatMap((s) => s.doors.map((door) => ({ ...door, blocksLight: true }))),
+  };
+}

@@ -97,7 +97,46 @@ export interface FloorLayer extends LayerBase {
   areas: FloorArea[];
 }
 
-export type Layer = StampLayer | LightingLayer | FloorLayer;
+// An image as laid on the map: its asset key, and map pixels per image pixel.
+export interface Look {
+  asset: string;
+  scale: number;
+}
+
+export interface Room {
+  id: string;
+  shape: Shape;
+  // Unfilled until a pattern is picked.
+  floor: Look | null;
+}
+
+// Its ends lie on one of the structure's walls, where it replaces the wall between them.
+export interface StructureDoor {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  open: boolean;
+}
+
+// Rooms that share their walls. Walls run along every room's edge, once where two rooms meet, and always block sight.
+export interface Structure {
+  id: string;
+  rooms: Room[];
+  // A plain line until wall art is picked, and a door is just its opening until door art is picked.
+  wall: Look | null;
+  door: Look | null;
+  doors: StructureDoor[];
+}
+
+// Rooms never overlap, within a structure or across the layer's structures.
+export interface StructureLayer extends LayerBase {
+  kind: "structure";
+  structures: Structure[];
+}
+
+export type Layer = StampLayer | LightingLayer | FloorLayer | StructureLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -155,6 +194,19 @@ export function createFloorLayer(name: string): FloorLayer {
   return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, areas: [] };
 }
 
+export function createStructureLayer(name: string): StructureLayer {
+  return {
+    id: newId(),
+    kind: "structure",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    structures: [],
+  };
+}
+
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
   return {
     version: 1,
@@ -188,15 +240,29 @@ export function floorLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function structureLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "structure") throw new Error(`No structure layer with id ${id}`);
+  return layer;
+}
+
+function layerAssets(layer: Layer): string[] {
+  switch (layer.kind) {
+    case "stamps":
+      return layer.stamps.map((stamp) => stamp.asset);
+    case "floor":
+      return layer.areas.map((area) => area.pattern);
+    case "structure":
+      return layer.structures
+        .flatMap((s) => [s.wall, s.door, ...s.rooms.map((room) => room.floor)])
+        .flatMap((look) => (look ? [look.asset] : []));
+    case "lighting":
+      return [];
+  }
+}
+
 export function usedAssets(map: MapDocument) {
-  const assets = map.layers.flatMap((layer) =>
-    layer.kind === "stamps"
-      ? layer.stamps.map((stamp) => stamp.asset)
-      : layer.kind === "floor"
-        ? layer.areas.map((area) => area.pattern)
-        : [],
-  );
-  return [...new Set(assets)];
+  return [...new Set(map.layers.flatMap(layerAssets))];
 }
 
 export function parseMap(json: string): MapDocument {

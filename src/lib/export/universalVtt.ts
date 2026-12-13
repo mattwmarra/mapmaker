@@ -1,6 +1,7 @@
 import type { Point } from "$lib/canvas/viewport";
 import { lightReach } from "$lib/lighting/light";
 import type { LightingLayer, MapDocument } from "$lib/map/document";
+import { structureSight } from "$lib/structures/structures";
 import { doorEnds, wallEdges } from "$lib/walls/walls";
 
 // The UniversalVTT (.dd2vtt) format, less the image, which is added once it is encoded.
@@ -11,7 +12,8 @@ export function universalVtt(map: MapDocument, pixelsPerGrid: number) {
   // Only round lights have a VTT equivalent, and the format has no shadows.
   const lights = lighting.flatMap((l) => l.lights).filter((l) => l.shape === "circle" && !l.shadow);
   // Walls that let light through, like windows, do not block sight either.
-  const sightEdges = wallEdges(map.walls.filter((w) => w.blocksLight), map.doors);
+  const structures = structureSight(map);
+  const sightEdges = [...wallEdges(map.walls.filter((w) => w.blocksLight), map.doors), ...structures.edges];
   return {
     format: 0.3,
     resolution: {
@@ -21,7 +23,7 @@ export function universalVtt(map: MapDocument, pixelsPerGrid: number) {
     },
     line_of_sight: sightEdges.map((s) => [squares({ x: s.x1, y: s.y1 }), squares({ x: s.x2, y: s.y2 })]),
     objects_line_of_sight: [],
-    portals: map.doors.map((door) => {
+    portals: [...map.doors, ...structures.doors].map((door) => {
       const [start, end] = doorEnds(door);
       return {
         position: squares({ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }),

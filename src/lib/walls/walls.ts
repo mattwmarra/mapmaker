@@ -18,7 +18,7 @@ export interface Picked {
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const samePoint = (a: Point, b: Point) => distance(a, b) < 0.5;
-export const doorEnds = (door: Door): [Point, Point] => [
+export const doorEnds = (door: Segment): [Point, Point] => [
   { x: door.x1, y: door.y1 },
   { x: door.x2, y: door.y2 },
 ];
@@ -64,7 +64,7 @@ export function wallEdges(walls: Wall[], doors: Door[]): Segment[] {
   return walls.flatMap((w) => w.points.slice(1).flatMap((p, i) => cutOpenings(w.points[i], p, doors)));
 }
 
-function cutOpenings(a: Point, b: Point, doors: Door[]): Segment[] {
+export function cutOpenings(a: Point, b: Point, doors: Segment[]): Segment[] {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const length = Math.hypot(dx, dy);

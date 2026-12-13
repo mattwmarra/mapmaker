@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createMap } from "$lib/map/document";
+import { createMap, createStructureLayer } from "$lib/map/document";
+import { rectangleShape } from "$lib/shapes/shapes";
+import { createRoom, createStructure } from "$lib/structures/structures";
 import { blockersWithin, lightBlockers } from "./blockers";
 
 function mapWithWalls() {
@@ -39,6 +41,24 @@ describe("lightBlockers", () => {
       { x1: 200, y1: 0, x2: 300, y2: 0 },
       { x1: 300, y1: 0, x2: 300, y2: 300 },
     ]);
+  });
+});
+
+describe("lightBlockers with structures", () => {
+  it("blocks light at a structure's walls and its closed doors, but not its open ones", () => {
+    const map = createMap("Test", 10, 10, 100);
+    const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null), null, null);
+    structure.doors = [
+      { id: "shut", x1: 25, y1: 0, x2: 75, y2: 0, open: false },
+      { id: "open", x1: 25, y1: 100, x2: 75, y2: 100, open: true },
+    ];
+    map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
+
+    const blockers = lightBlockers(map);
+
+    expect(blockers).toContainEqual({ x1: 25, y1: 0, x2: 75, y2: 0 });
+    expect(blockers).not.toContainEqual({ x1: 25, y1: 100, x2: 75, y2: 100 });
+    expect(blockers).toHaveLength(7);
   });
 });
 

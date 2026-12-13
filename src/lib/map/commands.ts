@@ -2,6 +2,7 @@ import {
   floorLayer,
   lightingLayer,
   stampLayer,
+  structureLayer,
   type Door,
   type FloorArea,
   type Grid,
@@ -9,6 +10,7 @@ import {
   type Light,
   type MapDocument,
   type Stamp,
+  type Structure,
   type Wall,
 } from "./document";
 
@@ -44,6 +46,21 @@ export function setFloorAreas(layerId: string, areas: FloorArea[]): Command {
     },
     revert: (map) => {
       floorLayer(map, layerId).areas = previous;
+    },
+  };
+}
+
+// Like floors, since adding one room can join structures, cut a door and reshape walls all at once.
+export function setStructures(layerId: string, structures: Structure[]): Command {
+  let previous: Structure[];
+  return {
+    apply: (map) => {
+      const layer = structureLayer(map, layerId);
+      previous = layer.structures;
+      layer.structures = structures;
+    },
+    revert: (map) => {
+      structureLayer(map, layerId).structures = previous;
     },
   };
 }

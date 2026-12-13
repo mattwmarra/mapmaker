@@ -2,9 +2,7 @@ import {
   AlphaFilter,
   Assets,
   Container,
-  FillPattern,
   Graphics,
-  Matrix,
   Rectangle,
   Sprite,
   Texture,
@@ -14,6 +12,7 @@ import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import { lightBlockers } from "$lib/lighting/blockers";
 import { LightMesh } from "$lib/lighting/lightMesh";
+import { StructureView } from "$lib/structures/structureView";
 import type { Rect } from "$lib/edit/box";
 import type {
   BlendMode,
@@ -24,7 +23,9 @@ import type {
   MapDocument,
   Stamp,
   StampLayer,
+  StructureLayer,
 } from "$lib/map/document";
+import { fillShape } from "./patternFill";
 import type { Point } from "./viewport";
 
 // Pixi draws these through a back-buffer shader that already blends the layer's stamps as one group.
@@ -74,6 +75,7 @@ export class MapScene {
   private lights = new Map<string, LightMesh>();
   // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
+  private structures = new Map<string, StructureView>();
   private lastMap: MapDocument | null = null;
   private loading = new Set<Promise<void>>();
   onTextureLoad = () => {};
@@ -95,6 +97,7 @@ export class MapScene {
       applyLayer(view, layer);
       if (layer.kind === "stamps") this.syncStamps(view.container, layer, liveItems);
       else if (layer.kind === "floor") this.syncFloors(view.container, layer, liveItems);
+      else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
       else this.syncLights(view, layer, liveItems);
     });
     this.fitLightMaps(map);
@@ -113,6 +116,11 @@ export class MapScene {
       if (liveItems.has(id)) continue;
       floor.graphics.destroy();
       this.floors.delete(id);
+    }
+    for (const [id, structure] of this.structures) {
+      if (liveItems.has(id)) continue;
+      structure.destroy();
+      this.structures.delete(id);
     }
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
@@ -158,16 +166,28 @@ export class MapScene {
       Assets.load<Texture>(assetUrl(area.pattern)).then((texture) => {
         // A later edit may have replaced the area while its pattern was loading.
         if (graphics.destroyed || this.floors.get(area.id)?.area !== area) return;
-        const fill = new FillPattern(texture, "repeat");
-        fill.setTransform(new Matrix().scale(area.scale, area.scale));
         graphics.clear();
-        for (const [outline, ...holes] of area.shape) {
-          graphics.poly(outline.flat()).fill(fill);
-          for (const hole of holes) graphics.poly(hole.flat()).cut();
-        }
+        fillShape(graphics, area.shape, texture, area.scale);
         this.onTextureLoad();
       }),
     );
+  }
+
+  private syncStructures(container: Container, layer: StructureLayer, live: Set<string>, cellSize: number) {
+    layer.structures.forEach((structure, index) => {
+      live.add(structure.id);
+      let view = this.structures.get(structure.id);
+      if (!view) {
+        view = new StructureView();
+        this.structures.set(structure.id, view);
+      }
+      if (view.drawn !== structure) {
+        const load = (asset: string) => Assets.load<Texture>(assetUrl(asset));
+        this.track(view.draw(structure, cellSize, load).then(() => this.onTextureLoad()));
+      }
+      if (view.container.parent !== container) container.addChild(view.container);
+      view.container.zIndex = index;
+    });
   }
 
   private syncLights(view: LayerView, layer: LightingLayer, live: Set<string>) {

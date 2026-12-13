@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { createMap, createStructureLayer, type Shape } from "$lib/map/document";
+import { rectangleShape } from "$lib/shapes/shapes";
+import {
+  createRoom,
+  createStructure,
+  doorAt,
+  freeShape,
+  joinRooms,
+  roomAt,
+  structureSight,
+  touching,
+  wallLines,
+  wallSegments,
+} from "./structures";
+
+const box = (x: number, y: number, width: number, height: number) =>
+  rectangleShape({ x, y }, { x: x + width, y: y + height });
+
+const structureOf = (...shapes: Shape[]) => {
+  const [first, ...rest] = shapes.map((shape) => createRoom(shape, null));
+  return { ...createStructure(first, null, null), rooms: [first, ...rest] };
+};
+
+const totalLength = (segments: { x1: number; y1: number; x2: number; y2: number }[]) =>
+  segments.reduce((sum, s) => sum + Math.hypot(s.x2 - s.x1, s.y2 - s.y1), 0);
+
+describe("wallLines", () => {
+  it("keeps a wall two rooms share once", () => {
+    const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
+
+    expect(totalLength(wallLines(structure))).toBe(700);
+  });
+
+  it("splits a wall where a smaller room meets part of it", () => {
+    const structure = structureOf(box(0, 0, 100, 300), box(100, 100, 100, 100));
+
+    expect(totalLength(wallLines(structure))).toBe(1100);
+  });
+});
+
+describe("wallSegments", () => {
+  it("leaves an opening where a door sits", () => {
+    const structure = structureOf(box(0, 0, 100, 100));
+    structure.doors = [{ id: "door", x1: 25, y1: 0, x2: 75, y2: 0, open: false }];
+
+    expect(totalLength(wallSegments(structure))).toBe(350);
+  });
+});
+
+describe("touching", () => {
+  it("finds the edge a new room shares with a structure", () => {
+    const structure = structureOf(box(0, 0, 100, 100));
+
+    const found = touching([structure], box(100, 50, 100, 100));
+
+    expect(found.ids).toEqual([structure.id]);
+    expect(found.edges).toHaveLength(1);
+    expect(found.edges[0]).toMatchObject({ x1: 100, x2: 100 });
+    expect(totalLength(found.edges)).toBe(50);
+  });
+
+  it("ignores a room a gap away", () => {
+    const structure = structureOf(box(0, 0, 100, 100));
+
+    expect(touching([structure], box(110, 0, 100, 100)).ids).toEqual([]);
+  });
+
+  it("ignores rooms that only meet at a corner", () => {
+    const structure = structureOf(box(0, 0, 100, 100));
+
+    expect(touching([structure], box(100, 100, 100, 100)).ids).toEqual([]);
+  });
+});
+
+describe("freeShape", () => {
+  it("trims a new room back to the edge of the rooms it overlaps", () => {
+    const structure = structureOf(box(0, 0, 100, 100));
+
+    const shape = freeShape([structure], box(50, 0, 100, 100));
+
+    expect(totalLength(touching([structure], shape).edges)).toBe(100);
+  });
+});
+
+describe("joinRooms", () => {
+  it("merges every structure the room touches into one, keeping the first one's art", () => {
+    const left = { ...structureOf(box(0, 0, 100, 100)), wall: { asset: "brick", scale: 1 } };
+    const right = structureOf(box(200, 0, 100, 100));
+    const middle = createRoom(box(100, 0, 100, 100), null);
+
+    const joined = joinRooms([left, right], [left.id, right.id], middle, null);
+
+    expect(joined).toHaveLength(1);
+    expect(joined[0].rooms).toHaveLength(3);
+    expect(joined[0].wall).toEqual({ asset: "brick", scale: 1 });
+  });
+});
+
+describe("doorAt", () => {
+  const wall = { x1: 0, y1: 0, x2: 400, y2: 0 };
+
+  it("centers the door on whole squares nearest the point", () => {
+    expect(doorAt(wall, { x: 170, y: 5 }, 100, 100)).toMatchObject({ x1: 100, x2: 200 });
+  });
+
+  it("keeps the door within the wall near its end", () => {
+    expect(doorAt(wall, { x: 395, y: 0 }, 100, 100)).toMatchObject({ x1: 300, x2: 400 });
+  });
+
+  it("refuses a door longer than the wall", () => {
+    expect(doorAt(wall, { x: 200, y: 0 }, 500, 100)).toBeNull();
+  });
+});
+
+describe("roomAt", () => {
+  it("finds the room under a point", () => {
+    const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
+
+    expect(roomAt([structure], { x: 150, y: 50 })?.room).toBe(structure.rooms[1]);
+    expect(roomAt([structure], { x: 250, y: 50 })).toBeNull();
+  });
+});
+
+describe("structureSight", () => {
+  it("leaves out structures on hidden layers", () => {
+    const map = createMap("Test", 10, 10, 100);
+    const layer = { ...createStructureLayer("Buildings"), structures: [structureOf(box(0, 0, 100, 100))] };
+    map.layers.push(layer);
+
+    expect(structureSight(map).edges).toHaveLength(4);
+    layer.visible = false;
+    expect(structureSight(map).edges).toEqual([]);
+  });
+});
