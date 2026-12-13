@@ -1,5 +1,4 @@
 import { Graphics } from "pixi.js";
-import { withinMap } from "$lib/floors/paint";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { setStructures } from "$lib/map/commands";
@@ -14,7 +13,7 @@ import {
 } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
-import type { ShapeKind } from "$lib/shapes/shapes";
+import { withinMap, type ShapeKind } from "$lib/shapes/shapes";
 import type { MenuEntry } from "$lib/ui/menu";
 import type { Segment } from "$lib/walls/walls";
 import type { StructureSelection } from "./structureSelection";

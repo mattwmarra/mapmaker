@@ -1,5 +1,6 @@
+import clipping from "polygon-clipping";
 import type { Point } from "$lib/canvas/viewport";
-import type { Shape } from "$lib/map/document";
+import type { MapDocument, Shape } from "$lib/map/document";
 
 export type ShapeKind = "rectangle" | "ellipse" | "polygon" | "lasso";
 
@@ -39,6 +40,27 @@ export function capsuleShape(a: Point, b: Point, radius: number): Shape {
       return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
     });
   return polygonShape([...arc(b, heading - Math.PI / 2), ...arc(a, heading + Math.PI / 2)]);
+}
+
+export function shapeBounds(shape: Shape) {
+  const points = shape.flatMap((polygon) => polygon[0]);
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+}
+
+// Paint past the map's edge would never show in an export.
+export function withinMap(shape: Shape, map: MapDocument): Shape {
+  const { width: w, height: h } = map;
+  return clipping.intersection(shape, [
+    [
+      [0, 0],
+      [w, 0],
+      [w, h],
+      [0, h],
+      [0, 0],
+    ],
+  ]);
 }
 
 // Squares and circles come from the same drag, with the shorter side stretched to match the longer.

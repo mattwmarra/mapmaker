@@ -1,18 +1,12 @@
 import clipping from "polygon-clipping";
-import { newId, type FloorArea, type Look, type MapDocument, type Shape } from "$lib/map/document";
-
-function bounds(shape: Shape) {
-  const points = shape.flatMap((polygon) => polygon[0]);
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
-}
+import { newId, type FloorArea, type Look, type Shape } from "$lib/map/document";
+import { shapeBounds } from "$lib/shapes/shapes";
 
 // A quick bounds test spares areas far from the stroke a full clip, and keeps them the same object, so the canvas
 // only redraws the areas a stroke touched.
 function mayOverlap(a: Shape, b: Shape) {
-  const p = bounds(a);
-  const q = bounds(b);
+  const p = shapeBounds(a);
+  const q = shapeBounds(b);
   return p.minX < q.maxX && q.minX < p.maxX && p.minY < q.maxY && q.minY < p.maxY;
 }
 
@@ -33,18 +27,4 @@ export function paintFloor(areas: FloorArea[], shape: Shape, pattern: Look): Flo
   const same = kept.find((a) => a.pattern === pattern.asset && a.scale === pattern.scale);
   if (!same) return [...kept, { id: newId(), pattern: pattern.asset, scale: pattern.scale, shape }];
   return kept.map((a) => (a === same ? { ...a, shape: clipping.union(a.shape, shape) } : a));
-}
-
-// Floor past the map's edge would never show in an export.
-export function withinMap(shape: Shape, map: MapDocument): Shape {
-  const { width: w, height: h } = map;
-  return clipping.intersection(shape, [
-    [
-      [0, 0],
-      [w, 0],
-      [w, h],
-      [0, h],
-      [0, 0],
-    ],
-  ]);
 }

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { capsuleShape, ellipseShape, rectangleShape, squared } from "./shapes";
+import { createMap } from "$lib/map/document";
+import { capsuleShape, ellipseShape, rectangleShape, shapeBounds, squared, withinMap } from "./shapes";
+
+describe("withinMap", () => {
+  it("trims a shape at the map's edge", () => {
+    const map = createMap("Test", 10, 10, 100);
+
+    const trimmed = withinMap(rectangleShape({ x: 900, y: 900 }, { x: 1100, y: 1100 }), map);
+
+    expect(shapeBounds(trimmed)).toEqual({ minX: 900, minY: 900, maxX: 1000, maxY: 1000 });
+  });
+});
 
 describe("rectangleShape", () => {
   it("closes the outline back on its first corner", () => {

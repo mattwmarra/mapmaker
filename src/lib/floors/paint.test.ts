@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMap, type FloorArea, type Shape } from "$lib/map/document";
-import { polygonShape, rectangleShape } from "$lib/shapes/shapes";
-import { eraseFloor, paintFloor, withinMap } from "./paint";
+import { polygonShape, rectangleShape, withinMap } from "$lib/shapes/shapes";
+import { eraseFloor, paintFloor } from "./paint";
 
 const wood = { asset: "wood", scale: 1 };
 const stone = { asset: "stone", scale: 1 };
@@ -85,13 +85,5 @@ describe("eraseFloor", () => {
     const areas: FloorArea[] = paintFloor([], square(0, 0, 100), wood);
 
     expect(eraseFloor(areas, square(-10, -10, 200))).toEqual([]);
-  });
-});
-
-describe("withinMap", () => {
-  it("trims a shape at the map's edge", () => {
-    const map = createMap("Test", 10, 10, 100);
-
-    expect(area(withinMap(square(900, 900, 200), map))).toBe(10000);
   });
 });
