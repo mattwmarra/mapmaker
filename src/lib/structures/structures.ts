@@ -10,6 +10,7 @@ import {
   type Shape,
   type Structure,
   type StructureDoor,
+  type StructureWindow,
 } from "$lib/map/document";
 import { cutOpenings, type Segment } from "$lib/walls/walls";
 
@@ -190,10 +191,11 @@ export function roomAt(structures: Structure[], point: Point) {
 
 // Structure walls always block sight and light. Doors block both while closed, and windows never do, so they are left
 // as gaps in the walls.
-export function structureSight(map: MapDocument): { edges: Segment[]; doors: Door[] } {
+export function structureSight(map: MapDocument): { edges: Segment[]; doors: Door[]; windows: StructureWindow[] } {
   const structures = map.layers.flatMap((l) => (l.kind === "structure" && l.visible ? l.structures : []));
   return {
     edges: structures.flatMap(wallSegments),
     doors: structures.flatMap((s) => s.doors.map((door) => ({ ...door, blocksLight: true }))),
+    windows: structures.flatMap((s) => s.windows),
   };
 }

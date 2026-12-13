@@ -59,6 +59,20 @@ describe("universalVtt", () => {
     expect(vtt.portals[0].closed).toBe(true);
   });
 
+  it("lists structure windows as open portals, out of the sight lines", () => {
+    const map = createMap("Keep", 4, 3, 100);
+    const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, null, null);
+    structure.windows = [{ id: "pane", x1: 50, y1: 0, x2: 150, y2: 0 }];
+    map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
+
+    const vtt = universalVtt(map, 70);
+
+    expect(vtt.line_of_sight).toHaveLength(5);
+    expect(vtt.portals).toEqual([
+      { position: { x: 1, y: 0 }, bounds: [{ x: 0.5, y: 0 }, { x: 1.5, y: 0 }], rotation: 0, closed: false, freestanding: false },
+    ]);
+  });
+
   it("exports round lights only, with local ones casting shadows", () => {
     expect(universalVtt(dungeon(), 70).lights).toEqual([
       { position: { x: 2, y: 1 }, range: 3, intensity: 0.8, color: "ffffd9a0", shadows: true },
