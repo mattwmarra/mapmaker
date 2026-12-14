@@ -10,7 +10,7 @@ export interface Handle {
   v: number;
 }
 
-const corners: Handle[] = [
+export const cornerHandles: Handle[] = [
   { u: 0, v: 0 },
   { u: 1, v: 0 },
   { u: 1, v: 1 },
@@ -30,7 +30,7 @@ export function isRectangle(shape: Shape) {
 }
 
 // Rectangles stretch from any corner or side. Other shapes only scale evenly from a corner, so a round room stays round.
-export const handlesFor = (shape: Shape) => (isRectangle(shape) ? [...corners, ...sides] : corners);
+export const handlesFor = (shape: Shape) => (isRectangle(shape) ? [...cornerHandles, ...sides] : cornerHandles);
 
 export const handlePoint = (bounds: Bounds, handle: Handle) => ({
   x: bounds.minX + (bounds.maxX - bounds.minX) * handle.u,

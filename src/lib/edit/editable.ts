@@ -2,6 +2,7 @@ import type { CanvasContext } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import type { Command } from "$lib/map/commands";
 import type { Layer } from "$lib/map/document";
+import type { Handle } from "$lib/structures/roomHandles";
 import type { MenuEntry } from "$lib/ui/menu";
 import type { Change } from "./transform";
 
@@ -27,8 +28,11 @@ export interface EditableLayer {
   itemAt(point: Point, canvas: CanvasContext): string | null;
   // Rings around the item, for its outline, the selection's bounds and box selecting.
   outline(id: string, canvas: CanvasContext): Point[][];
-  // Measures from the items as they are now, since every frame of a drag previews from where it began.
-  grab(ids: string[]): (change: Change) => Edit;
+  // Measures from the items as they are now, since every frame of a drag previews from where it began. Null when the
+  // change leaves no room for them, such as a room dragged wholly over others.
+  grab(ids: string[]): (change: Change) => Edit | null;
+  // Rooms stretch from these instead of scaling from the corners, and stay square to the grid, so they never turn.
+  stretchHandles?(ids: string[]): Handle[];
   remove(ids: string[]): Command;
   copy(ids: string[]): Copied;
   paste(copied: Copied, offset: Point): Edit;

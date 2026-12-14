@@ -34,7 +34,7 @@ describe("paintEditable", () => {
   it("moves a mark's shape and keeps its soft edge", () => {
     const { editor, paint, marks } = painted(mark("moss", 0, 100));
 
-    editor.run(paint.grab(["moss"])({ kind: "move", offset: { x: 200, y: 0 } }).command);
+    editor.run(paint.grab(["moss"])({ kind: "move", offset: { x: 200, y: 0 } })!.command);
 
     expect(shapeBounds(marks()[0].shape)).toEqual({ minX: 200, minY: 0, maxX: 300, maxY: 100 });
     expect(marks()[0].softness).toBe(10);
@@ -43,7 +43,7 @@ describe("paintEditable", () => {
   it("widens the soft edge as it scales a mark", () => {
     const { editor, paint, marks } = painted(mark("moss", 0, 100));
 
-    editor.run(paint.grab(["moss"])({ kind: "scale", center: { x: 0, y: 0 }, factor: 2 }).command);
+    editor.run(paint.grab(["moss"])({ kind: "scale", center: { x: 0, y: 0 }, factor: 2 })!.command);
 
     expect(shapeBounds(marks()[0].shape)).toEqual({ minX: 0, minY: 0, maxX: 200, maxY: 200 });
     expect(marks()[0].softness).toBe(20);
@@ -53,8 +53,8 @@ describe("paintEditable", () => {
     const { editor, paint, marks } = painted(mark("moss", 0, 100));
     const grab = paint.grab(["moss"]);
 
-    editor.preview(grab({ kind: "move", offset: { x: 100, y: 0 } }).command);
-    editor.preview(grab({ kind: "move", offset: { x: 200, y: 0 } }).command);
+    editor.preview(grab({ kind: "move", offset: { x: 100, y: 0 } })!.command);
+    editor.preview(grab({ kind: "move", offset: { x: 200, y: 0 } })!.command);
     editor.commitPreview();
     editor.undo();
 

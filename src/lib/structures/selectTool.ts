@@ -6,7 +6,7 @@ import type { Editor } from "$lib/map/editor";
 import { shapeBounds, shapeContains } from "$lib/shapes/shapes";
 import { handlePoint, handlesFor, isRectangle, resizeCursor, resizing, type Handle } from "./roomHandles";
 import type { StructureSelection } from "./structureSelection";
-import { openingUnder, reshapeRoom, roomAt } from "./structures";
+import { openingUnder, reshapeRooms, roomAt } from "./structures";
 import { ACCENT, pickingTool, REACH, type MenuAt } from "./structureTools";
 
 // Screen pixels.
@@ -77,12 +77,12 @@ export function createSelectTool(
         if (to.x === from.x && to.y === from.y) return null;
         const even = !isRectangle(room.shape);
         const resize = resizing(bounds, handle, to, even, snapToGrid ? cellSize : cellSize / 4);
-        return reshapeRoom(before, structureId, roomId, resize, editor.map);
+        return reshapeRooms(before, [roomId], resize, editor.map);
       }
       const dx = snap(point.x - drag.from.x);
       const dy = snap(point.y - drag.from.y);
       if (dx === 0 && dy === 0) return null;
-      return reshapeRoom(before, structureId, roomId, (p) => ({ x: p.x + dx, y: p.y + dy }), editor.map);
+      return reshapeRooms(before, [roomId], (p) => ({ x: p.x + dx, y: p.y + dy }), editor.map);
     }
 
     return {

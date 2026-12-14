@@ -1,5 +1,6 @@
 import type { Graphics } from "pixi.js";
 import type { Point } from "$lib/canvas/viewport";
+import { handlePoint, type Handle } from "$lib/structures/roomHandles";
 import { rectBetween, type Rect } from "./box";
 
 export const ACCENT = 0xd9a441;
@@ -8,10 +9,12 @@ const HANDLE_SIZE = 8;
 const HANDLE_REACH = 10;
 const ROTATE_HANDLE_GAP = 28;
 
-export type Handle = "scale" | "rotate";
+// A handle on the selection's box, or the knob above it that turns it.
+export type Grip = Handle | "rotate";
 
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const center = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+export const edges = (r: Rect) => ({ minX: r.x, minY: r.y, maxX: r.x + r.width, maxY: r.y + r.height });
 
 export function boundsOf(points: Point[]): Rect {
   const xs = points.map((c) => c.x);
@@ -19,36 +22,27 @@ export function boundsOf(points: Point[]): Rect {
   return rectBetween({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
 }
 
-function boxCorners(r: Rect): Point[] {
-  return [
-    { x: r.x, y: r.y },
-    { x: r.x + r.width, y: r.y },
-    { x: r.x + r.width, y: r.y + r.height },
-    { x: r.x, y: r.y + r.height },
-  ];
-}
-
 const rotateHandle = (box: Rect, px: number) => ({ x: box.x + box.width / 2, y: box.y - ROTATE_HANDLE_GAP * px });
 
-export function handleAt(box: Rect, point: Point, px: number): Handle | null {
+// With no rotate knob, the selection can only be moved and resized.
+export function gripAt(box: Rect, point: Point, px: number, handles: Handle[], rotates: boolean): Grip | null {
   const reach = HANDLE_REACH * px;
-  if (distance(point, rotateHandle(box, px)) <= reach) return "rotate";
-  if (boxCorners(box).some((corner) => distance(point, corner) <= reach)) return "scale";
-  return null;
+  if (rotates && distance(point, rotateHandle(box, px)) <= reach) return "rotate";
+  return handles.find((h) => distance(point, handlePoint(edges(box), h)) <= reach) ?? null;
 }
 
-export function drawGizmo(gizmo: Graphics, box: Rect, px: number) {
+export function drawGizmo(gizmo: Graphics, box: Rect, px: number, handles: Handle[], rotates: boolean) {
   const size = HANDLE_SIZE * px;
   const knob = rotateHandle(box, px);
-  gizmo
-    .rect(box.x, box.y, box.width, box.height)
-    .moveTo(box.x + box.width / 2, box.y)
-    .lineTo(knob.x, knob.y)
-    .stroke({ color: ACCENT, width: 1, alpha: 0.7, pixelLine: true });
-  for (const corner of boxCorners(box)) {
-    gizmo.rect(corner.x - size / 2, corner.y - size / 2, size, size);
+  gizmo.rect(box.x, box.y, box.width, box.height);
+  if (rotates) gizmo.moveTo(box.x + box.width / 2, box.y).lineTo(knob.x, knob.y);
+  gizmo.stroke({ color: ACCENT, width: 1, alpha: 0.7, pixelLine: true });
+  for (const handle of handles) {
+    const at = handlePoint(edges(box), handle);
+    gizmo.rect(at.x - size / 2, at.y - size / 2, size, size);
   }
-  gizmo.circle(knob.x, knob.y, size / 2 + px).fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
+  if (rotates) gizmo.circle(knob.x, knob.y, size / 2 + px);
+  gizmo.fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
 }
 
 export function drawRubberBand(gizmo: Graphics, from: Point, to: Point) {

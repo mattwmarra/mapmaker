@@ -12,16 +12,19 @@ const LARGE_NUDGE = 5;
 const FREE_NUDGE = 0.1;
 const LARGE_FREE_NUDGE = 1;
 
-function runSelected(editor: Editor, selection: Selection, edit: Edit) {
+function runSelected(editor: Editor, selection: Selection, edit: Edit | null) {
+  if (!edit) return;
   editor.run(edit.command);
   selection.set(edit.ids);
 }
 
 // A whole square over, so the copy of an item on the grid is on the grid too.
 export function duplicateItems(editor: Editor, layer: EditableLayer, selection: Selection) {
-  if (selection.ids.size === 0) return;
+  // A door or window copies as nothing, since it only exists in a wall.
+  const copied = layer.copy([...selection.ids]);
+  if (copied.items.length === 0) return;
   const cell = editor.map.cellSize;
-  runSelected(editor, selection, layer.paste(layer.copy([...selection.ids]), { x: cell, y: cell }));
+  runSelected(editor, selection, layer.paste(copied, { x: cell, y: cell }));
 }
 
 export function flipItems(editor: Editor, layer: EditableLayer, selection: Selection) {
@@ -39,14 +42,14 @@ export function nudgeItems(editor: Editor, layer: EditableLayer, selection: Sele
 }
 
 export function copyItems(layer: EditableLayer, selection: Selection, clipboard: Clipboard) {
-  if (selection.ids.size > 0) clipboard.copied = layer.copy([...selection.ids]);
+  const copied = layer.copy([...selection.ids]);
+  if (copied.items.length > 0) clipboard.copied = copied;
 }
 
 export function cutItems(editor: Editor, layer: EditableLayer, selection: Selection, clipboard: Clipboard) {
   if (selection.ids.size === 0) return;
-  const ids = [...selection.ids];
-  clipboard.copied = layer.copy(ids);
-  editor.run(layer.remove(ids));
+  copyItems(layer, selection, clipboard);
+  editor.run(layer.remove([...selection.ids]));
 }
 
 // Centers the items on the point. With no point, such as when pasting from the menu bar, they go one square past
@@ -74,7 +77,7 @@ export function pasteItems(
   const copied = clipboard.copied;
   if (copied?.kind !== layer.kind) return;
   runSelected(editor, selection, layer.paste(copied, pasteOffset(copied.center, at, editor.map.cellSize, snap)));
-  clipboard.copied = layer.copy([...selection.ids]);
+  copyItems(layer, selection, clipboard);
 }
 
 // Shared by the Edit menu and the right-click menu. A null layer is one that cannot be edited, which disables them all.

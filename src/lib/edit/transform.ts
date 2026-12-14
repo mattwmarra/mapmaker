@@ -4,12 +4,14 @@ import { newId, type Stamp } from "$lib/map/document";
 
 export type StampChanges = Map<string, Partial<StampProps>>;
 
-// What a drag on the selection, or a key, does to it. A flip mirrors the selection across its own middle.
+// What a drag on the selection, or a key, does to it. A flip mirrors the selection across its own middle, and a stretch
+// moves every point the way dragging a room's handle does.
 export type Change =
   | { kind: "move"; offset: Point }
   | { kind: "scale"; center: Point; factor: number }
   | { kind: "rotate"; center: Point; angle: number }
-  | { kind: "flip" };
+  | { kind: "flip" }
+  | { kind: "stretch"; reshape: (p: Point) => Point };
 
 export const ROTATION_SNAP = Math.PI / 12;
 export const QUARTER_TURN = Math.PI / 2;
@@ -78,6 +80,8 @@ export function pointMap(change: Change, middleX: number): (p: Point) => Point {
     }
     case "flip":
       return (p) => ({ x: 2 * middleX - p.x, y: p.y });
+    case "stretch":
+      return change.reshape;
   }
 }
 

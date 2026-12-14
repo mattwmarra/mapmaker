@@ -15,6 +15,9 @@ function stampChanges(stamps: Stamp[], change: Change): StampChanges {
       return rotated(stamps, change.center, change.angle);
     case "flip":
       return mirrored(stamps);
+    // Stamps offer no stretch handles, but would keep their places within the selection if they did.
+    case "stretch":
+      return new Map(stamps.map((s) => [s.id, change.reshape(s)]));
   }
 }
 

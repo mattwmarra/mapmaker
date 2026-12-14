@@ -5,21 +5,24 @@ import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
 import type { Editor } from "$lib/map/editor";
 import { shortcut, type MenuEntry } from "$lib/ui/menu";
-import { rectBetween, rectTouches } from "./box";
+import { rectBetween, rectTouches, type Rect } from "./box";
 import type { Clipboard } from "./clipboard.svelte";
 import type { EditableLayer, Edit } from "./editable";
 import { clipboardMenu, flipItems } from "./edits";
-import { ACCENT, boundsOf, center, distance, drawGizmo, drawRubberBand, handleAt } from "./gizmo";
+import { cornerHandles, resizeCursor, resizing, type Handle } from "$lib/structures/roomHandles";
+import { ACCENT, boundsOf, center, distance, drawGizmo, drawRubberBand, edges, gripAt, type Grip } from "./gizmo";
 import type { Selection } from "./selection";
 import { QUARTER_TURN, snapAngle, type Change } from "./transform";
 
-type Grab = (change: Change) => Edit;
+type Grab = (change: Change) => Edit | null;
 
-// A move snaps the item that was grabbed; the rest of the selection follows by the same offset.
+// A move snaps the item that was grabbed; the rest of the selection follows by the same offset. A stretch keeps the
+// side or corner opposite its handle in place, and keeps a shape's proportions when only corner handles are offered.
 type Gesture =
   | { kind: "move"; from: Point; grab: Grab; anchor: Point; anchorSize: Size }
   | { kind: "scale"; center: Point; startDistance: number; grab: Grab }
   | { kind: "rotate"; center: Point; startAngle: number; grab: Grab }
+  | { kind: "stretch"; box: Rect; handle: Handle; even: boolean; grab: Grab }
   | { kind: "box"; from: Point; to: Point; additive: boolean };
 
 const angle = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
@@ -71,9 +74,17 @@ export function createEditTool(
   const grabSelection = () => layer.grab([...selection.ids]);
   const px = () => 1 / context.zoom();
 
+  const rotates = () => !layer.stretchHandles;
+  const handles = () => layer.stretchHandles?.([...selection.ids]) ?? cornerHandles;
+
   function bounds() {
     const points = [...selection.ids].flatMap(outlinePoints);
     return points.length === 0 ? null : boundsOf(points);
+  }
+
+  function gripUnder(point: Point) {
+    const box = bounds();
+    return box && gripAt(box, point, px(), handles(), rotates());
   }
 
   function draw() {
@@ -85,14 +96,33 @@ export function createEditTool(
     gizmo.clear();
     if (gesture?.kind === "box") return drawRubberBand(gizmo, gesture.from, gesture.to);
     const box = bounds();
-    if (box) drawGizmo(gizmo, box, px());
+    if (box) drawGizmo(gizmo, box, px(), handles(), rotates());
   }
 
   function preview(grab: Grab, change: Change) {
-    const { command, ids } = grab(change);
-    editor.preview(command);
+    const edit = grab(change);
+    if (!edit) return editor.cancelPreview();
+    editor.preview(edit.command);
     // A texture patch is named by where it lies, so one that moves comes back under a new name.
+    const { ids } = edit;
     if (ids.length !== selection.ids.size || ids.some((id) => !selection.ids.has(id))) selection.set(ids);
+  }
+
+  function startGrip(grip: Grip, box: Rect, point: Point): Gesture {
+    const pivot = center(box);
+    const grab = grabSelection();
+    if (grip === "rotate") return { kind: "rotate", center: pivot, startAngle: angle(pivot, point), grab };
+    if (!layer.stretchHandles) return { kind: "scale", center: pivot, startDistance: distance(pivot, point), grab };
+    const even = !handles().some((h) => h.u === 0.5 || h.v === 0.5);
+    return { kind: "stretch", box, handle: grip, even, grab };
+  }
+
+  // The handle follows the pointer to the nearest grid line when snapping, and never shrinks the selection inside out.
+  function stretch(gesture: Extract<Gesture, { kind: "stretch" }>, point: Point): Change {
+    const cell = editor.map.cellSize;
+    const onGrid = (n: number) => (snap ? Math.round(n / cell) * cell : n);
+    const to = { x: onGrid(point.x), y: onGrid(point.y) };
+    return { kind: "stretch", reshape: resizing(edges(gesture.box), gesture.handle, to, gesture.even, snap ? cell : cell / 4) };
   }
 
   function moveOffset(move: Extract<Gesture, { kind: "move" }>, point: Point): Point {
@@ -136,14 +166,9 @@ export function createEditTool(
     },
     down(point, event) {
       const box = bounds();
-      const handle = box && handleAt(box, point, px());
-      if (box && handle) {
-        const pivot = center(box);
-        const grab = grabSelection();
-        gesture =
-          handle === "rotate"
-            ? { kind: "rotate", center: pivot, startAngle: angle(pivot, point), grab }
-            : { kind: "scale", center: pivot, startDistance: distance(pivot, point), grab };
+      const grip = box && gripAt(box, point, px(), handles(), rotates());
+      if (box && grip) {
+        gesture = startGrip(grip, box, point);
         return;
       }
 
@@ -164,11 +189,11 @@ export function createEditTool(
     },
     move(point, event) {
       if (!gesture) {
-        const box = bounds();
-        const handle = box && handleAt(box, point, px());
-        context.setCursor(handle === "rotate" ? "grab" : handle === "scale" ? "nwse-resize" : "");
+        const grip = gripUnder(point);
+        const resize = (handle: Handle) => (layer.stretchHandles ? resizeCursor(handle) : "nwse-resize");
+        context.setCursor(grip === "rotate" ? "grab" : grip ? resize(grip) : "");
         // The canvas has no tooltips, so the knob says how to snap while the pointer is over it.
-        if (handle === "rotate") showLabel(label, "Shift: 15° steps   Alt: 90°", point, context.zoom());
+        if (grip === "rotate") showLabel(label, "Shift: 15° steps   Alt: 90°", point, context.zoom());
         else label.visible = false;
         return;
       }
@@ -189,6 +214,9 @@ export function createEditTool(
           showLabel(label, `${Math.round((turn * 180) / Math.PI)}°`, point, context.zoom());
           break;
         }
+        case "stretch":
+          preview(gesture.grab, stretch(gesture, point));
+          break;
         case "box":
           gesture.to = point;
           draw();

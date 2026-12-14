@@ -34,7 +34,7 @@ describe("floorEditable", () => {
   it("moves one patch out of its area, leaving the rest", () => {
     const { editor, floor, areas } = floored(area("stone", "stone.png", [0, 0], [300, 0]));
 
-    const moved = floor.grab(["stone:0"])({ kind: "move", offset: { x: 0, y: 500 } });
+    const moved = floor.grab(["stone:0"])({ kind: "move", offset: { x: 0, y: 500 } })!;
     editor.run(moved.command);
 
     expect(areas()).toHaveLength(1);
@@ -45,7 +45,7 @@ describe("floorEditable", () => {
   it("replaces the texture a patch lands on and joins the patch to its own texture", () => {
     const { editor, floor, areas } = floored(area("stone", "stone.png", [0, 0], [200, 0]), area("grass", "grass.png", [300, 0]));
 
-    const moved = floor.grab(["stone:0"])({ kind: "move", offset: { x: 300, y: 0 } });
+    const moved = floor.grab(["stone:0"])({ kind: "move", offset: { x: 300, y: 0 } })!;
     editor.run(moved.command);
 
     expect(areas().map((a) => a.pattern)).toEqual(["stone.png"]);
