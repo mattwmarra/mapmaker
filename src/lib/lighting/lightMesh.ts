@@ -127,6 +127,8 @@ export class LightMesh {
   private shader: Shader;
   private blockerSource = blockerTexture(new Float32Array(4), 1, 1);
   private blockerData = new Float32Array(0);
+  private intensity = 1;
+  private brightness = 1;
 
   constructor() {
     this.geometry = new Geometry({
@@ -167,7 +169,8 @@ export class LightMesh {
     uniforms.uWidth = light.width;
     uniforms.uSpread = (light.spread * Math.PI) / 180;
     uniforms.uSoftness = light.softness;
-    uniforms.uIntensity = light.intensity;
+    this.intensity = light.intensity;
+    uniforms.uIntensity = light.intensity * this.brightness;
     uniforms.uLightColor = new Float32Array([r, g, b]);
     // Gradients light the whole map, like the sun, so nothing blocks them.
     const local = !light.global && light.shape !== "gradient";
@@ -175,6 +178,13 @@ export class LightMesh {
     const source = light.shape === "line" ? { x: (light.x1 + light.x2) / 2, y: (light.y1 + light.y2) / 2 } : { x: light.x1, y: light.y1 };
     const shadows = solids.flatMap((outline) => shadowEdges(outline, source));
     this.setBlockers(local ? blockersWithin([...blockers, ...shadows], bounds) : []);
+  }
+
+  // Scales the light by its flicker and pulse. The scale outlasts later updates, since an edit mid-animation refits every
+  // light from the map.
+  setBrightness(brightness: number) {
+    this.brightness = brightness;
+    this.shader.resources.lightUniforms.uniforms.uIntensity = this.intensity * brightness;
   }
 
   // Uploads only when the blockers change, since the light map is refitted on every edit to the map.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { LightShape } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";
+  import { animationPreview } from "./animationPreview.svelte";
   import { shadowChange, type LightSettings } from "./light";
   import { visionCheck } from "./vision.svelte";
 
@@ -119,6 +120,30 @@
     <span class="unit">%</span>
   </div>
 
+  <div class="field" title="How hard it flickers, like a torch. Shown in animated exports.">
+    <span>Flicker</span>
+    <NumberField
+      value={percent(light.flicker)}
+      min={0}
+      max={100}
+      oninput={(v) => onchange({ flicker: v / 100 }, false)}
+      onchange={(v) => onchange({ flicker: v / 100 }, true)}
+    />
+    <span class="unit">%</span>
+  </div>
+
+  <div class="field" title="How deeply it slowly brightens and dims, like magic. Shown in animated exports.">
+    <span>Pulse</span>
+    <NumberField
+      value={percent(light.pulse)}
+      min={0}
+      max={100}
+      oninput={(v) => onchange({ pulse: v / 100 }, false)}
+      onchange={(v) => onchange({ pulse: v / 100 }, true)}
+    />
+    <span class="unit">%</span>
+  </div>
+
   {#if light.shape === "cone"}
     <div class="field" title="The cone's full angle">
       <span>Spread</span>
@@ -155,6 +180,16 @@
 >
   <button class:on={visionCheck.on} aria-pressed={visionCheck.on} onclick={() => (visionCheck.on = !visionCheck.on)}>
     Vision
+  </button>
+</div>
+
+<div class="group" title="Plays every light's flicker and pulse on the canvas, as an animated export will show them">
+  <button
+    class:on={animationPreview.on}
+    aria-pressed={animationPreview.on}
+    onclick={() => (animationPreview.on = !animationPreview.on)}
+  >
+    Preview animation
   </button>
 </div>
 

@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { createLightingLayer, createMap, createStructureLayer, type Light, type MapDocument } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
-import type { ExportSettings } from "./exportMap";
+import { defaultExportSettings, type ExportSettings } from "./exportMap";
 import { exportNotes } from "./exportNotes";
 import { universalVtt } from "./universalVtt";
 
 function light(fields: Partial<Light>): Light {
   const defaults = { shape: "circle", shadow: false, color: "#ffd9a0", intensity: 0.8, softness: 0.5, width: 0, spread: 45 } as const;
-  return { id: "l", ...defaults, global: false, x1: 200, y1: 100, x2: 500, y2: 100, ...fields };
+  return { id: "l", ...defaults, global: false, flicker: 0, pulse: 0, x1: 200, y1: 100, x2: 500, y2: 100, ...fields };
 }
 
 function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
-  return { format: "uvtt", pixelsPerSquare: 70, quality: 90, grid: false, bakeLighting: true, includeLights: true, ...fields };
+  return { ...defaultExportSettings(), format: "uvtt", pixelsPerSquare: 70, ...fields };
 }
 
 function dungeon(lights = [light({}), light({ shadow: true }), light({ global: true, x1: 0 })]) {

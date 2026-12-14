@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Rect } from "$lib/edit/box";
+import type { LoopMoment } from "$lib/lighting/animation";
 import { blockingStamps, loadOutlines } from "$lib/lighting/outlines";
 import { isSeen } from "$lib/lighting/seen";
 import type { MapDocument } from "$lib/map/document";
 import { universalVtt } from "./universalVtt";
 
-export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt";
+export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt" | "webm";
 
 export interface ExportSettings {
   format: ExportFormat;
@@ -18,11 +19,23 @@ export interface ExportSettings {
   bakeLighting: boolean;
   // UniversalVTT only.
   includeLights: boolean;
+  // Animated WebM only.
+  loopSeconds: number;
+  fps: number;
 }
 
 // Tabletops expect 70 to 140 pixels per square, and WEBP comes out smaller than PNG without losing anything.
 export function defaultExportSettings(): ExportSettings {
-  return { format: "webp", pixelsPerSquare: 140, quality: 90, grid: false, bakeLighting: true, includeLights: true };
+  return {
+    format: "webp",
+    pixelsPerSquare: 140,
+    quality: 90,
+    grid: false,
+    bakeLighting: true,
+    includeLights: true,
+    loopSeconds: 4,
+    fps: 24,
+  };
 }
 
 // Null until the first export.
@@ -35,6 +48,7 @@ export type RenderTile = (
   scale: number,
   withGrid: boolean,
   withLighting: boolean,
+  moment?: LoopMoment,
 ) => Promise<{ pixels: Uint8Array; width: number }>;
 
 // Small enough for any GPU's texture limit, and few enough tiles that sending them costs little.
@@ -56,6 +70,13 @@ export function imageTiles(width: number, height: number, size = TILE_SIZE): Rec
 }
 
 // Tiles go to Rust as they render, so the whole image is only ever held there, once.
+export async function sendTile(tile: Rect, scale: number, render: (frame: Rect) => ReturnType<RenderTile>) {
+  const frame = { x: tile.x / scale, y: tile.y / scale, width: tile.width / scale, height: tile.height / scale };
+  const rendered = await render(frame);
+  const headers = { x: String(tile.x), y: String(tile.y), width: String(rendered.width) };
+  await invoke("export_tile", rendered.pixels, { headers });
+}
+
 export async function exportMap(
   map: MapDocument,
   settings: ExportSettings,
@@ -67,10 +88,7 @@ export async function exportMap(
   const tiles = imageTiles(width, height);
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
-    const frame = { x: tile.x / scale, y: tile.y / scale, width: tile.width / scale, height: tile.height / scale };
-    const rendered = await renderTile(frame, scale, settings.grid, settings.bakeLighting);
-    const headers = { x: String(tile.x), y: String(tile.y), width: String(rendered.width) };
-    await invoke("export_tile", rendered.pixels, { headers });
+    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting));
     onprogress(index + 1, tiles.length);
   }
   if (settings.format === "uvtt") {
