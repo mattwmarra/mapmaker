@@ -6,6 +6,7 @@ import { paintEditable } from "$lib/paint/paintEditable";
 import { pathEditable } from "$lib/paths/pathEditable";
 import { stampEditable } from "$lib/stamps/stampEditable";
 import { structureEditable } from "$lib/structures/structureEditable";
+import { waterEditable } from "$lib/water/waterEditable";
 import type { EditableLayer } from "./editable";
 
 export function editableFor(editor: Editor, layerId: string): EditableLayer {
@@ -17,6 +18,8 @@ export function editableFor(editor: Editor, layerId: string): EditableLayer {
       return paintEditable(editor, layerId);
     case "floor":
       return floorEditable(editor, layerId);
+    case "water":
+      return waterEditable(editor, layerId);
     case "paths":
       return pathEditable(editor, layerId);
     case "structure":

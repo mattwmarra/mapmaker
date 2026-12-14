@@ -5,6 +5,7 @@ import {
   pathLayer,
   stampLayer,
   structureLayer,
+  waterLayer,
   type Door,
   type DropShadow,
   type FloorArea,
@@ -17,6 +18,7 @@ import {
   type Stamp,
   type Structure,
   type Wall,
+  type WaterBody,
 } from "./document";
 
 export interface Command {
@@ -82,6 +84,21 @@ export function setPaths(layerId: string, paths: Path[]): Command {
     },
     revert: (map) => {
       pathLayer(map, layerId).paths = previous;
+    },
+  };
+}
+
+// Like floors, since one stroke can join bodies of water or cut one in two.
+export function setWaterBodies(layerId: string, bodies: WaterBody[]): Command {
+  let previous: WaterBody[];
+  return {
+    apply: (map) => {
+      const layer = waterLayer(map, layerId);
+      previous = layer.bodies;
+      layer.bodies = bodies;
+    },
+    revert: (map) => {
+      waterLayer(map, layerId).bodies = previous;
     },
   };
 }

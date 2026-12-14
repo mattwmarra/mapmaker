@@ -3,53 +3,68 @@
   import type { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import FloorBar from "$lib/floors/FloorBar.svelte";
+  import type { Layer } from "$lib/map/document";
   import PathBar from "$lib/paths/PathBar.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
+  import WaterBar from "$lib/water/WaterBar.svelte";
   import type { PaintMode } from "./paintMode.svelte";
 
   interface Props {
     paint: PaintMode;
     brush: Brush;
-    // Softness and opacity only mean something on a paint layer; floor layers fill crisply.
-    soft: boolean;
-    // Paths go on a path layer of their own, so choosing between paths and textures moves to a layer of that kind.
-    drawingPaths: boolean;
-    ondrawpaths: (paths: boolean) => void;
+    // The active layer's. Softness and opacity only mean something on a paint layer; floor layers fill crisply.
+    layerKind: Layer["kind"] | null;
+    // Paths and water go on layers of their own, so choosing between them and textures moves to a layer of that kind.
+    onkinds: (kinds: Layer["kind"][]) => void;
   }
 
-  let { paint, brush, soft, drawingPaths, ondrawpaths }: Props = $props();
+  let { paint, brush, layerKind, onkinds }: Props = $props();
 
+  const drawingTextures = $derived(layerKind !== "paths" && layerKind !== "water");
   const setOpacity = (percent: number) => (paint.settings.opacity = percent / 100);
 </script>
 
 <div class="paint-bar">
   <div class="group">
     <button
-      class:on={!drawingPaths}
-      aria-pressed={!drawingPaths}
+      class:on={drawingTextures}
+      aria-pressed={drawingTextures}
       title="Paint textures across areas of a texture or paint layer"
-      onclick={() => ondrawpaths(false)}
+      onclick={() => onkinds(["floor", "paint"])}
     >
       Texture
     </button>
     <button
-      class:on={drawingPaths}
-      aria-pressed={drawingPaths}
+      class:on={layerKind === "paths"}
+      aria-pressed={layerKind === "paths"}
       title="Draw roads, rivers, fences and the like along a curve on a path layer"
-      onclick={() => ondrawpaths(true)}
+      onclick={() => onkinds(["paths"])}
     >
       Path
     </button>
+    <button
+      class:on={layerKind === "water"}
+      aria-pressed={layerKind === "water"}
+      title="Draw ponds, rivers, seas and flooded rooms on a water layer"
+      onclick={() => onkinds(["water"])}
+    >
+      Water
+    </button>
   </div>
-  {#if drawingPaths}
+  {#if layerKind === "paths"}
     <PathBar bind:settings={paint.pathSettings} art={paint.pathArt} />
+  {:else if layerKind === "water"}
+    <WaterBar bind:settings={paint.waterSettings} />
+    {#if paint.waterSettings.drawing === "brush"}
+      <BrushBar {brush} />
+    {/if}
   {:else}
     <FloorBar bind:settings={paint.settings} tab={texturesTab} pattern={paint.pattern} />
     {#if paint.settings.drawing === "brush"}
       <BrushBar {brush} />
     {/if}
   {/if}
-  {#if soft}
+  {#if layerKind === "paint"}
     <div class="field" title="How far edges fade out">
       <span>Softness</span>
       <NumberField

@@ -1,6 +1,13 @@
 import type { Trace } from "$lib/trace/trace";
 
-export type BlendMode ="normal" | "multiply" | "screen" | "overlay" | "add" | "darken" | "lighten";
+export type BlendMode =
+  | "normal"
+  | "multiply"
+  | "screen"
+  | "overlay"
+  | "add"
+  | "darken"
+  | "lighten";
 
 export interface Stamp {
   id: string;
@@ -204,7 +211,6 @@ export interface PathLayer extends LayerBase {
   paths: Path[];
 }
 
-
 export type LabelFont = "serif" | "fantasy" | "handwritten" | "plain";
 
 // Text on the map, such as a room number or a place name. Its point is the middle of its left edge, center or right
@@ -230,8 +236,37 @@ export interface LabelLayer extends LayerBase {
   labels: Label[];
 }
 
+// How a body of water looks: shallow at its shore, deepening toward the middle over the shore's width, in map pixels.
+export interface WaterLook {
+  deep: string;
+  shallow: string;
+  shore: number;
+  // A soft light line along the shore.
+  foam: boolean;
+  // Light rippling over the bed, brightest in the shallows.
+  ripples: boolean;
+}
 
-export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | PathLayer | StructureLayer | LabelLayer;
+// One unbroken stretch of water. Water drawn onto a body it touches joins it.
+export interface WaterBody extends WaterLook {
+  id: string;
+  shape: Shape;
+}
+
+export interface WaterLayer extends LayerBase {
+  kind: "water";
+  bodies: WaterBody[];
+}
+
+export type Layer =
+  | StampLayer
+  | LightingLayer
+  | FloorLayer
+  | PaintLayer
+  | WaterLayer
+  | PathLayer
+  | StructureLayer
+  | LabelLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -261,7 +296,14 @@ export interface MapDocument {
 }
 
 export function defaultGrid(): Grid {
-  return { visible: true, style: "solid", weight: 3, spacing: 32, color: "#000000", opacity: 0.35 };
+  return {
+    visible: true,
+    style: "solid",
+    weight: 3,
+    spacing: 32,
+    color: "#000000",
+    opacity: 0.35,
+  };
 }
 
 export function newId() {
@@ -270,7 +312,13 @@ export function newId() {
 
 // Light from the top left, casting a shadow about as long and as soft as hand-drawn battlemaps fake.
 export function defaultDropShadow(cellSize: number): DropShadow {
-  return { on: false, angle: 45, distance: Math.round(cellSize / 16), softness: Math.round(cellSize / 10), opacity: 0.5 };
+  return {
+    on: false,
+    angle: 45,
+    distance: Math.round(cellSize / 16),
+    softness: Math.round(cellSize / 10),
+    opacity: 0.5,
+  };
 }
 
 export function createStampLayer(name: string, cellSize: number): StampLayer {
@@ -303,15 +351,55 @@ export function createLightingLayer(name: string): LightingLayer {
 }
 
 export function createFloorLayer(name: string): FloorLayer {
-  return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, areas: [] };
+  return {
+    id: newId(),
+    kind: "floor",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    areas: [],
+  };
 }
 
 export function createPaintLayer(name: string): PaintLayer {
-  return { id: newId(), kind: "paint", name, blendMode: "normal", opacity: 1, visible: true, locked: false, marks: [] };
+  return {
+    id: newId(),
+    kind: "paint",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    marks: [],
+  };
 }
 
 export function createPathLayer(name: string): PathLayer {
-  return { id: newId(), kind: "paths", name, blendMode: "normal", opacity: 1, visible: true, locked: false, paths: [] };
+  return {
+    id: newId(),
+    kind: "paths",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    paths: [],
+  };
+}
+
+export function createWaterLayer(name: string): WaterLayer {
+  return {
+    id: newId(),
+    kind: "water",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    bodies: [],
+  };
 }
 
 export function createStructureLayer(name: string): StructureLayer {
@@ -341,7 +429,12 @@ export function createLabelLayer(name: string): LabelLayer {
   };
 }
 
-export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
+export function createMap(
+  name: string,
+  widthCells: number,
+  heightCells: number,
+  cellSize = 256
+): MapDocument {
   return {
     version: 1,
     name,
@@ -365,7 +458,8 @@ export function stampLayer(map: MapDocument, id: string) {
 
 export function lightingLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "lighting") throw new Error(`No lighting layer with id ${id}`);
+  if (layer?.kind !== "lighting")
+    throw new Error(`No lighting layer with id ${id}`);
   return layer;
 }
 
@@ -387,9 +481,16 @@ export function pathLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function waterLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "water") throw new Error(`No water layer with id ${id}`);
+  return layer;
+}
+
 export function structureLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "structure") throw new Error(`No structure layer with id ${id}`);
+  if (layer?.kind !== "structure")
+    throw new Error(`No structure layer with id ${id}`);
   return layer;
 }
 
@@ -406,13 +507,21 @@ function layerAssets(layer: Layer): string[] {
     case "floor":
       return layer.areas.map((area) => area.pattern);
     case "paint":
-      return layer.marks.flatMap((mark) => (mark.pattern ? [mark.pattern.asset] : []));
+      return layer.marks.flatMap((mark) =>
+        mark.pattern ? [mark.pattern.asset] : []
+      );
     case "paths":
       return layer.paths.map((path) => path.asset);
     case "structure":
       return layer.structures
-        .flatMap((s) => [s.wall, s.door, s.window, ...s.rooms.map((room) => room.floor)])
+        .flatMap((s) => [
+          s.wall,
+          s.door,
+          s.window,
+          ...s.rooms.map((room) => room.floor),
+        ])
         .flatMap((look) => (look ? [look.asset] : []));
+    case "water":
     case "lighting":
     case "labels":
       return [];
@@ -425,7 +534,8 @@ export function usedAssets(map: MapDocument) {
 
 export function parseMap(json: string): MapDocument {
   const map = JSON.parse(json);
-  if (map.version !== 1) throw new Error(`Unsupported map version: ${map.version}`);
+  if (map.version !== 1)
+    throw new Error(`Unsupported map version: ${map.version}`);
   // Maps saved before grid settings existed open with the defaults.
   map.grid ??= defaultGrid();
   // Maps saved before lighting layers existed hold only stamp layers.
@@ -434,7 +544,9 @@ export function parseMap(json: string): MapDocument {
   map.walls ??= [];
   map.doors ??= [];
   // Lights from before walls could block them keep lighting everything they reach.
-  for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
+  for (const layer of map.layers)
+    if (layer.kind === "lighting")
+      for (const light of layer.lights) light.global ??= true;
   // And lights from before they could flicker or pulse hold steady.
   for (const layer of map.layers) {
     if (layer.kind !== "lighting") continue;
@@ -445,7 +557,9 @@ export function parseMap(json: string): MapDocument {
   }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
   // Stamps from before they could block light let it through.
-  for (const layer of map.layers) if (layer.kind === "stamps") for (const stamp of layer.stamps) stamp.blocksLight ??= false;
+  for (const layer of map.layers)
+    if (layer.kind === "stamps")
+      for (const stamp of layer.stamps) stamp.blocksLight ??= false;
   // Layers from before drop shadows open with theirs off, and their stamps cast one once it is turned on.
   for (const layer of map.layers) {
     if (layer.kind !== "stamps") continue;

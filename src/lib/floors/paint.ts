@@ -13,7 +13,7 @@ function mayOverlap(a: Shape, b: Shape) {
 
 // What a paint bucket at the point covers: the stretch of floor under it, or else the bare ground around it, up to the
 // floor's edges. Empty off the map.
-export function fillRegion(areas: FloorArea[], map: MapDocument, point: Point): Shape {
+export function fillRegion(areas: { shape: Shape }[], map: MapDocument, point: Point): Shape {
   const under = areas.find((a) => shapeContains(a.shape, point));
   const ground = under ? under.shape : clipping.difference(mapShape(map), ...areas.map((a) => a.shape));
   const piece = ground.find((polygon) => shapeContains([polygon], point));

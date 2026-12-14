@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFloorLayer, createLightingLayer, createMap, createStructureLayer } from "$lib/map/document";
+import { createFloorLayer, createLightingLayer, createMap, createPathLayer, createStructureLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
 import { layerFor } from "./modeLayers";
 
@@ -38,6 +38,15 @@ describe("layerFor", () => {
     layerFor(editor, ["paths"]);
 
     expect(kinds(editor)).toEqual(["floor", "paths", "structure", "stamps", "lighting"]);
+  });
+
+  it("puts new water over the textures and under the paths", () => {
+    const editor = crypt();
+    editor.map.layers.unshift(createFloorLayer("Textures"), createPathLayer("Roads"));
+
+    layerFor(editor, ["water"]);
+
+    expect(kinds(editor)).toEqual(["floor", "water", "paths", "stamps", "lighting"]);
   });
 
   it("puts a new lighting layer on top", () => {

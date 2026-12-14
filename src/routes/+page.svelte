@@ -167,7 +167,7 @@
     if (editing) return createEditTool(editor, layerId, (id) => editableFor(editor, id), editingSelection, clipboard, snapping, activateLayer);
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
     if (painting) {
-      if (layerKind !== "floor" && layerKind !== "paint" && layerKind !== "paths") return null;
+      if (layerKind !== "floor" && layerKind !== "paint" && layerKind !== "paths" && layerKind !== "water") return null;
       const tool = paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
       return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
@@ -299,14 +299,14 @@
     modeSwitch.choose(mode === "place" || mode === "scatter" ? mode : "place");
   }
 
-  // Paint mode paints crisp on a texture layer, soft on a paint layer and along curves on a path layer, Structure mode's
-  // tools split between structure and texture layers, sight walls belong to the map rather than a layer, and Edit mode
-  // works on any layer.
+  // Paint mode paints crisp on a texture layer, soft on a paint layer, along curves on a path layer and water on a water
+  // layer, Structure mode's tools split between structure and texture layers, sight walls belong to the map rather than
+  // a layer, and Edit mode works on any layer.
   function modeKinds(m: Mode): Layer["kind"][] {
     if (m === "light") return ["lighting"];
-    if (m === "paint") return ["floor", "paint", "paths"];
+    if (m === "paint") return ["floor", "paint", "paths", "water"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
-    if (m === "edit") return ["stamps", "floor", "paint", "paths", "structure", "lighting", "labels"];
+    if (m === "edit") return ["stamps", "floor", "paint", "water", "paths", "structure", "lighting", "labels"];
     return ["stamps"];
   }
 
@@ -332,13 +332,13 @@
     else modeSwitch.set(next);
   }
 
-  // Pattern, paint and path layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
-  // Labels have no mode of their own, so they open Edit mode.
+  // Pattern, paint, path and water layers open Paint mode, unless Structure mode is already painting floors on a pattern
+  // layer. Labels have no mode of their own, so they open Edit mode.
   function layerMode(kind: Layer["kind"], current: Mode): Mode {
     if (kind === "labels") return "edit";
     if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
     const paintingFloors = current === "structure" && structures.tool === "floor";
-    if (kind === "paint" || kind === "paths" || (kind === "floor" && !paintingFloors)) return "paint";
+    if (kind === "paint" || kind === "paths" || kind === "water" || (kind === "floor" && !paintingFloors)) return "paint";
     return kind === "lighting" ? "light" : "structure";
   }
 
@@ -433,13 +433,7 @@
           <PlaceBar bind:blocksLight={placeBlocksLight} />
           <PlaceHint hint={usablePick ? "placing" : "selecting"} />
         {:else if painting}
-          <PaintBar
-            {paint}
-            {brush}
-            soft={layerKind === "paint"}
-            {drawingPaths}
-            ondrawpaths={(paths) => followLayer(paths ? ["paths"] : ["floor", "paint"])}
-          />
+          <PaintBar {paint} {brush} {layerKind} onkinds={followLayer} />
         {:else if building}
           <StructureBar mode={structures} {editor} {brush} tools={structureTools} />
         {:else if lighting || (editing && selectedLight)}

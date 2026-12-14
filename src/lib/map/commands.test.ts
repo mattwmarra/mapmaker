@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rectangleShape } from "$lib/shapes/shapes";
 import {
   addDoors,
   addLayer,
@@ -15,6 +16,7 @@ import {
   setAmbient,
   setCellSize,
   setPaths,
+  setWaterBodies,
   updateDoors,
   updateDropShadow,
   updateGrid,
@@ -29,8 +31,10 @@ import {
   createMap,
   createPathLayer,
   createStampLayer,
+  createWaterLayer,
   newId,
   pathLayer,
+  waterLayer,
   type Light,
   type MapDocument,
   type StampLayer,
@@ -135,6 +139,22 @@ describe("commands", () => {
     expect(ground.dropShadow).toEqual(before);
     command.apply(map);
     expect(ground.dropShadow).toEqual({ ...before, on: true, distance: 40 });
+  });
+
+  it("undoes and redoes water drawn on a water layer", () => {
+    const map = createMap("Test", 10, 10);
+    const lake = createWaterLayer("Lake");
+    map.layers.push(lake);
+    const editor = new Editor(map);
+    const shape = rectangleShape({ x: 0, y: 0 }, { x: 512, y: 512 });
+    const pond = { id: newId(), shape, deep: "#1d4a52", shallow: "#5b9a8b", shore: 256, foam: true, ripples: true };
+
+    editor.run(setWaterBodies(lake.id, [pond]));
+    expect(waterLayer(editor.map, lake.id).bodies).toEqual([pond]);
+    editor.undo();
+    expect(waterLayer(editor.map, lake.id).bodies).toEqual([]);
+    editor.redo();
+    expect(waterLayer(editor.map, lake.id).bodies).toEqual([pond]);
   });
 
   it("undoes and redoes a path laid on a path layer", () => {

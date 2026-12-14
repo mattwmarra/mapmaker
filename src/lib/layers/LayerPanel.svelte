@@ -8,6 +8,7 @@
     createPathLayer,
     createStampLayer,
     createStructureLayer,
+    createWaterLayer,
     type Layer,
   } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
@@ -30,6 +31,7 @@
     stamps: "Stamp layer",
     floor: "Texture layer",
     paint: "Paint layer",
+    water: "Water layer",
     paths: "Path layer",
     structure: "Structure layer",
     lighting: "Lighting layer",
@@ -221,6 +223,9 @@
     </button>
     <button class="icon" onclick={() => add(createPaintLayer("Paint"))} title="New paint layer">
       <LayerIcon kind="paint" />
+    </button>
+    <button class="icon" onclick={() => add(createWaterLayer("Water"))} title="New water layer">
+      <LayerIcon kind="water" />
     </button>
     <button class="icon" onclick={() => add(createPathLayer("Paths"))} title="New path layer">
       <LayerIcon kind="paths" />
