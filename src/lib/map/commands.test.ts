@@ -33,7 +33,7 @@ import {
 } from "./document";
 
 function stamp(x: number) {
-  return { id: newId(), asset: "tree.png", x, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1 };
+  return { id: newId(), asset: "tree.png", x, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1, blocksLight: false };
 }
 
 function light(x: number): Light {

@@ -81,6 +81,10 @@
         Flip
       </button>
     </div>
+    <label class="row" title="Casts a shadow from local lights, from the outline of the image">
+      <input type="checkbox" checked={stamps.every((s) => s.blocksLight)} onchange={(e) => commit({ blocksLight: e.currentTarget.checked })} />
+      <span>Blocks light</span>
+    </label>
   </section>
 {/if}
 

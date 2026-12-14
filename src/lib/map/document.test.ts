@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createStamp } from "$lib/stamps/stamp";
 import {
   createLightingLayer,
   createMap,
@@ -7,6 +8,7 @@ import {
   parseMap,
   usedAssets,
   type LightingLayer,
+  type Stamp,
   type StampLayer,
 } from "./document";
 
@@ -15,6 +17,15 @@ describe("parseMap", () => {
     const map = createMap("Crypt", 20, 15, 128);
 
     expect(parseMap(JSON.stringify(map))).toEqual(map);
+  });
+
+  it("lets light through stamps saved before they could block it", () => {
+    const map = createMap("Crypt", 20, 15);
+    const older: Partial<Stamp> = createStamp("tree.png", { x: 0, y: 0 }, 1);
+    delete older.blocksLight;
+    (map.layers[0] as StampLayer).stamps = [older as Stamp];
+
+    expect((parseMap(JSON.stringify(map)).layers[0] as StampLayer).stamps[0].blocksLight).toBe(false);
   });
 
   it("gives maps saved before grid settings existed the default grid", () => {
@@ -63,7 +74,7 @@ describe("usedAssets", () => {
     const map = createMap("Crypt", 10, 10);
     const props = createStampLayer("Props");
     map.layers.push(props, createLightingLayer("Lighting"));
-    const place = (asset: string) => ({ id: asset, asset, x: 0, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1 });
+    const place = (asset: string) => ({ ...createStamp(asset, { x: 0, y: 0 }, 1), id: asset });
     (map.layers[0] as StampLayer).stamps = [place("rug.png"), place("tree.png")];
     props.stamps = [place("tree.png")];
 

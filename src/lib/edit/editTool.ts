@@ -226,11 +226,14 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
         editor.run(addStamps(layerId, copies));
         selection.set(copies.map((s) => s.id));
       };
+      const blocking = stamps().every((s) => s.blocksLight);
+      const toggleBlocking = () => editor.run(updateStamps(layerId, new Map(ids.map((id) => [id, { blocksLight: !blocking }]))));
       return [
         { label: "Duplicate", action: duplicate },
         { label: "Flip", shortcut: "F", action: () => editor.run(updateStamps(layerId, mirrored(stamps()))) },
         { label: "Bring to Front", action: () => editor.run(restackStamps(layerId, ids, true)) },
         { label: "Send to Back", action: () => editor.run(restackStamps(layerId, ids, false)) },
+        { label: "Blocks Light", checked: blocking, action: toggleBlocking },
         "separator",
         { label: "Delete", shortcut: "Del", action: () => editor.run(removeStamps(layerId, ids)) },
       ];

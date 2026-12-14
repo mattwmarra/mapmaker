@@ -11,6 +11,7 @@ import {
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import { lightBlockers } from "$lib/lighting/blockers";
+import { imageHull } from "$lib/lighting/silhouette";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import { PaintMarkView } from "$lib/paint/paintView";
 import { marksOverlap } from "$lib/paint/softMask";
@@ -91,6 +92,8 @@ export class MapScene {
   // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
+  // Image outlines by asset, worked out the first time a stamp of that image blocks light.
+  private hulls = new Map<string, Point[]>();
   // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
   private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
@@ -292,10 +295,28 @@ export class MapScene {
     if (lighting.length === 0) return;
     const area = this.lightArea(map);
     const blockers = lightBlockers(map);
+    const solids = this.solidOutlines(map);
     for (const layer of lighting) {
       this.layers.get(layer.id)?.ambient?.clear().rect(area.x, area.y, area.width, area.height).fill(layer.ambient);
-      for (const light of layer.lights) this.lights.get(light.id)?.update(light, area, blockers);
+      for (const light of layer.lights) this.lights.get(light.id)?.update(light, area, blockers, solids);
     }
+  }
+
+  // Where each light-blocking stamp on a visible layer stands, as its image's outline on the map. A stamp whose image
+  // is still loading casts nothing until it arrives.
+  private solidOutlines(map: MapDocument) {
+    const solid = map.layers.flatMap((l) => (l.kind === "stamps" && l.visible ? l.stamps.filter((s) => s.blocksLight) : []));
+    return solid.flatMap((stamp) => {
+      const sprite = this.sprites.get(stamp.id);
+      if (!sprite || sprite.texture === Texture.EMPTY) return [];
+      let hull = this.hulls.get(stamp.asset);
+      if (!hull) {
+        const { source, width, height } = sprite.texture;
+        hull = imageHull(source.resource as CanvasImageSource, width, height);
+        this.hulls.set(stamp.asset, hull);
+      }
+      return [hull.map((p) => this.root.toLocal(p, sprite))];
+    });
   }
 
   // Thumbnails show a layer's contents plainly, like Photoshop's, whatever its visibility, opacity or blend mode.

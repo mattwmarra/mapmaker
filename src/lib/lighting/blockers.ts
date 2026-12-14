@@ -1,3 +1,4 @@
+import type { Point } from "$lib/canvas/viewport";
 import type { Rect } from "$lib/edit/box";
 import type { MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
@@ -12,6 +13,20 @@ export function lightBlockers(map: MapDocument): Segment[] {
     .filter((d) => d.blocksLight && !d.open)
     .map(({ x1, y1, x2, y2 }) => ({ x1, y1, x2, y2 }));
   return [...walls, ...structures.edges, ...doors];
+}
+
+// The edges of a solid stamp's outline on its far side from the light. The near edges are left out, so the stamp itself
+// stays lit and only what lies behind it falls into shadow. A light inside the outline is not blocked by it at all.
+export function shadowEdges(outline: Point[], source: Point): Segment[] {
+  const turn = outline.reduce((sum, p, i) => {
+    const q = outline[(i + 1) % outline.length];
+    return sum + p.x * q.y - q.x * p.y;
+  }, 0);
+  const edges = outline.map((a, i) => ({ a, b: outline[(i + 1) % outline.length] }));
+  // The light is on the inner side of a far edge, the same side as the rest of the outline.
+  const far = edges.filter(({ a, b }) => Math.sign(turn) * ((b.x - a.x) * (source.y - a.y) - (b.y - a.y) * (source.x - a.x)) > 0);
+  if (far.length === edges.length) return [];
+  return far.map(({ a, b }) => ({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
 }
 
 // A light only needs the edges that can cast a shadow inside the area it lights.

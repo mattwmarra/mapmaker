@@ -1,8 +1,9 @@
 import { BufferImageSource, Color, Geometry, Mesh, Shader } from "pixi.js";
+import type { Point } from "$lib/canvas/viewport";
 import type { Rect } from "$lib/edit/box";
 import type { Light, LightShape } from "$lib/map/document";
 import type { Segment } from "$lib/walls/walls";
-import { blockersWithin } from "./blockers";
+import { blockersWithin, shadowEdges } from "./blockers";
 import { lightBounds } from "./light";
 
 const SHAPES: Record<LightShape, number> = { circle: 0, line: 1, cone: 2, gradient: 3 };
@@ -151,7 +152,8 @@ export class LightMesh {
     this.mesh = new Mesh({ geometry: this.geometry, shader: this.shader });
   }
 
-  update(light: Light, area: Rect, blockers: Segment[]) {
+  // Solids are the outlines of stamps that block light.
+  update(light: Light, area: Rect, blockers: Segment[], solids: Point[][]) {
     const bounds = lightBounds(light, area);
     const { x, y, width, height } = bounds;
     this.positions.set([x, y, x + width, y, x + width, y + height, x, y + height]);
@@ -169,7 +171,10 @@ export class LightMesh {
     uniforms.uLightColor = new Float32Array([r, g, b]);
     // Gradients light the whole map, like the sun, so nothing blocks them.
     const local = !light.global && light.shape !== "gradient";
-    this.setBlockers(local ? blockersWithin(blockers, bounds) : []);
+    // A line light shines from its whole length; its middle stands in for it when choosing a solid's far side.
+    const source = light.shape === "line" ? { x: (light.x1 + light.x2) / 2, y: (light.y1 + light.y2) / 2 } : { x: light.x1, y: light.y1 };
+    const shadows = solids.flatMap((outline) => shadowEdges(outline, source));
+    this.setBlockers(local ? blockersWithin([...blockers, ...shadows], bounds) : []);
   }
 
   // Uploads only when the blockers change, since the light map is refitted on every edit to the map.

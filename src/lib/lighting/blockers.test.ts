@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createMap, createStructureLayer } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
-import { blockersWithin, lightBlockers } from "./blockers";
+import { blockersWithin, lightBlockers, shadowEdges } from "./blockers";
 
 function mapWithWalls() {
   const map = createMap("Test", 10, 10, 100);
@@ -69,5 +69,29 @@ describe("blockersWithin", () => {
     expect(blockersWithin(edges, { x: 250, y: 100, width: 100, height: 100 })).toEqual([
       { x1: 300, y1: 0, x2: 300, y2: 300 },
     ]);
+  });
+});
+
+describe("shadowEdges", () => {
+  const crate = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+    { x: 0, y: 100 },
+  ];
+
+  it("casts from the far side of a solid, so its near face stays lit", () => {
+    const edges = shadowEdges(crate, { x: 50, y: -200 });
+
+    expect(edges).toContainEqual({ x1: 100, y1: 100, x2: 0, y2: 100 });
+    expect(edges).not.toContainEqual({ x1: 0, y1: 0, x2: 100, y2: 0 });
+  });
+
+  it("casts from both far sides when the light is off a corner", () => {
+    expect(shadowEdges(crate, { x: -200, y: -200 })).toHaveLength(2);
+  });
+
+  it("lets a light inside the solid shine out", () => {
+    expect(shadowEdges(crate, { x: 50, y: 50 })).toEqual([]);
   });
 });

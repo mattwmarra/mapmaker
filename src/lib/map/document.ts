@@ -10,6 +10,8 @@ export interface Stamp {
   flipX: boolean;
   tint: string;
   opacity: number;
+  // Casts a shadow from local lights, from the outline of its image.
+  blocksLight: boolean;
 }
 
 export type LightShape = "circle" | "line" | "cone" | "gradient";
@@ -318,6 +320,8 @@ export function parseMap(json: string): MapDocument {
   // Lights from before walls could block them keep lighting everything they reach.
   for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
+  // Stamps from before they could block light let it through.
+  for (const layer of map.layers) if (layer.kind === "stamps") for (const stamp of layer.stamps) stamp.blocksLight ??= false;
   // And structures from before windows.
   for (const layer of map.layers) {
     if (layer.kind !== "structure") continue;
