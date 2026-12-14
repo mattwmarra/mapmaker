@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { setAmbient, updateLayer, type LayerProps } from "$lib/map/commands";
-  import type { BlendMode, Layer } from "$lib/map/document";
+  import { setAmbient, updateDropShadow, updateLayer, type LayerProps } from "$lib/map/commands";
+  import type { BlendMode, DropShadow, Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import NumberField from "$lib/ui/NumberField.svelte";
 
@@ -28,6 +28,15 @@
 
   function commitOpacity(value: number) {
     previewOpacity(value);
+    editor.commitPreview();
+  }
+
+  function previewShadow(changes: Partial<DropShadow>) {
+    if (active) editor.preview(updateDropShadow(active.id, changes));
+  }
+
+  function commitShadow(changes: Partial<DropShadow>) {
+    previewShadow(changes);
     editor.commitPreview();
   }
 </script>
@@ -59,6 +68,52 @@
       }}
     />
   </div>
+{/if}
+
+{#if active?.kind === "stamps"}
+  {@const shadow = active.dropShadow}
+  <div class="controls">
+    <label class="label" title="A soft shadow on the ground under every stamp on the layer">
+      <input type="checkbox" checked={shadow.on} onchange={(e) => commitShadow({ on: e.currentTarget.checked })} />
+      Drop shadow
+    </label>
+  </div>
+  {#if shadow.on}
+    <div class="controls">
+      <span class="label" title="The way the shadow falls, in degrees clockwise from the right">Angle:</span>
+      <NumberField
+        value={shadow.angle}
+        min={0}
+        max={359}
+        oninput={(v) => previewShadow({ angle: v })}
+        onchange={(v) => commitShadow({ angle: v })}
+      />
+      <span class="label" title="How far the shadow falls from each stamp, in map pixels">Distance:</span>
+      <NumberField
+        value={shadow.distance}
+        min={0}
+        oninput={(v) => previewShadow({ distance: v })}
+        onchange={(v) => commitShadow({ distance: v })}
+      />
+    </div>
+    <div class="controls">
+      <span class="label" title="How far the shadow's edge fades, in map pixels">Softness:</span>
+      <NumberField
+        value={shadow.softness}
+        min={0}
+        oninput={(v) => previewShadow({ softness: v })}
+        onchange={(v) => commitShadow({ softness: v })}
+      />
+      <span class="label">Opacity:</span>
+      <NumberField
+        value={Math.round(shadow.opacity * 100)}
+        min={0}
+        max={100}
+        oninput={(v) => previewShadow({ opacity: v / 100 })}
+        onchange={(v) => commitShadow({ opacity: v / 100 })}
+      />
+    </div>
+  {/if}
 {/if}
 
 <style>
