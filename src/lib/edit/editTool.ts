@@ -89,7 +89,10 @@ export function createEditTool(
   }
 
   function preview(grab: Grab, change: Change) {
-    editor.preview(grab(change).command);
+    const { command, ids } = grab(change);
+    editor.preview(command);
+    // A texture patch is named by where it lies, so one that moves comes back under a new name.
+    if (ids.length !== selection.ids.size || ids.some((id) => !selection.ids.has(id))) selection.set(ids);
   }
 
   function moveOffset(move: Extract<Gesture, { kind: "move" }>, point: Point): Point {
