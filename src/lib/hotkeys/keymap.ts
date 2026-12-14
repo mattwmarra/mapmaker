@@ -1,8 +1,13 @@
+import { invoke } from "@tauri-apps/api/core";
 import { overlaps, offered, type Action } from "$lib/actions/action";
 import { followCharacter, withShift, type Layout } from "./keys";
 
 // The keys the user changed, by action id. An empty list leaves the action without a key.
 export type KeyChanges = Record<string, string[]>;
+
+export const loadKeymap = () => invoke<KeyChanges>("keymap");
+
+export const saveKeymap = (changes: KeyChanges) => invoke<void>("save_keymap", { changes });
 
 export interface Binding {
   action: Action;
