@@ -2,11 +2,13 @@
   import type { Snippet } from "svelte";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import { sightLines } from "$lib/walls/sightLines.svelte";
-  import ModeSelector from "./ModeSelector.svelte";
+  import ModeBar from "./ModeBar.svelte";
   import type { Mode } from "./modes";
 
   interface Props {
+    // The mode in use, which is a borrowed one while its key is held.
     mode: Mode;
+    chosenMode: Mode;
     snapping: boolean;
     onmode: (mode: Mode) => void;
     onsnapping: (snapping: boolean) => void;
@@ -14,12 +16,12 @@
     children?: Snippet;
   }
 
-  let { mode, snapping, onmode, onsnapping, children }: Props = $props();
+  let { mode, chosenMode, snapping, onmode, onsnapping, children }: Props = $props();
 </script>
 
 <!-- Floats over the canvas like Blender's viewport header. -->
 <div class="header">
-  <ModeSelector {mode} {onmode} />
+  <ModeBar chosen={chosenMode} active={mode} {onmode} />
   <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
   {#if mode === "place" || mode === "edit" || mode === "paint" || mode === "structure"}
     <button

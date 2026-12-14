@@ -410,6 +410,7 @@
       <MapCanvas bind:this={mapCanvas} {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
         mode={activeMode}
+        chosenMode={modeSwitch.mode}
         {snapping}
         onmode={(next) => modeSwitch.choose(next)}
         onsnapping={(on) => (snapping = on)}

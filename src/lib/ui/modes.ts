@@ -15,7 +15,7 @@ export const modes: { id: Mode; label: string; description: string; icon: string
     id: "scatter",
     label: "Scatter",
     description: "Brush objects on at random, such as rubble, trees or clutter",
-    icon: "M3 4h1M11 3h1M7 7h1M3 11h1M12 10h1M8 13h1",
+    icon: "M3.5 4h.5M11 3h.5M7.5 7.5h.5M3 11.5h.5M12 10h.5M8 13h.5",
   },
   {
     id: "paint",
