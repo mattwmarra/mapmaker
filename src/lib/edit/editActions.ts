@@ -7,7 +7,7 @@ import { copyItems, cutItems, duplicateItems, flipItems, nudgeDistance, nudgeIte
 import type { Selection } from "./selection";
 
 // Selecting works in Edit mode, and in Place mode with nothing picked, where a click selects stamps.
-export const selecting = ["edit", "place.selecting"];
+const selecting = ["edit", "place.selecting"];
 
 interface SelectionKeys {
   // Backs out one step in whichever mode is active, ending with putting down what was being placed.

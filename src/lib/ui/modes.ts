@@ -3,7 +3,7 @@ import type { ModeSwitch } from "./modeSwitch.svelte";
 
 export type Mode = "place" | "edit" | "scatter" | "paint" | "structure" | "light";
 
-// In the order of their number keys, with Edit last, since Tab toggles it. Icons are SVG paths on a 16 by 16 grid.
+// In the order of their number keys, with Edit last, since Tab toggles it.
 export const modes: { id: Mode; label: string; description: string; icon: string }[] = [
   {
     id: "place",

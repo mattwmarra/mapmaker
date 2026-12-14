@@ -7,7 +7,6 @@ import { shadowChange, type LightSettings } from "./light";
 // being dragged or scrubbed.
 type ChangeLight = (changes: Partial<LightSettings>, done: boolean) => void;
 
-// Icons are SVG paths on a 16 by 16 grid.
 const shapes: { id: LightShape; label: string; description: string; icon: string }[] = [
   {
     id: "circle",

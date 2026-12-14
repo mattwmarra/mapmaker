@@ -7,6 +7,7 @@ export interface Action {
   id: string;
   label: string;
   description?: string;
+  // SVG path data on a 16 by 16 grid.
   icon?: string;
   // The editor section, such as "Modes" or "Structure".
   group: string;
