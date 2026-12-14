@@ -5,11 +5,10 @@ import type { Selection } from "$lib/edit/selection";
 import { addDoors, addWalls, updateDoors, updateWalls } from "$lib/map/commands";
 import { newId, type Door, type Wall } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
+import { DOOR_COLOR, WALL_COLOR } from "./sightLines.svelte";
 import { cleanWallPoints, doorEnds, isClosed, snapWallPoint, wallOrDoorAt, type Picked, type WallSettings } from "./walls";
 
 const ACCENT = 0xd9a441;
-const WALL_COLOR = 0x6fc3ff;
-const DOOR_COLOR = 0xf2734b;
 // Screen pixels, converted to map pixels at draw time so lines and handles stay the same size at any zoom.
 const LINE_WIDTH = 3;
 const HANDLE_SIZE = 8;
