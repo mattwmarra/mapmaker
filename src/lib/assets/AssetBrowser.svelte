@@ -4,14 +4,23 @@
   import { filterAssets, folderCounts, folderList } from "./filter";
   import FolderTree from "./FolderTree.svelte";
   import { selectAssets } from "./multiSelect";
-  import { addLibrarySource, scanLibrarySource, type AssetKind, type GroupMarks, type LibraryAsset, type Source } from "./library";
+  import {
+    addLibrarySource,
+    isPack,
+    scanLibrarySource,
+    type AssetKind,
+    type GroupMarks,
+    type LibraryAsset,
+    type Source,
+  } from "./library";
   import { sourceFor, type Pick, type PickedAsset } from "./pick";
   import SourceBar from "./SourceBar.svelte";
+  import { inTab, type AssetTab } from "./tabs";
 
   interface Props {
     kind: AssetKind;
-    // The kinds to offer as tabs, when there is a choice.
-    kinds: { kind: AssetKind; label: string }[];
+    // The kinds of art the current tool can use; more than one shows as tabs.
+    tabs: AssetTab[];
     onkind: (kind: AssetKind) => void;
     picked: Pick | null;
     onpick: (pick: Pick) => void;
@@ -24,11 +33,12 @@
     onscale: (scale: number) => void;
   }
 
-  let { kind, kinds, onkind, picked, onpick, choice, onchoose, group, ontogglemember, scale, onscale }: Props = $props();
+  let { kind, tabs, onkind, picked, onpick, choice, onchoose, group, ontogglemember, scale, onscale }: Props = $props();
 
   // Raw state, because proxying thousands of scan results buys nothing: the list is replaced, never edited.
   let sources = $state.raw<Source[]>([]);
   let assets = $state.raw<LibraryAsset[]>([]);
+  let scanning = $state(false);
   let sourcePath = $state("");
   let folder = $state("");
   let query = $state("");
@@ -36,8 +46,11 @@
   let anchor: string | null = null;
 
   const source = $derived(sources.find((s) => s.path === sourcePath));
-  const listed = $derived(assets.filter((a) => a.category === kind));
-  const folders = $derived(folderList(listed));
+  const tab = $derived(tabs.find((t) => t.kind === kind));
+  const listed = $derived(tab ? inTab(assets, tab) : []);
+  // Each kind in a pack starts its folders afresh, so only the current kind's belong together. A plain folder shows
+  // all of its folders, so one sorted as the wrong kind can still be right-clicked.
+  const folders = $derived(folderList(isPack(sourcePath) ? listed : assets));
   const counts = $derived(folderCounts(listed));
   const shown = $derived(filterAssets(listed, folder, query));
   // The selection is whatever is being placed, unless that is a group.
@@ -51,11 +64,15 @@
     error = "";
     if (!path) return;
     let stale = false;
+    scanning = true;
     scanLibrarySource(path)
       .then((found) => {
         if (!stale) assets = found;
       })
-      .catch((e) => (error = String(e)));
+      .catch((e) => (error = String(e)))
+      .finally(() => {
+        if (!stale) scanning = false;
+      });
     return () => {
       stale = true;
     };
@@ -95,18 +112,20 @@
       </span>
     {/if}
   </header>
-  {#if kinds.length > 1}
+  {#if tabs.length > 1}
     <div class="kinds" role="tablist">
-      {#each kinds as k (k.kind)}
-        <button role="tab" class:on={k.kind === kind} aria-selected={k.kind === kind} onclick={() => onkind(k.kind)}>
-          {k.label}
+      {#each tabs as t (t.kind)}
+        <button role="tab" class:on={t.kind === kind} aria-selected={t.kind === kind} onclick={() => onkind(t.kind)}>
+          {t.label}
         </button>
       {/each}
     </div>
   {/if}
   <SourceBar bind:sources bind:sourcePath onpixelspercell={setPixelsPerCell} onerror={(e) => (error = e)} />
 
-  {#if source}
+  {#if !tab}
+    <p class="hint">Sight walls use no art from the library.</p>
+  {:else if source}
     <div class="row">
       <span class="label">Scale</span>
       <NumberField
@@ -121,21 +140,26 @@
     {#key source.path}
       <FolderTree {folders} {counts} total={listed.length} rootName={sourceName(source.path)} bind:folder />
     {/key}
-    <input class="search" type="search" placeholder={`Search ${kinds.find((k) => k.kind === kind)?.label.toLowerCase() ?? "assets"}`} bind:value={query} />
+    <input class="search" type="search" placeholder={`Search ${tab.label.toLowerCase()}`} bind:value={query} />
     <div class="count">{shown.length} of {listed.length}</div>
+    {#if !scanning && listed.length === 0}
+      <p class="hint">No {tab.label.toLowerCase()} in this {isPack(source.path) ? "pack" : "folder"}.</p>
+    {/if}
   {/if}
 
   {#if error}
     <p class="error">{error}</p>
   {/if}
 
-  <AssetGrid
-    assets={shown}
-    {selectedPaths}
-    onselect={pick}
-    {group}
-    ontogglemember={(asset) => ontogglemember(asset.path)}
-  />
+  {#if tab}
+    <AssetGrid
+      assets={shown}
+      {selectedPaths}
+      onselect={pick}
+      {group}
+      ontogglemember={(asset) => ontogglemember(asset.path)}
+    />
+  {/if}
 </aside>
 
 <style>
@@ -223,6 +247,12 @@
   .count {
     opacity: 0.6;
     font-size: 12px;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    opacity: 0.55;
   }
 
   .error {

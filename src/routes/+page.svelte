@@ -4,6 +4,7 @@
   import { librarySources } from "$lib/assets/library";
   import type { Pick } from "$lib/assets/pick";
   import PickerWindow from "$lib/assets/PickerWindow.svelte";
+  import { assetTabs } from "$lib/assets/tabs";
   import { createPickPrompt } from "$lib/assets/pickPrompt";
   import { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
@@ -41,7 +42,7 @@
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
-  import { artKinds, StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
+  import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor } from "$lib/ui/modeLayers";
@@ -407,7 +408,7 @@
       />
       <AssetBrowser
         kind={painting ? "patterns" : building ? structures.browsing : "objects"}
-        kinds={building ? artKinds : []}
+        tabs={assetTabs(activeMode, structures.tool, structures.browsing)}
         onkind={(kind) => (structures.browsing = kind)}
         {picked}
         onpick={pick}
@@ -426,7 +427,7 @@
 {#if pickPrompt}
   <PickerWindow
     {...pickPrompt}
-    kind={painting ? "patterns" : "objects"}
+    tab={assetTabs(activeMode, structures.tool, structures.browsing)[0]}
     message={painting ? "No texture selected. Pick one to paint with." : "No asset selected. Pick one to scatter."}
     onchoose={(asset) => (painting ? paint.pattern.pick(asset) : pick({ groupId: null, assets: [asset] }))}
     onclose={() => (pickPrompt = null)}

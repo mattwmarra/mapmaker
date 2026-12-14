@@ -42,12 +42,13 @@
       <button
         class="row"
         class:selected={folder === f}
+        class:empty={!counts.has(f)}
         onclick={() => (folder = f)}
         ondblclick={() => parents.has(f) && toggle(f)}
         title={f}
       >
         <span class="name">{f.split("/").at(-1)}</span>
-        <span class="count">{counts.get(f)}</span>
+        <span class="count">{counts.get(f) ?? 0}</span>
       </button>
     </li>
   {/each}
@@ -92,6 +93,10 @@
 
   .row:hover {
     background: #2b2e36;
+  }
+
+  .row.empty {
+    opacity: 0.45;
   }
 
   .row.selected {

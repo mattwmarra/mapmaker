@@ -36,14 +36,6 @@ interface OpeningArt {
 // Floor paints floor layers and sight walls draws the map's free-standing walls and doors; the rest work on structures.
 export type StructureTool = "select" | "room" | "door" | "window" | "floor" | "walls";
 
-// The art the asset browser offers while building, as tabs.
-export const artKinds: { kind: AssetKind; label: string }[] = [
-  { kind: "patterns", label: "Floors" },
-  { kind: "walls", label: "Walls" },
-  { kind: "doors", label: "Doors" },
-  { kind: "windows", label: "Windows" },
-];
-
 export class StructureMode {
   tool = $state<StructureTool>("room");
   // The art tab the asset browser shows.

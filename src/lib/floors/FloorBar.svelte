@@ -1,16 +1,19 @@
 <script lang="ts">
   import type { PickedAsset } from "$lib/assets/pick";
   import PickerWindow from "$lib/assets/PickerWindow.svelte";
+  import type { AssetTab } from "$lib/assets/tabs";
   import { floorDrawings, type FloorSettings } from "./floorTool";
 
   interface Props {
     settings: FloorSettings;
+    // Painting also offers terrain; floors in a structure take patterns only.
+    tab: AssetTab;
     // The picked pattern's file name, or null before one is picked.
     patternName: string | null;
     onpattern: (asset: PickedAsset) => void;
   }
 
-  let { settings = $bindable(), patternName, onpattern }: Props = $props();
+  let { settings = $bindable(), tab, patternName, onpattern }: Props = $props();
 
   let picker = $state<{ x: number; y: number } | null>(null);
 
@@ -49,7 +52,7 @@
 {#if picker}
   <PickerWindow
     {...picker}
-    kind="patterns"
+    {tab}
     message={patternName ? "Pick a texture to paint with." : "No texture selected. Pick one to paint with."}
     onchoose={onpattern}
     onclose={() => (picker = null)}
