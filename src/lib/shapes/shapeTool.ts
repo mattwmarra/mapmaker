@@ -87,13 +87,17 @@ export function createShapeTool(
     draw();
   }
 
+  // Caught on the way down and kept from the page while a polygon is under way, where Esc would also clear the
+  // selection and Backspace delete it.
   function onKeyDown(event: KeyboardEvent) {
     if (!draft || event.target instanceof HTMLInputElement) return;
     if (event.key === "Enter") finishPolygon(draft);
-    else if (event.key === "Escape") {
-      draft = null;
-      draw();
-    }
+    else if (event.key === "Escape") draft = null;
+    else if (event.key === "Backspace" || event.key === "Delete") draft = draft.length > 1 ? draft.slice(0, -1) : null;
+    else return;
+    event.stopPropagation();
+    event.preventDefault();
+    draw();
   }
 
   return {
@@ -101,10 +105,10 @@ export function createShapeTool(
       context = canvas;
       context.overlay.addChild(outline);
       context.setCursor("crosshair");
-      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keydown", onKeyDown, true);
     },
     detach() {
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
       context.setCursor("");
       outline.destroy();
     },
