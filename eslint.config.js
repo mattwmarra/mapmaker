@@ -24,6 +24,6 @@ export default ts.config(
     },
   },
   {
-    ignores: ["build/", ".svelte-kit/", "src-tauri/target/"],
+    ignores: ["build/", ".svelte-kit/", "src-tauri/target/", ".claude/"],
   },
 );
