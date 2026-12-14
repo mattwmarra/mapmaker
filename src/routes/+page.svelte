@@ -29,11 +29,13 @@
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
+  import { lightActions } from "$lib/lighting/lightActions";
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
+  import { visionHeld } from "$lib/lighting/vision.svelte";
   import { removeLights, updateLights } from "$lib/map/commands";
   import { createMap, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
@@ -213,6 +215,7 @@
         cursor: () => mapCanvas?.cursor() ?? null,
       }),
       ...stampActions(orientation),
+      ...lightActions(visionHeld),
     ]);
   });
 
