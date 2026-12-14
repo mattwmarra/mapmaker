@@ -31,6 +31,15 @@ describe("layerFor", () => {
     expect(kinds(editor)).toEqual(["floor", "structure", "stamps", "lighting"]);
   });
 
+  it("puts new paths over the textures and under the structures", () => {
+    const editor = crypt();
+    editor.map.layers.unshift(createFloorLayer("Textures"), createStructureLayer("Structures"));
+
+    layerFor(editor, ["paths"]);
+
+    expect(kinds(editor)).toEqual(["floor", "paths", "structure", "stamps", "lighting"]);
+  });
+
   it("puts a new lighting layer on top", () => {
     const editor = new Editor(createMap("Crypt", 10, 10));
     editor.map.layers.push(createStructureLayer("Structures"));

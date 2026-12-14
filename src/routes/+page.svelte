@@ -242,7 +242,7 @@
     if (m === "light") return ["lighting"];
     if (m === "paint") return ["floor", "paint"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
-    if (m === "edit") return ["stamps", "floor", "paint", "structure", "lighting"];
+    if (m === "edit") return ["stamps", "floor", "paint", "paths", "structure", "lighting"];
     return ["stamps"];
   }
 
@@ -272,10 +272,10 @@
     else mode = next;
   }
 
-  // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
+  // Pattern, paint and path layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
   function layerMode(kind: Layer["kind"], current: Mode): Mode {
     if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
-    if (kind === "paint" || (kind === "floor" && !(current === "structure" && structures.tool === "floor"))) return "paint";
+    if (kind === "paint" || kind === "paths" || (kind === "floor" && !(current === "structure" && structures.tool === "floor"))) return "paint";
     return kind === "lighting" ? "light" : "structure";
   }
 

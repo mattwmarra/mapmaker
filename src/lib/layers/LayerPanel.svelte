@@ -4,6 +4,7 @@
     createFloorLayer,
     createLightingLayer,
     createPaintLayer,
+    createPathLayer,
     createStampLayer,
     createStructureLayer,
     type Layer,
@@ -28,6 +29,7 @@
     stamps: "Stamp layer",
     floor: "Texture layer",
     paint: "Paint layer",
+    paths: "Path layer",
     structure: "Structure layer",
     lighting: "Lighting layer",
   };
@@ -214,6 +216,9 @@
     </button>
     <button class="icon" onclick={() => add(createPaintLayer("Paint"))} title="New paint layer">
       <LayerIcon kind="paint" />
+    </button>
+    <button class="icon" onclick={() => add(createPathLayer("Paths"))} title="New path layer">
+      <LayerIcon kind="paths" />
     </button>
     <button class="icon" onclick={() => add(createStructureLayer("Structures"))} title="New structure layer">
       <LayerIcon kind="structure" />

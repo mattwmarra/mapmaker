@@ -20,6 +20,7 @@ import { stampOutline } from "$lib/lighting/silhouette";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import { PaintMarkView } from "$lib/paint/paintView";
 import { marksOverlap } from "$lib/paint/softMask";
+import { PathView } from "$lib/paths/pathView";
 import { StructureView } from "$lib/structures/structureView";
 import type { Rect } from "$lib/edit/box";
 import type {
@@ -32,6 +33,8 @@ import type {
   MapDocument,
   PaintLayer,
   PaintMark,
+  Path,
+  PathLayer,
   Stamp,
   StampLayer,
   StructureLayer,
@@ -107,6 +110,8 @@ export class MapScene {
   // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
+  // Like floors: a moved or reshaped path is a new object.
+  private paths = new Map<string, { view: PathView; path: Path }>();
   // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
   private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
@@ -134,6 +139,7 @@ export class MapScene {
         this.syncPaint(view.container, layer, liveItems, map.cellSize);
         clipToMap(view, map);
       }
+      else if (layer.kind === "paths") this.syncPaths(view.container, layer, liveItems);
       else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
       else this.syncLights(view, layer, liveItems);
     });
@@ -158,6 +164,11 @@ export class MapScene {
       if (liveItems.has(id)) continue;
       paint.view.destroy();
       this.paintMarks.delete(id);
+    }
+    for (const [id, path] of this.paths) {
+      if (liveItems.has(id)) continue;
+      path.view.destroy();
+      this.paths.delete(id);
     }
     for (const [id, structure] of this.structures) {
       if (liveItems.has(id)) continue;
@@ -249,6 +260,34 @@ export class MapScene {
         // A later edit may have replaced the mark, or what erases it, while its pattern was loading.
         if (paint.view.container.destroyed || paint.mark !== mark || paint.erasers !== erasers) return;
         paint.view.draw(mark, look, erasers, texture, cellSize);
+        this.onTextureLoad();
+      }),
+    );
+  }
+
+  private syncPaths(container: Container, layer: PathLayer, live: Set<string>) {
+    layer.paths.forEach((path, index) => {
+      live.add(path.id);
+      let drawn = this.paths.get(path.id);
+      if (!drawn) {
+        drawn = { view: new PathView(), path };
+        this.paths.set(path.id, drawn);
+        this.drawPath(drawn.view, path);
+      } else if (drawn.path !== path) {
+        drawn.path = path;
+        this.drawPath(drawn.view, path);
+      }
+      if (drawn.view.mesh.parent !== container) container.addChild(drawn.view.mesh);
+      drawn.view.mesh.zIndex = index;
+    });
+  }
+
+  private drawPath(view: PathView, path: Path) {
+    this.track(
+      Assets.load<Texture>(assetUrl(path.asset)).then((texture) => {
+        // A later edit may have replaced the path while its art was loading.
+        if (view.mesh.destroyed || this.paths.get(path.id)?.path !== path) return;
+        view.draw(path, texture);
         this.onTextureLoad();
       }),
     );

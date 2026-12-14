@@ -3,15 +3,16 @@ import {
   createFloorLayer,
   createLightingLayer,
   createPaintLayer,
+  createPathLayer,
   createStampLayer,
   createStructureLayer,
   type Layer,
 } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 
-// How high each kind of layer sits in a map built from the ground up: textures, then the walls standing on them, then
-// the props standing in the rooms, then light over everything.
-const depth: Record<Layer["kind"], number> = { floor: 0, paint: 0, structure: 1, stamps: 2, lighting: 3 };
+// How high each kind of layer sits in a map built from the ground up: textures, then the roads and rivers running over
+// them, then the walls standing on them, then the props standing in the rooms, then light over everything.
+const depth: Record<Layer["kind"], number> = { floor: 0, paint: 0, paths: 1, structure: 2, stamps: 3, lighting: 4 };
 
 function newLayer(kind: Layer["kind"]): Layer {
   switch (kind) {
@@ -19,6 +20,8 @@ function newLayer(kind: Layer["kind"]): Layer {
       return createFloorLayer("Textures");
     case "paint":
       return createPaintLayer("Paint");
+    case "paths":
+      return createPathLayer("Paths");
     case "structure":
       return createStructureLayer("Structures");
     case "stamps":

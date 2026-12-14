@@ -166,7 +166,26 @@ export interface StructureLayer extends LayerBase {
   structures: Structure[];
 }
 
-export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | StructureLayer;
+// Path art, such as a road or a fence, repeated along a line through the points as a strip the width given, in map
+// pixels. The art keeps its proportions, so a wider strip repeats it less often. A smooth path curves through its
+// points; a closed one runs from its last point back to its first.
+export interface Path {
+  id: string;
+  asset: string;
+  points: { x: number; y: number }[];
+  width: number;
+  smooth: boolean;
+  closed: boolean;
+  // An open path fades in and out over its ends, so it blends into the ground instead of stopping square.
+  fadeEnds: boolean;
+}
+
+export interface PathLayer extends LayerBase {
+  kind: "paths";
+  paths: Path[];
+}
+
+export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | PathLayer | StructureLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -229,6 +248,10 @@ export function createPaintLayer(name: string): PaintLayer {
   return { id: newId(), kind: "paint", name, blendMode: "normal", opacity: 1, visible: true, locked: false, marks: [] };
 }
 
+export function createPathLayer(name: string): PathLayer {
+  return { id: newId(), kind: "paths", name, blendMode: "normal", opacity: 1, visible: true, locked: false, paths: [] };
+}
+
 export function createStructureLayer(name: string): StructureLayer {
   return {
     id: newId(),
@@ -281,6 +304,12 @@ export function paintLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function pathLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "paths") throw new Error(`No path layer with id ${id}`);
+  return layer;
+}
+
 export function structureLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
   if (layer?.kind !== "structure") throw new Error(`No structure layer with id ${id}`);
@@ -295,6 +324,8 @@ function layerAssets(layer: Layer): string[] {
       return layer.areas.map((area) => area.pattern);
     case "paint":
       return layer.marks.flatMap((mark) => (mark.pattern ? [mark.pattern.asset] : []));
+    case "paths":
+      return layer.paths.map((path) => path.asset);
     case "structure":
       return layer.structures
         .flatMap((s) => [s.wall, s.door, s.window, ...s.rooms.map((room) => room.floor)])
