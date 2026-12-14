@@ -8,8 +8,9 @@ import {
   joinRooms,
   openingAlong,
   openingAt,
-  reshapeRoom,
+  reshapeRooms,
   roomAt,
+  slideOpening,
   structureSight,
   touchedRooms,
   wallLines,
@@ -142,7 +143,7 @@ describe("withRooms", () => {
   });
 });
 
-describe("reshapeRoom", () => {
+describe("reshapeRooms", () => {
   const map = createMap("Test", 20, 20, 100);
   const shift = (dx: number, dy: number) => (p: { x: number; y: number }) => ({ x: p.x + dx, y: p.y + dy });
 
@@ -151,7 +152,7 @@ describe("reshapeRoom", () => {
     structure.doors = [{ id: "door", x1: 200, y1: 0, x2: 200, y2: 100, open: false }];
     structure.windows = [{ id: "window", x1: 0, y1: 100, x2: 0, y2: 200 }];
 
-    const [moved] = reshapeRoom([structure], structure.id, structure.rooms[0].id, shift(300, 0), map)!;
+    const [moved] = reshapeRooms([structure], [structure.rooms[0].id], shift(300, 0), map)!;
 
     expect(moved.rooms[0].shape).toEqual(box(300, 0, 200, 200));
     expect(moved.doors[0]).toMatchObject({ x1: 500, y1: 0, x2: 500, y2: 100 });
@@ -167,7 +168,7 @@ describe("reshapeRoom", () => {
     ];
     const squash = (p: { x: number; y: number }) => ({ x: p.x, y: p.y / 2 });
 
-    const [resized] = reshapeRoom([structure], structure.id, structure.rooms[0].id, squash, map)!;
+    const [resized] = reshapeRooms([structure], [structure.rooms[0].id], squash, map)!;
 
     expect(resized.doors.map((d) => d.id)).toEqual(["north"]);
   });
@@ -176,9 +177,28 @@ describe("reshapeRoom", () => {
     const left = structureOf(box(0, 0, 200, 200));
     const right = structureOf(box(300, 0, 200, 200));
 
-    const moved = reshapeRoom([left, right], left.id, left.rooms[0].id, shift(200, 0), map)!;
+    const moved = reshapeRooms([left, right], [left.rooms[0].id], shift(200, 0), map)!;
 
     expect(moved[0].rooms[0].shape).toEqual(box(200, 0, 100, 200));
+  });
+
+  it("moves rooms side by side together without one giving way to the other", () => {
+    const pair = structureOf(box(0, 0, 200, 200), box(200, 0, 200, 200));
+
+    const [moved] = reshapeRooms([pair], pair.rooms.map((r) => r.id), shift(200, 0), map)!;
+
+    expect(moved.rooms.map((r) => r.shape)).toEqual([box(200, 0, 200, 200), box(400, 0, 200, 200)]);
+  });
+});
+
+describe("slideOpening", () => {
+  it("slides a door along its wall to the whole squares nearest the point", () => {
+    const structure = structureOf(box(0, 0, 400, 200));
+    structure.doors = [{ id: "door", x1: 0, y1: 0, x2: 100, y2: 0, open: false }];
+
+    const slid = slideOpening(structure, "door", { x: 260, y: 40 }, 100);
+
+    expect(slid.doors[0]).toMatchObject({ x1: 200, y1: 0, x2: 300, y2: 0 });
   });
 });
 

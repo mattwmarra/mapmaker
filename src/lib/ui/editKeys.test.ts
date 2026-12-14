@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { StampClipboard } from "$lib/edit/clipboard.svelte";
+import { Clipboard } from "$lib/edit/clipboard.svelte";
 import { Selection } from "$lib/edit/selection";
 import { QUARTER_TURN, ROTATION_SNAP } from "$lib/edit/transform";
 import { createMap, stampLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
 import { Orientation } from "$lib/stamps/orientation";
 import { createStamp } from "$lib/stamps/stamp";
-import { editStampKey, placeStampKey } from "./stampKeys";
+import { stampEditable } from "$lib/stamps/stampEditable";
+import { editKey, placeStampKey } from "./editKeys";
 
 function press(key: string, modifiers: Partial<KeyboardEvent> = {}) {
   return { key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...modifiers } as KeyboardEvent;
@@ -21,17 +22,17 @@ function editing(snap: boolean) {
   const selection = new Selection();
   selection.set([stamp.id]);
   const editor = new Editor(map);
-  const keys = { editor, layerId, selection, clipboard: new StampClipboard(), snap, cursor: null };
+  const keys = { editor, layer: stampEditable(editor, layerId), selection, clipboard: new Clipboard(), snap, cursor: null };
   const stamps = () => stampLayer(editor.map, layerId).stamps;
   return { keys, stamps };
 }
 
-describe("stamp keys", () => {
+describe("edit keys", () => {
   it("nudges a square with snapping and five with Shift", () => {
     const { keys, stamps } = editing(true);
 
-    editStampKey(press("ArrowRight"), keys);
-    editStampKey(press("ArrowDown", { shiftKey: true }), keys);
+    editKey(press("ArrowRight"), keys);
+    editKey(press("ArrowDown", { shiftKey: true }), keys);
 
     expect(stamps()[0]).toMatchObject({ x: 250, y: 650 });
   });
@@ -39,15 +40,15 @@ describe("stamp keys", () => {
   it("duplicates with Ctrl+D", () => {
     const { keys, stamps } = editing(true);
 
-    expect(editStampKey(press("d", { ctrlKey: true }), keys)).toBe(true);
+    expect(editKey(press("d", { ctrlKey: true }), keys)).toBe(true);
     expect(stamps()).toHaveLength(2);
   });
 
   it("leaves keys it has no use for to the page", () => {
     const { keys } = editing(true);
 
-    expect(editStampKey(press("z", { ctrlKey: true }), keys)).toBe(false);
-    expect(editStampKey(press("Tab"), keys)).toBe(false);
+    expect(editKey(press("z", { ctrlKey: true }), keys)).toBe(false);
+    expect(editKey(press("Tab"), keys)).toBe(false);
   });
 
   it("turns the next stamp a quarter with R, back with Shift+R and by 15 degrees with Alt", () => {

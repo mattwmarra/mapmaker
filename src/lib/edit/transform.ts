@@ -4,6 +4,15 @@ import { newId, type Stamp } from "$lib/map/document";
 
 export type StampChanges = Map<string, Partial<StampProps>>;
 
+// What a drag on the selection, or a key, does to it. A flip mirrors the selection across its own middle, and a stretch
+// moves every point the way dragging a room's handle does.
+export type Change =
+  | { kind: "move"; offset: Point }
+  | { kind: "scale"; center: Point; factor: number }
+  | { kind: "rotate"; center: Point; angle: number }
+  | { kind: "flip" }
+  | { kind: "stretch"; reshape: (p: Point) => Point };
+
 export const ROTATION_SNAP = Math.PI / 12;
 export const QUARTER_TURN = Math.PI / 2;
 const MIN_SCALE_FACTOR = 0.01;
@@ -44,6 +53,41 @@ export function mirrored(stamps: Stamp[]): StampChanges {
 
 export function duplicated(stamps: Stamp[], offset: Point): Stamp[] {
   return stamps.map((s) => ({ ...s, id: newId(), x: s.x + offset.x, y: s.y + offset.y }));
+}
+
+export const offsetBy = (offset: Point) => (p: Point) => ({ x: p.x + offset.x, y: p.y + offset.y });
+
+// The change as a mapping of points, for items made of shapes and lines rather than stamps. A flip mirrors across the
+// middle given, since it depends on how far the items reach.
+export function pointMap(change: Change, middleX: number): (p: Point) => Point {
+  switch (change.kind) {
+    case "move":
+      return offsetBy(change.offset);
+    case "scale": {
+      const { center } = change;
+      const f = sizeFactor(change);
+      return (p) => ({ x: center.x + (p.x - center.x) * f, y: center.y + (p.y - center.y) * f });
+    }
+    case "rotate": {
+      const { center } = change;
+      const cos = Math.cos(change.angle);
+      const sin = Math.sin(change.angle);
+      return (p) => {
+        const dx = p.x - center.x;
+        const dy = p.y - center.y;
+        return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
+      };
+    }
+    case "flip":
+      return (p) => ({ x: 2 * middleX - p.x, y: p.y });
+    case "stretch":
+      return change.reshape;
+  }
+}
+
+// How much the change grows sizes that go with an item, such as the soft edge of a paint stroke.
+export function sizeFactor(change: Change) {
+  return change.kind === "scale" ? Math.max(MIN_SCALE_FACTOR, change.factor) : 1;
 }
 
 export function snapAngle(angle: number, step = ROTATION_SNAP) {

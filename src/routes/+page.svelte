@@ -11,11 +11,12 @@
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import { createBrushTool } from "$lib/brush/brushTool";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
+  import { editableFor } from "$lib/edit/editTarget";
   import { createEditTool } from "$lib/edit/editTool";
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
-  import { StampClipboard } from "$lib/edit/clipboard.svelte";
+  import { Clipboard } from "$lib/edit/clipboard.svelte";
   import { Selection } from "$lib/edit/selection";
-  import { clipboardMenu, flipStamps } from "$lib/edit/stampEdits";
+  import { clipboardMenu, flipItems } from "$lib/edit/edits";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
@@ -24,10 +25,11 @@
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
+  import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
-  import { removeLights, removeStamps, updateLights } from "$lib/map/commands";
-  import { createMap, type Layer, type MapDocument } from "$lib/map/document";
+  import { removeLights, updateLights } from "$lib/map/commands";
+  import { createMap, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openMap, openRecentMap, saveMap } from "$lib/map/file";
   import { recentMaps } from "$lib/map/recentMaps.svelte";
@@ -45,8 +47,9 @@
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
+  import { pickedFrom } from "$lib/structures/structureSelection";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
-  import { editStampKey, placeStampKey } from "$lib/ui/stampKeys";
+  import { editKey, placeStampKey } from "$lib/ui/editKeys";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
@@ -57,7 +60,8 @@
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
   const lightSelection = new Selection();
-  const clipboard = new StampClipboard();
+  const editSelection = new Selection();
+  const clipboard = new Clipboard();
   const orientation = new Orientation();
   const groups = new GroupLibrary();
   const brush = new Brush();
@@ -107,11 +111,13 @@
   const painting = $derived(activeMode === "paint");
   const building = $derived(activeMode === "structure");
   const walling = $derived(building && structures.tool === "walls");
-  // Where the stamp edit keys and menu entries act: the active layer, when its stamps are being edited.
-  const editableLayerId = $derived(editing && layerKind === "stamps" && layerUsable ? layerId : null);
+  // What the edit keys and menu entries act on: the active layer, when it is being edited.
+  const editable = $derived(editing && layerUsable && layerId ? editableFor(editor, layerId) : null);
+  // Stamps and lights keep the selections Place and Light mode work on; the other kinds share one of their own.
+  const editingSelection = $derived(layerKind === "stamps" ? selection : layerKind === "lighting" ? lightSelection : editSelection);
   const hasSelection = $derived(
     editing
-      ? $selection.ids.size > 0
+      ? $editingSelection.ids.size > 0
       : lighting
         ? $lightSelection.ids.size > 0
         : walling
@@ -121,7 +127,7 @@
   // A copy, because edits change the light in place and Svelte only sees a new value as a change.
   const selectedLight = $derived.by(() => {
     const layer = $editor.map.layers.find((l) => l.id === layerId);
-    const light = lighting && layer?.kind === "lighting" ? layer.lights.find((l) => $lightSelection.ids.has(l.id)) : undefined;
+    const light = (lighting || editing) && layer?.kind === "lighting" ? layer.lights.find((l) => $lightSelection.ids.has(l.id)) : undefined;
     return light ? { ...light } : null;
   });
   // A number first, so a stroke's previews, which update the editor but not the cell size, leave the tool in place.
@@ -133,6 +139,7 @@
       return structures.createTool(layerId, brush, snapping, cellSize, placeScale);
     }
     if (!layerId || !layerUsable) return null;
+    if (editing) return createEditTool(editor, layerId, (id) => editableFor(editor, id), editingSelection, clipboard, snapping, activateLayer);
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
     if (painting) {
       if (layerKind !== "floor" && layerKind !== "paint") return null;
@@ -140,7 +147,6 @@
       return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
     if (layerKind !== "stamps") return null;
-    if (editing) return createEditTool(editor, layerId, selection, clipboard, snapping, activateLayer);
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
       if (!usablePick && !scatter.erase) return createPickPrompt((point, event) => (pickPrompt = { point, event }));
@@ -179,6 +185,13 @@
     });
   });
 
+  // The structure editor shows the room, door or window Edit mode picked.
+  $effect(() => {
+    const ids = $editSelection.ids;
+    if (!editing || layerKind !== "structure" || !layerId) return;
+    structureSelection.set(pickedFrom(structureLayer(editor.map, layerId).structures, ids));
+  });
+
   const fileMenu = $derived<MenuEntry[]>([
     { label: "New…", shortcut: shortcut("N"), action: newMap },
     { label: "Open…", shortcut: shortcut("O"), action: () => openMap(editor) },
@@ -194,7 +207,7 @@
     { label: "Undo", shortcut: shortcut("Z"), disabled: !$editor.canUndo, action: () => editor.undo() },
     { label: "Redo", shortcut: shortcut("Z", true), disabled: !$editor.canRedo, action: () => editor.redo() },
     "separator",
-    ...clipboardMenu(editor, editableLayerId, $selection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
+    ...clipboardMenu(editor, editable, $editingSelection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
     "separator",
     { label: "Select All", shortcut: shortcut("A"), disabled: !editing, action: selectAll },
     { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
@@ -224,11 +237,12 @@
   }
 
   // Paint mode paints crisp on a texture layer or soft on a paint layer, Structure mode's tools split between structure
-  // and texture layers, and sight walls belong to the map rather than a layer.
+  // and texture layers, sight walls belong to the map rather than a layer, and Edit mode works on any layer.
   function modeKinds(m: Mode): Layer["kind"][] {
     if (m === "light") return ["lighting"];
     if (m === "paint") return ["floor", "paint"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
+    if (m === "edit") return ["stamps", "floor", "paint", "structure", "lighting"];
     return ["stamps"];
   }
 
@@ -248,21 +262,21 @@
     followLayer(modeKinds("structure"));
   }
 
+  // Edit mode works on every kind of layer, so it stays, and Tab leaves it for the mode the layer belongs to.
   function activateLayer(id: string) {
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
-    if (kind === "stamps") {
-      if (mode === "light" || mode === "paint" || mode === "structure") mode = "place";
-      return;
-    }
-    if (mode === "edit") modeBeforeEdit = "place";
-    // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
-    if (kind === "paint" || (kind === "floor" && !(mode === "structure" && structures.tool === "floor"))) mode = "paint";
-    else if (kind === "lighting") mode = "light";
-    else if (kind === "structure") {
-      mode = "structure";
-      if (structures.layerKind !== "structure") structures.tool = "room";
-    }
+    const next = kind ? layerMode(kind, mode === "edit" ? modeBeforeEdit : mode) : mode;
+    if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
+    if (mode === "edit") modeBeforeEdit = next;
+    else mode = next;
+  }
+
+  // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
+  function layerMode(kind: Layer["kind"], current: Mode): Mode {
+    if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
+    if (kind === "paint" || (kind === "floor" && !(current === "structure" && structures.tool === "floor"))) return "paint";
+    return kind === "lighting" ? "light" : "structure";
   }
 
   // With a light selected the bar edits it; otherwise it sets up the next light drawn.
@@ -296,19 +310,18 @@
   }
 
   function selectAll() {
-    const layer = editor.map.layers.find((l) => l.id === layerId);
-    if (layer?.kind === "stamps") selection.set(layer.stamps.map((s) => s.id));
+    if (editable) editingSelection.set(editable.ids());
   }
 
   function deleteSelection() {
     if (building) return structures.deleteSelected(layerKind === "structure" ? layerId : null);
     if (!layerId) return;
     if (lighting && lightSelection.ids.size) editor.run(removeLights(layerId, [...lightSelection.ids]));
-    else if (editing && selection.ids.size) editor.run(removeStamps(layerId, [...selection.ids]));
+    else if (editable && editingSelection.ids.size) editor.run(editable.remove([...editingSelection.ids]));
   }
 
   function flipSelection() {
-    if (editableLayerId) flipStamps(editor, editableLayerId, selection);
+    if (editable) flipItems(editor, editable, editingSelection);
   }
 
   function isTyping(event: KeyboardEvent) {
@@ -318,10 +331,11 @@
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
     if (creatingMap || exporting || isTyping(event)) return;
-    const usedByStamps = editableLayerId
-      ? editStampKey(event, { editor, layerId: editableLayerId, selection, clipboard, snap: snapping, cursor: mapCanvas?.cursor() ?? null })
+    const cursor = mapCanvas?.cursor() ?? null;
+    const used = editable
+      ? editKey(event, { editor, layer: editable, selection: editingSelection, clipboard, snap: snapping, cursor })
       : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
-    if (usedByStamps) {
+    if (used) {
       event.preventDefault();
       return;
     }
@@ -355,7 +369,7 @@
     ) {
       brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
-      if (activeMode === "edit" || (editing && selection.ids.size > 0)) selection.set([]);
+      if (activeMode === "edit" || (editing && editingSelection.ids.size > 0)) editingSelection.set([]);
       else if (lighting) lightSelection.set([]);
       else if (building) structures.escape();
       else {
@@ -397,7 +411,7 @@
           <PaintBar {paint} {brush} soft={layerKind === "paint"} />
         {:else if building}
           <StructureBar mode={structures} {editor} {brush} ontool={chooseStructureTool} />
-        {:else if lighting}
+        {:else if lighting || (editing && selectedLight)}
           <LightBar
             light={selectedLight ?? lightSettings}
             editing={selectedLight !== null}
@@ -415,7 +429,7 @@
         {/if}
       </ViewportHeader>
       <GridMenu {editor} />
-      {#if building && layerId && layerKind === "structure"}
+      {#if (building || editing) && layerId && layerKind === "structure"}
         <StructureEditor
           {editor}
           {layerId}
@@ -443,7 +457,9 @@
     </div>
     <div class="sidebar">
       <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={activateLayer} />
-      {#if editing && layerId && layerUsable}
+      {#if editing && layerId && layerUsable && layerKind === "paint"}
+        <PaintMarkPanel {editor} selection={editSelection} {layerId} />
+      {:else if editing && layerId && layerUsable && layerKind === "stamps"}
         <SelectionPanel {editor} {selection} {layerId} />
       {/if}
       <GroupPanel

@@ -74,6 +74,18 @@ export function shapeBounds(shape: Shape) {
   return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
 }
 
+export function shapeCenter(shape: Shape): Point {
+  const { minX, minY, maxX, maxY } = shapeBounds(shape);
+  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+}
+
+// Every corner mapped to a new place, as a move, resize or turn does.
+export function transformShape(shape: Shape, reshape: (p: Point) => Point): Shape {
+  return shape.map((polygon) => polygon.map((ring) => ring.map(([x, y]) => pair(reshape({ x, y })))));
+}
+
+export const shapeRings = (shape: Shape): Point[][] => shape.flat().map((ring) => ring.map(([x, y]) => ({ x, y })));
+
 export const mapShape = (map: MapDocument) => rectangleShape({ x: 0, y: 0 }, { x: map.width, y: map.height });
 
 // Paint past the map's edge would never show in an export.

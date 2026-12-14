@@ -1,0 +1,23 @@
+import { floorEditable } from "$lib/floors/floorEditable";
+import { lightEditable } from "$lib/lighting/lightEditable";
+import type { Editor } from "$lib/map/editor";
+import { paintEditable } from "$lib/paint/paintEditable";
+import { stampEditable } from "$lib/stamps/stampEditable";
+import { structureEditable } from "$lib/structures/structureEditable";
+import type { EditableLayer } from "./editable";
+
+export function editableFor(editor: Editor, layerId: string): EditableLayer {
+  const layer = editor.map.layers.find((l) => l.id === layerId)!;
+  switch (layer.kind) {
+    case "stamps":
+      return stampEditable(editor, layerId);
+    case "paint":
+      return paintEditable(editor, layerId);
+    case "floor":
+      return floorEditable(editor, layerId);
+    case "structure":
+      return structureEditable(editor, layerId);
+    case "lighting":
+      return lightEditable(editor, layerId);
+  }
+}
