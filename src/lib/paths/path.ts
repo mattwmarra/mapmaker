@@ -92,13 +92,13 @@ export function pathStrip(path: Path): Strip {
     const after = path.closed && i === last ? line[1] : line[Math.min(last, i + 1)];
     const incoming = unit(before, p);
     const outgoing = unit(p, after);
-    const side = outgoing ?? incoming!;
-    const heading = incoming && outgoing ? unit({ x: 0, y: 0 }, { x: incoming.x + outgoing.x, y: incoming.y + outgoing.y }) : side;
+    const segment = outgoing ?? incoming!;
+    const sum = incoming && outgoing && { x: incoming.x + outgoing.x, y: incoming.y + outgoing.y };
     // Turning straight back leaves no heading between the two, so the strip squares off along the way it came.
-    const tangent = heading ?? side;
+    const tangent = (sum && unit({ x: 0, y: 0 }, sum)) ?? segment;
     // With y running down the map, this points to the right of the way the path heads.
     const normal = { x: -tangent.y, y: tangent.x };
-    const miter = 1 / Math.max(1 / MITER_LIMIT, normal.x * -side.y + normal.y * side.x);
+    const miter = 1 / Math.max(1 / MITER_LIMIT, normal.x * -segment.y + normal.y * segment.x);
     strip.left.push({ x: p.x - normal.x * half * miter, y: p.y - normal.y * half * miter });
     strip.right.push({ x: p.x + normal.x * half * miter, y: p.y + normal.y * half * miter });
     if (i > 0) strip.length += distance(line[i - 1], p);
