@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { solidHull } from "./silhouette";
+import { createStamp } from "$lib/stamps/stamp";
+import { solidHull, stampOutline } from "./silhouette";
 
 const pixels = {
   "#": [120, 90, 60, 255],
@@ -58,5 +59,16 @@ describe("solidHull", () => {
     const { rgba, width, height } = image(["..", ".."]);
 
     expect(solidHull(rgba, width, height)).toEqual([]);
+  });
+});
+
+describe("stampOutline", () => {
+  it("scales, flips, turns and moves the outline with the stamp", () => {
+    const stamp = { ...createStamp("crate.png", { x: 100, y: 50 }, 2), flipX: true, rotation: Math.PI / 2 };
+
+    const [corner] = stampOutline([{ x: 10, y: 5 }], stamp);
+
+    expect(corner.x).toBeCloseTo(90);
+    expect(corner.y).toBeCloseTo(30);
   });
 });

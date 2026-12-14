@@ -11,7 +11,8 @@ import {
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import { lightBlockers } from "$lib/lighting/blockers";
-import { imageHull } from "$lib/lighting/silhouette";
+import { assetHull, blockingStamps } from "$lib/lighting/outlines";
+import { stampOutline } from "$lib/lighting/silhouette";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import { PaintMarkView } from "$lib/paint/paintView";
 import { marksOverlap } from "$lib/paint/softMask";
@@ -92,8 +93,6 @@ export class MapScene {
   // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
-  // Image outlines by asset, worked out the first time a stamp of that image blocks light.
-  private hulls = new Map<string, Point[]>();
   // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
   private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
@@ -304,18 +303,11 @@ export class MapScene {
 
   // Where each light-blocking stamp on a visible layer stands, as its image's outline on the map. A stamp whose image
   // is still loading casts nothing until it arrives.
-  private solidOutlines(map: MapDocument) {
-    const solid = map.layers.flatMap((l) => (l.kind === "stamps" && l.visible ? l.stamps.filter((s) => s.blocksLight) : []));
-    return solid.flatMap((stamp) => {
+  solidOutlines(map: MapDocument) {
+    return blockingStamps(map).flatMap((stamp) => {
       const sprite = this.sprites.get(stamp.id);
       if (!sprite || sprite.texture === Texture.EMPTY) return [];
-      let hull = this.hulls.get(stamp.asset);
-      if (!hull) {
-        const { source, width, height } = sprite.texture;
-        hull = imageHull(source.resource as CanvasImageSource, width, height);
-        this.hulls.set(stamp.asset, hull);
-      }
-      return [hull.map((p) => this.root.toLocal(p, sprite))];
+      return [stampOutline(assetHull(stamp.asset, sprite.texture), stamp)];
     });
   }
 

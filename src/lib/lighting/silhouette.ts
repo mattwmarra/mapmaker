@@ -1,4 +1,5 @@
 import type { Point } from "$lib/canvas/viewport";
+import type { Stamp } from "$lib/map/document";
 
 // Plenty for the outline of a shadow, and cheap to read back from any image.
 const SAMPLE_SIZE = 64;
@@ -48,6 +49,18 @@ export function solidHull(rgba: ArrayLike<number>, width: number, height: number
   }
   if (edges.length === 0) return [];
   return convexHull(edges).map((p) => ({ x: p.x - width / 2, y: p.y - height / 2 }));
+}
+
+// Where an image's outline lands on the map under a stamp of it, placed the way the stamp's sprite is.
+export function stampOutline(hull: Point[], stamp: Stamp): Point[] {
+  const cos = Math.cos(stamp.rotation);
+  const sin = Math.sin(stamp.rotation);
+  const scaleX = stamp.flipX ? -stamp.scale : stamp.scale;
+  return hull.map((p) => {
+    const x = p.x * scaleX;
+    const y = p.y * stamp.scale;
+    return { x: stamp.x + x * cos - y * sin, y: stamp.y + x * sin + y * cos };
+  });
 }
 
 // Reads the image back at a small size, so big stamps cost no more than small ones.
