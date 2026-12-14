@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createMap } from "$lib/map/document";
-import { capsuleShape, ellipseShape, rectangleShape, shapeBounds, sizeLabel, squared, withinMap } from "./shapes";
+import {
+  capsuleShape,
+  corridorShape,
+  ellipseShape,
+  rectangleShape,
+  shapeBounds,
+  sizeLabel,
+  squared,
+  withinMap,
+} from "./shapes";
 
 describe("withinMap", () => {
   it("trims a shape at the map's edge", () => {
@@ -51,6 +60,23 @@ describe("capsuleShape", () => {
 describe("squared", () => {
   it("stretches the shorter side of the drag to match the longer one", () => {
     expect(squared({ x: 10, y: 10 }, { x: -30, y: 20 })).toEqual({ x: -30, y: 50 });
+  });
+});
+
+describe("corridorShape", () => {
+  it("turns a square corner with a square outside corner", () => {
+    const corridor = corridorShape(
+      [
+        { x: 50, y: 50 },
+        { x: 350, y: 50 },
+        { x: 350, y: 350 },
+      ],
+      100,
+    );
+
+    expect(corridor).toHaveLength(1);
+    expect(shapeBounds(corridor)).toEqual({ minX: 50, minY: 0, maxX: 400, maxY: 350 });
+    expect(corridor[0][0]).toHaveLength(7);
   });
 });
 

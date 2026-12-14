@@ -3,7 +3,7 @@ import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import type { Shape } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { ellipseShape, polygonShape, rectangleShape, sizeLabel, squared, type ShapeKind } from "./shapes";
+import { corridorShape, ellipseShape, polygonShape, rectangleShape, sizeLabel, squared, type ShapeKind } from "./shapes";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so the outline and size stay the same size at any zoom.
@@ -16,14 +16,18 @@ const DOUBLE_CLICK_MS = 400;
 const LASSO_STEP = 4;
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const withoutRepeats = (points: Point[]) => points.filter((p, i) => i === 0 || distance(p, points[i - 1]) > 0);
 
 // Rectangles and ellipses are dragged corner to corner, Shift making them square. Polygons are clicked point by point,
-// like walls, and a lasso is dragged freehand and closes on release. What to do with the finished shape is up to the caller, so floors and rooms can share the tool.
+// like walls, and a lasso is dragged freehand and closes on release. A corridor is clicked like a polygon but left open,
+// as a path the width given in squares. What to do with the finished shape is up to the caller, so floors and rooms can
+// share the tool.
 export function createShapeTool(
   editor: Editor,
   kind: ShapeKind,
   snapToGrid: boolean,
   onshape: (shape: Shape) => void,
+  corridorWidth = 1,
 ): CanvasTool {
   const outline = new Graphics();
   const readout = new Text({
@@ -39,10 +43,17 @@ export function createShapeTool(
 
   const px = () => 1 / context.zoom();
 
+  // A corridor's middle snaps off the grid lines by as much as it takes for its sides to land on them.
   function snap(point: Point) {
     if (!snapToGrid) return point;
     const cell = editor.map.cellSize;
-    return { x: Math.round(point.x / cell) * cell, y: Math.round(point.y / cell) * cell };
+    const offset = kind === "corridor" ? ((corridorWidth / 2) % 1) * cell : 0;
+    const snapped = (n: number) => Math.round((n - offset) / cell) * cell + offset;
+    return { x: snapped(point.x), y: snapped(point.y) };
+  }
+
+  function drafted(points: Point[]) {
+    return kind === "corridor" ? corridorShape(points, corridorWidth * editor.map.cellSize) : polygonShape(points);
   }
 
   function dragged() {
@@ -65,7 +76,9 @@ export function createShapeTool(
 
   function draw() {
     outline.clear();
-    const shape = dragged() ?? (draft && cursor ? polygonShape([...draft, cursor]) : lasso && polygonShape(lasso));
+    const drafting = draft && cursor && withoutRepeats([...draft, cursor]);
+    const shape =
+      dragged() ?? (drafting && drafting.length > 1 ? drafted(drafting) : lasso && polygonShape(lasso));
     if (shape) {
       outline
         .poly(shape[0][0].flat())
@@ -87,8 +100,8 @@ export function createShapeTool(
 
   function finishPolygon(points: Point[]) {
     draft = null;
-    const corners = points.filter((p, i) => i === 0 || distance(p, points[i - 1]) > 0);
-    if (corners.length >= 3) onshape(polygonShape(corners));
+    const corners = withoutRepeats(points);
+    if (corners.length >= (kind === "corridor" ? 2 : 3)) onshape(drafted(corners));
     draw();
   }
 
@@ -104,7 +117,7 @@ export function createShapeTool(
     if (doubleClick) return finishPolygon(draft);
     // Compared after snapping, since the first point itself was snapped, possibly further away than reach.
     const at = snap(point);
-    if (draft.length > 2 && distance(at, draft[0]) <= REACH * px()) return finishPolygon(draft);
+    if (kind === "polygon" && draft.length > 2 && distance(at, draft[0]) <= REACH * px()) return finishPolygon(draft);
     draft.push(at);
     draw();
   }
@@ -136,7 +149,7 @@ export function createShapeTool(
       readout.destroy();
     },
     down(point, event) {
-      if (kind === "polygon") return addPoint(point);
+      if (kind === "polygon" || kind === "corridor") return addPoint(point);
       if (kind === "lasso") {
         lasso = [point];
         return;

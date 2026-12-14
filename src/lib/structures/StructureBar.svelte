@@ -5,6 +5,7 @@
   import FloorBar from "$lib/floors/FloorBar.svelte";
   import type { Editor } from "$lib/map/editor";
   import type { ShapeKind } from "$lib/shapes/shapes";
+  import NumberField from "$lib/ui/NumberField.svelte";
   import WallBar from "$lib/walls/WallBar.svelte";
   import type { Join } from "./joining";
   import type { StructureMode, StructureTool } from "./structureMode.svelte";
@@ -33,7 +34,14 @@
     {
       id: "polygon",
       label: "Polygon",
-      title: "Click to add points. Double-click, Enter or clicking the first point finishes, Esc cancels.",
+      title:
+        "Click to add points. Double-click, Enter or clicking the first point finishes, Backspace takes back a point, " +
+        "Esc cancels.",
+    },
+    {
+      id: "corridor",
+      label: "Corridor",
+      title: "Click points along the path. Double-click or Enter finishes, Backspace takes back a point, Esc cancels.",
     },
   ];
 
@@ -67,6 +75,19 @@
         </button>
       {/each}
     </div>
+    {#if mode.shape === "corridor"}
+      <div class="width" title="Corridor width">
+        <span>Width</span>
+        <NumberField
+          value={mode.corridorWidth}
+          min={0.5}
+          max={10}
+          step={0.5}
+          onchange={(width) => (mode.corridorWidth = width)}
+        />
+        <span class="unit">sq</span>
+      </div>
+    {/if}
     <div class="group" role="group" aria-label="When rooms touch">
       <span class="label">When rooms touch</span>
       {#each joins as join (join.id)}
@@ -143,6 +164,27 @@
     border-radius: 5px;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .width {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    box-sizing: border-box;
+  }
+
+  .width :global(input) {
+    width: 40px;
+    padding: 2px 4px;
+  }
+
+  .unit {
+    opacity: 0.6;
   }
 
   .label {

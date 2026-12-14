@@ -34,6 +34,8 @@ export class StructureMode {
   // The art tab the asset browser shows.
   browsing = $state<AssetKind>("patterns");
   shape = $state<ShapeKind>("rectangle");
+  // In squares.
+  corridorWidth = $state(1);
   // Kept for the session, so a run of rooms all join the same way without asking each time.
   whenTouching = $state<Join | "ask">("ask");
   floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
@@ -113,7 +115,8 @@ export class StructureMode {
       case "room": {
         const floor = this.floor.look(cellSize, scale);
         const looks = { floor, wall: this.wall.look(cellSize, scale), door, window, doorSpan };
-        return createRoomTool(editor, this.shape, snapToGrid, (drawn) => this.place(layerId, drawn, looks), onmenu);
+        const onroom = (drawn: Shape) => this.place(layerId, drawn, looks);
+        return createRoomTool(editor, this.shape, this.corridorWidth, snapToGrid, onroom, onmenu);
       }
       case "door":
         return createOpeningTool(editor, layerId, selection, "door", door, doorSpan, onmenu);

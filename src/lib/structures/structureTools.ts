@@ -53,12 +53,13 @@ function drawPicked(graphics: Graphics, structures: Structure[], selection: Stru
 export function createRoomTool(
   editor: Editor,
   shape: ShapeKind,
+  corridorWidth: number,
   snapToGrid: boolean,
   onroom: (drawn: Shape) => void,
   onmenu: MenuAt,
 ): CanvasTool {
   let zoom = () => 1;
-  const tool = createShapeTool(editor, shape, snapToGrid, onroom);
+  const tool = createShapeTool(editor, shape, snapToGrid, onroom, corridorWidth);
   return {
     ...tool,
     attach(canvas) {

@@ -2,7 +2,7 @@ import clipping from "polygon-clipping";
 import type { Point } from "$lib/canvas/viewport";
 import type { MapDocument, Shape } from "$lib/map/document";
 
-export type ShapeKind = "rectangle" | "ellipse" | "polygon" | "lasso";
+export type ShapeKind = "rectangle" | "ellipse" | "polygon" | "lasso" | "corridor";
 
 // Enough points that the flat edges of a curve stay under a map pixel deep at brush and room sizes.
 const CURVE_POINTS = 96;
@@ -41,6 +41,30 @@ export function capsuleShape(a: Point, b: Point, radius: number): Shape {
       return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
     });
   return polygonShape([...arc(b, heading - Math.PI / 2), ...arc(a, heading + Math.PI / 2)]);
+}
+
+// A path clicked point by point, as wide as given. Each straight run reaches half the width past every bend, so
+// square turns come out with square corners.
+export function corridorShape(points: Point[], width: number): Shape {
+  const half = width / 2;
+  const runs = points.slice(1).map((to, i) => {
+    const from = points[i];
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const ux = (to.x - from.x) / length;
+    const uy = (to.y - from.y) / length;
+    const back = i > 0 ? half : 0;
+    const ahead = i < points.length - 2 ? half : 0;
+    const a = { x: from.x - ux * back, y: from.y - uy * back };
+    const b = { x: to.x + ux * ahead, y: to.y + uy * ahead };
+    const side = { x: -uy * half, y: ux * half };
+    return polygonShape([
+      { x: a.x + side.x, y: a.y + side.y },
+      { x: b.x + side.x, y: b.y + side.y },
+      { x: b.x - side.x, y: b.y - side.y },
+      { x: a.x - side.x, y: a.y - side.y },
+    ]);
+  });
+  return clipping.union(runs[0], ...runs.slice(1));
 }
 
 export function shapeBounds(shape: Shape) {
