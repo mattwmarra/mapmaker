@@ -17,7 +17,7 @@ const wallsTab: AssetTab = { kind: "walls", label: "Walls", categories: ["walls"
 const doorsTab: AssetTab = { kind: "doors", label: "Doors", categories: ["doors"] };
 const windowsTab: AssetTab = { kind: "windows", label: "Windows", categories: ["windows"] };
 
-const structureTabs = [floorsTab, wallsTab, doorsTab, windowsTab];
+export const structureTabs = [floorsTab, wallsTab, doorsTab, windowsTab];
 
 const toolKinds: Record<StructureTool, AssetKind[]> = {
   select: ["patterns", "walls", "doors", "windows"],

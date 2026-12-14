@@ -374,6 +374,7 @@
           {layerId}
           mode={structures}
           selection={structureSelection}
+          scale={placeScale}
           onkind={(kind) => (structures.browsing = kind)}
           ontool={chooseStructureTool}
         />

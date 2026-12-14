@@ -43,6 +43,8 @@ export class StructureMode {
   question = $state.raw<JoinQuestion | null>(null);
   // Why the last room drawn came out other than asked, such as a wall too short for its door.
   notice = $state<string | null>(null);
+  // Art asked for from the right-click menu, which the structure editor opens a picker for.
+  picking = $state<AssetKind | null>(null);
   readonly floor = new ArtPick();
   // The Floor tool's own pattern, so painting a grass yard leaves the next room's floor alone.
   readonly ground = new ArtPick();
@@ -81,6 +83,7 @@ export class StructureMode {
   reset() {
     this.question = null;
     this.notice = null;
+    this.picking = null;
     this.selection.set(null);
     this.wallSelection.set([]);
   }
@@ -211,7 +214,7 @@ export class StructureMode {
         this.deleteSelected(layerId);
       };
       return [
-        { label: "Change Floor…", action: () => (this.browsing = "patterns") },
+        { label: "Change Floor…", action: () => (this.picking = "patterns") },
         remove("Delete Room"),
         "separator",
         { label: "Delete Structure", action: removeStructure },
