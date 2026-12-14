@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { configDefaults } from "vitest/config";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
@@ -25,8 +26,11 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // 3. tell Vite to ignore watching `src-tauri`, and agent worktrees, whose syncs would reload the app mid-edit
+      ignored: ["**/src-tauri/**", "**/.claude/**"],
     },
+  },
+  test: {
+    exclude: [...configDefaults.exclude, "**/.claude/**"],
   },
 }));
