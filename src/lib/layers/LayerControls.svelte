@@ -3,7 +3,6 @@
   import type { BlendMode, Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import NumberField from "$lib/ui/NumberField.svelte";
-  import LockIcon from "./LockIcon.svelte";
 
   interface Props {
     editor: Editor;
@@ -47,19 +46,9 @@
   <NumberField value={Math.round((active?.opacity ?? 1) * 100)} min={0} max={100} oninput={previewOpacity} onchange={commitOpacity} />
 </div>
 
-<div class="controls">
-  <span class="label">Lock:</span>
-  <button
-    class="icon toggle"
-    class:on={active?.locked}
-    disabled={!active}
-    title={active?.locked ? "Unlock layer" : "Lock layer"}
-    onclick={() => active && update({ locked: !active.locked })}
-  >
-    <LockIcon />
-  </button>
-  {#if active?.kind === "lighting"}
-    <span class="label ambient" title="The light map's color where no light reaches">Ambient:</span>
+{#if active?.kind === "lighting"}
+  <div class="controls">
+    <span class="label" title="The light map's color where no light reaches">Ambient:</span>
     <input
       type="color"
       value={active.ambient}
@@ -69,8 +58,8 @@
         editor.commitPreview();
       }}
     />
-  {/if}
-</div>
+  </div>
+{/if}
 
 <style>
   .controls {
@@ -86,10 +75,6 @@
 
   .label {
     opacity: 0.6;
-  }
-
-  .ambient {
-    margin-left: auto;
   }
 
   input[type="color"] {
@@ -110,34 +95,5 @@
     color: inherit;
     font: inherit;
     padding: 4px 6px;
-  }
-
-  button {
-    background: none;
-    border: none;
-    color: inherit;
-    font: inherit;
-    padding: 0;
-  }
-
-  button:disabled {
-    opacity: 0.35;
-  }
-
-  .icon {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 3px;
-  }
-
-  .icon:hover:not(:disabled) {
-    background: #33363e;
-  }
-
-  .toggle.on {
-    background: #3a3e47;
-    color: #d9a441;
   }
 </style>
