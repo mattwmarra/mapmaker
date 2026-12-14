@@ -4,6 +4,7 @@
   import type { MapDocument } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { exportMap, exportSize, type ExportFormat, type RenderTile } from "./exportMap";
+  import { exportNotes } from "./exportNotes";
 
   interface Props {
     map: MapDocument;
@@ -27,10 +28,14 @@
   let pixelsPerSquare = $state(untrack(() => map.cellSize));
   let quality = $state(90);
   let grid = $state(false);
+  let bakeLighting = $state(true);
+  let includeLights = $state(true);
   let progress = $state<string | null>(null);
 
   const size = $derived(exportSize(map, pixelsPerSquare));
   const tooLarge = $derived(format === "webp" && Math.max(size.width, size.height) > WEBP_LIMIT);
+  const settings = $derived({ format, pixelsPerSquare, quality, grid, bakeLighting, includeLights });
+  const notes = $derived(exportNotes(map, settings));
 
   async function start(event: SubmitEvent) {
     event.preventDefault();
@@ -39,7 +44,6 @@
     if (!path) return;
     progress = "Rendering…";
     try {
-      const settings = { format, pixelsPerSquare, quality, grid };
       await exportMap(map, settings, path, renderTile, (done, total) => {
         progress = done < total ? `Rendering ${done + 1} of ${total}…` : "Saving…";
       });
@@ -78,6 +82,23 @@
       <span>Include grid</span>
       <input type="checkbox" bind:checked={grid} disabled={progress !== null} />
     </label>
+    <label class="row" title="Leave it out for a virtual tabletop that does its own lighting">
+      <span>Bake lighting into image</span>
+      <input type="checkbox" bind:checked={bakeLighting} disabled={progress !== null} />
+    </label>
+    {#if format === "uvtt"}
+      <label class="row" title="Lets a virtual tabletop with dynamic lighting cast the lights itself">
+        <span>Include lights in file</span>
+        <input type="checkbox" bind:checked={includeLights} disabled={progress !== null} />
+      </label>
+    {/if}
+    {#if notes.length > 0}
+      <ul class="notes">
+        {#each notes as note (note)}
+          <li>{note}</li>
+        {/each}
+      </ul>
+    {/if}
     <p class="hint">
       {#if tooLarge}
         WEBP images can be at most {WEBP_LIMIT} px on a side
@@ -143,6 +164,15 @@
     color: inherit;
     font: inherit;
     padding: 4px 6px;
+  }
+
+  .notes {
+    margin: 4px 0 0;
+    padding: 6px 8px 6px 22px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 4px;
+    color: #e0c48c;
   }
 
   .hint {

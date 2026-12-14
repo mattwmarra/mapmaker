@@ -1,19 +1,39 @@
 import type { Point } from "$lib/canvas/viewport";
-import { lightReach } from "$lib/lighting/light";
-import type { LightingLayer, MapDocument } from "$lib/map/document";
+import { structureDoors } from "$lib/lighting/blockers";
+import { lightReach, lightStart } from "$lib/lighting/light";
+import type { Light, LightingLayer, MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
 import { doorEnds, type Segment, wallEdges } from "$lib/walls/walls";
+import type { ExportSettings } from "./exportMap";
 
-// The UniversalVTT (.dd2vtt) format, less the image, which is added once it is encoded.
-// Positions and sizes are in grid squares, so the file works at whatever scale a virtual tabletop shows it.
-export function universalVtt(map: MapDocument, pixelsPerGrid: number) {
+export const visibleLighting = (map: MapDocument) =>
+  map.layers.filter((l): l is LightingLayer => l.kind === "lighting" && l.visible);
+
+// UniversalVTT lights are all round, so a cone shines all around its origin and a line becomes a row of lights along
+// its length, one per width. A gradient lights the whole map and a shadow darkens it, which no round light can do.
+export function roundLights(light: Light): { at: Point; reach: number }[] {
+  if (light.shadow || light.shape === "gradient") return [];
+  if (light.shape !== "line") return [{ at: lightStart(light), reach: lightReach(light) }];
+  const count = Math.max(2, Math.ceil(lightReach(light) / light.width) + 1);
+  return Array.from({ length: count }, (_, i) => {
+    const t = i / (count - 1);
+    return { at: { x: light.x1 + (light.x2 - light.x1) * t, y: light.y1 + (light.y2 - light.y1) * t }, reach: light.width };
+  });
+}
+
+// ARGB, with the alpha first.
+const argb = (color: string) => `ff${color.slice(1)}`;
+
+// The UniversalVTT (.dd2vtt) format, less the image, which is added once it is encoded. Positions and sizes are in grid
+// squares, so the file works at whatever scale a virtual tabletop shows it. Solids are the outlines of stamps that block
+// light. The format has one kind of wall, which blocks sight and light alike, so every wall goes in.
+export function universalVtt(map: MapDocument, settings: ExportSettings, solids: Point[][]) {
   const squares = ({ x, y }: Point) => ({ x: x / map.cellSize, y: y / map.cellSize });
-  const lighting = map.layers.filter((l): l is LightingLayer => l.kind === "lighting" && l.visible);
-  // Only round lights have a VTT equivalent, and the format has no shadows.
-  const lights = lighting.flatMap((l) => l.lights).filter((l) => l.shape === "circle" && !l.shadow);
-  // Walls that let light through, like windows, do not block sight either.
+  const lighting = visibleLighting(map);
+  const baked = settings.bakeLighting && lighting.length > 0;
+  const lights = settings.includeLights ? lighting.flatMap((l) => l.lights) : [];
   const structures = structureSight(map);
-  const sightEdges = [...wallEdges(map.walls.filter((w) => w.blocksLight), map.doors), ...structures.edges];
+  const sightEdges = [...wallEdges(map.walls, map.doors), ...structures.edges];
   const portal = (opening: Segment, closed: boolean) => {
     const [start, end] = doorEnds(opening);
     return {
@@ -29,23 +49,28 @@ export function universalVtt(map: MapDocument, pixelsPerGrid: number) {
     resolution: {
       map_origin: { x: 0, y: 0 },
       map_size: squares({ x: map.width, y: map.height }),
-      pixels_per_grid: pixelsPerGrid,
+      pixels_per_grid: settings.pixelsPerSquare,
     },
     line_of_sight: sightEdges.map((s) => [squares({ x: s.x1, y: s.y1 }), squares({ x: s.x2, y: s.y2 })]),
-    objects_line_of_sight: [],
-    // The format has no windows, and importers such as Roll20 read an open portal as one.
+    objects_line_of_sight: solids.filter((o) => o.length >= 3).map((o) => [...o, o[0]].map(squares)),
+    // The format has no windows or doorways, and importers such as Roll20 read an open portal as one.
     portals: [
-      ...[...map.doors, ...structures.doors].map((door) => portal(door, !door.open)),
+      ...[...map.doors, ...structureDoors(map)].map((door) => portal(door, !door.open)),
       ...structures.windows.map((window) => portal(window, false)),
     ],
-    environment: { baked_lighting: lighting.length > 0, ambient_light: "ffffffff" },
-    lights: lights.map((light) => ({
-      position: squares({ x: light.x1, y: light.y1 }),
-      range: lightReach(light) / map.cellSize,
-      intensity: light.intensity,
-      // ARGB, with the alpha first.
-      color: `ff${light.color.slice(1)}`,
-      shadows: !light.global,
-    })),
+    // Without the lighting in the image, the tabletop starts from the lighting layer's own darkness.
+    environment: {
+      baked_lighting: baked,
+      ambient_light: !baked && lights.length > 0 ? argb(lighting[0].ambient) : "ffffffff",
+    },
+    lights: lights.flatMap((light) =>
+      roundLights(light).map(({ at, reach }) => ({
+        position: squares(at),
+        range: reach / map.cellSize,
+        intensity: light.intensity,
+        color: argb(light.color),
+        shadows: !light.global,
+      })),
+    ),
   };
 }

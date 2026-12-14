@@ -311,6 +311,14 @@ export class MapScene {
     });
   }
 
+  // An export can leave the lighting out of the image, for a virtual tabletop that lights the map itself.
+  showLighting(shown: boolean) {
+    for (const layer of this.lastMap?.layers ?? []) {
+      const view = this.layers.get(layer.id);
+      if (layer.kind === "lighting" && view) view.container.visible = shown && layer.visible;
+    }
+  }
+
   // Thumbnails show a layer's contents plainly, like Photoshop's, whatever its visibility, opacity or blend mode.
   thumbnail(renderer: Renderer, layer: Layer, map: MapDocument, resolution: number) {
     const view = this.layers.get(layer.id);

@@ -47,7 +47,7 @@
 
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
   // are set aside for the render, so the image holds only what the map itself shows.
-  export async function renderMapTile(frame: Rect, scale: number, withGrid: boolean) {
+  export async function renderMapTile(frame: Rect, scale: number, withGrid: boolean, withLighting: boolean) {
     await scene.texturesLoaded();
     const { x, y } = world.position;
     const zoom = world.scale.x;
@@ -56,6 +56,7 @@
     world.scale.set(1);
     overlay.visible = false;
     grid.mesh.visible = withGrid && gridShown;
+    scene.showLighting(withLighting);
     const texture = app.renderer.generateTexture({
       target: world,
       frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),
@@ -65,6 +66,7 @@
     world.scale.set(zoom);
     overlay.visible = true;
     grid.mesh.visible = gridShown;
+    scene.showLighting(true);
     const { pixels, width } = app.renderer.extract.pixels(texture);
     texture.destroy(true);
     return { pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength), width };

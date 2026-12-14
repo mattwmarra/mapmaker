@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createLightingLayer, createMap, createStructureLayer, type Light } from "$lib/map/document";
+import { createLightingLayer, createMap, createStructureLayer, type Light, type MapDocument } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
+import type { ExportSettings } from "./exportMap";
+import { exportNotes } from "./exportNotes";
 import { universalVtt } from "./universalVtt";
 
 function light(fields: Partial<Light>): Light {
@@ -9,19 +11,33 @@ function light(fields: Partial<Light>): Light {
   return { id: "l", ...defaults, global: false, x1: 200, y1: 100, x2: 500, y2: 100, ...fields };
 }
 
-function dungeon() {
+function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
+  return { format: "uvtt", pixelsPerSquare: 70, quality: 90, grid: false, bakeLighting: true, includeLights: true, ...fields };
+}
+
+function dungeon(lights = [light({}), light({ shadow: true }), light({ global: true, x1: 0 })]) {
   const map = createMap("Crypt", 4, 3, 100);
-  const lighting = createLightingLayer("Lighting");
-  lighting.lights = [light({}), light({ shape: "cone" }), light({ shadow: true }), light({ global: true, x1: 0 })];
+  const lighting = { ...createLightingLayer("Lighting"), ambient: "#202830", lights };
   map.layers.push(lighting);
   map.walls = [{ id: "w", points: [{ x: 0, y: 0 }, { x: 400, y: 0 }], blocksLight: true }];
   map.doors = [{ id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: true, blocksLight: true }];
   return map;
 }
 
+function keep(door: "art" | null) {
+  const map = createMap("Keep", 4, 3, 100);
+  const art = door && { asset: "door.png", scale: 1 };
+  const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, art, null);
+  structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false }];
+  map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
+  return map;
+}
+
+const vttOf = (map: MapDocument, fields: Partial<ExportSettings> = {}) => universalVtt(map, settings(fields), []);
+
 describe("universalVtt", () => {
   it("gives the map size in squares at the exported grid size", () => {
-    expect(universalVtt(dungeon(), 70).resolution).toEqual({
+    expect(vttOf(dungeon()).resolution).toEqual({
       map_origin: { x: 0, y: 0 },
       map_size: { x: 4, y: 3 },
       pixels_per_grid: 70,
@@ -29,7 +45,7 @@ describe("universalVtt", () => {
   });
 
   it("cuts doors out of the walls and lists them as portals", () => {
-    const vtt = universalVtt(dungeon(), 70);
+    const vtt = vttOf(dungeon());
     expect(vtt.line_of_sight).toEqual([
       [{ x: 0, y: 0 }, { x: 1, y: 0 }],
       [{ x: 2, y: 0 }, { x: 4, y: 0 }],
@@ -45,18 +61,22 @@ describe("universalVtt", () => {
     ]);
   });
 
-  it("adds structure walls to the sight lines and their doors to the portals", () => {
-    const map = createMap("Keep", 4, 3, 100);
-    const room = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null);
-    const structure = createStructure(room, null, null, null);
-    structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false }];
-    map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
+  it("keeps walls that let light through as sight lines", () => {
+    const map = dungeon();
+    map.walls[0].blocksLight = false;
+    expect(vttOf(map).line_of_sight).toHaveLength(2);
+  });
 
-    const vtt = universalVtt(map, 70);
+  it("adds structure walls to the sight lines and their doors to the portals", () => {
+    const vtt = vttOf(keep("art"));
 
     expect(vtt.line_of_sight).toHaveLength(5);
     expect(vtt.portals).toHaveLength(1);
     expect(vtt.portals[0].closed).toBe(true);
+  });
+
+  it("lists a structure door with no art as an open doorway", () => {
+    expect(vttOf(keep(null)).portals[0].closed).toBe(false);
   });
 
   it("lists structure windows as open portals, out of the sight lines", () => {
@@ -65,7 +85,7 @@ describe("universalVtt", () => {
     structure.windows = [{ id: "pane", x1: 50, y1: 0, x2: 150, y2: 0 }];
     map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
 
-    const vtt = universalVtt(map, 70);
+    const vtt = vttOf(map);
 
     expect(vtt.line_of_sight).toHaveLength(5);
     expect(vtt.portals).toEqual([
@@ -73,17 +93,86 @@ describe("universalVtt", () => {
     ]);
   });
 
-  it("exports round lights only, with local ones casting shadows", () => {
-    expect(universalVtt(dungeon(), 70).lights).toEqual([
+  it("closes each light-blocking outline into a sight line around the object", () => {
+    const crate = [
+      { x: 100, y: 100 },
+      { x: 200, y: 100 },
+      { x: 200, y: 200 },
+    ];
+    expect(universalVtt(dungeon(), settings(), [crate, []]).objects_line_of_sight).toEqual([
+      [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 1, y: 1 }],
+    ]);
+  });
+
+  it("exports lights, with local ones casting shadows and darkening shadows left out", () => {
+    expect(vttOf(dungeon()).lights).toEqual([
       { position: { x: 2, y: 1 }, range: 3, intensity: 0.8, color: "ffffd9a0", shadows: true },
       { position: { x: 0, y: 1 }, range: 5, intensity: 0.8, color: "ffffd9a0", shadows: false },
     ]);
   });
 
+  it("shines a cone all around its origin and lays a line out as a row of lights", () => {
+    const map = dungeon([light({ shape: "cone" }), light({ shape: "line", width: 100 }), light({ shape: "gradient" })]);
+
+    const lights = vttOf(map).lights;
+
+    expect(lights[0]).toMatchObject({ position: { x: 2, y: 1 }, range: 3 });
+    expect(lights.slice(1).map((l) => [l.position.x, l.range])).toEqual([
+      [2, 1],
+      [3, 1],
+      [4, 1],
+      [5, 1],
+    ]);
+  });
+
+  it("leaves lights out of the file when asked, and darkness out of the image", () => {
+    const vtt = vttOf(dungeon(), { bakeLighting: false, includeLights: false });
+    expect([vtt.lights, vtt.environment]).toEqual([[], { baked_lighting: false, ambient_light: "ffffffff" }]);
+  });
+
+  it("starts from the lighting layer's darkness when its lights are in the file but not the image", () => {
+    expect(vttOf(dungeon(), { bakeLighting: false }).environment).toEqual({ baked_lighting: false, ambient_light: "ff202830" });
+  });
+
   it("leaves out lights on a hidden lighting layer", () => {
     const map = dungeon();
     map.layers[1].visible = false;
-    const vtt = universalVtt(map, 70);
+    const vtt = vttOf(map);
     expect([vtt.lights, vtt.environment.baked_lighting]).toEqual([[], false]);
+  });
+});
+
+describe("exportNotes", () => {
+  it("lists the lights UniversalVTT can only come close to or has to leave out", () => {
+    const map = dungeon([
+      light({ shape: "cone" }),
+      light({ shape: "cone" }),
+      light({ shape: "line", width: 100 }),
+      light({ shape: "gradient" }),
+      light({ shadow: true }),
+    ]);
+
+    expect(exportNotes(map, settings())).toEqual([
+      "2 cone lights exported as point lights",
+      "1 line light exported as rows of point lights",
+      "1 gradient light left out",
+      "1 shadow left out",
+    ]);
+  });
+
+  it("says nothing about lights left out of the file on purpose", () => {
+    expect(exportNotes(dungeon([light({ shape: "cone" })]), settings({ includeLights: false }))).toEqual([]);
+  });
+
+  it("warns that walls letting light through will block it in the file", () => {
+    const map = dungeon([]);
+    map.doors[0].blocksLight = false;
+    expect(exportNotes(map, settings())).toEqual(["Walls and doors that let light through will block it too (1)"]);
+  });
+
+  it("warns that an image leaves out the walls", () => {
+    expect(exportNotes(dungeon(), settings({ format: "png" }))).toEqual([
+      "Walls and doors are left out of an image. UniversalVTT keeps them.",
+    ]);
   });
 });
