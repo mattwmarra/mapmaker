@@ -1,18 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { solidHull } from "./silhouette";
 
-// Rows of an image, # solid and . clear.
+const pixels = {
+  "#": [120, 90, 60, 255],
+  "@": [0, 0, 0, 255],
+  "s": [0, 0, 0, 200],
+  ".": [0, 0, 0, 0],
+};
+
+// Rows of an image, as RGBA: # solid, @ opaque black ink, s soft black shadow and . clear.
 const image = (rows: string[]) => ({
-  alpha: rows.flatMap((row) => [...row].map((c) => (c === "#" ? 255 : 0))),
+  rgba: rows.flatMap((row) => [...row].flatMap((c) => pixels[c as keyof typeof pixels])),
   width: rows[0].length,
   height: rows.length,
 });
 
 describe("solidHull", () => {
   it("outlines the solid pixels, centered on the image", () => {
-    const { alpha, width, height } = image(["....", ".##.", ".##.", "...."]);
+    const { rgba, width, height } = image(["....", ".##.", ".##.", "...."]);
 
-    const hull = solidHull(alpha, width, height);
+    const hull = solidHull(rgba, width, height);
 
     expect(hull).toHaveLength(4);
     expect(hull).toEqual(
@@ -26,14 +33,30 @@ describe("solidHull", () => {
   });
 
   it("wraps a concave shape in its convex outline", () => {
-    const { alpha, width, height } = image(["#..", "#..", "###"]);
+    const { rgba, width, height } = image(["#..", "#..", "###"]);
 
-    expect(solidHull(alpha, width, height)).not.toContainEqual({ x: -0.5, y: 0.5 });
+    expect(solidHull(rgba, width, height)).not.toContainEqual({ x: -0.5, y: 0.5 });
+  });
+
+  it("leaves out a soft drop shadow but keeps opaque black ink", () => {
+    const { rgba, width, height } = image(["....", ".#@s", ".#@s", "ssss"]);
+
+    const hull = solidHull(rgba, width, height);
+
+    expect(hull).toHaveLength(4);
+    expect(hull).toEqual(
+      expect.arrayContaining([
+        { x: -1, y: -1 },
+        { x: 1, y: -1 },
+        { x: 1, y: 1 },
+        { x: -1, y: 1 },
+      ]),
+    );
   });
 
   it("has no outline for a clear image", () => {
-    const { alpha, width, height } = image(["..", ".."]);
+    const { rgba, width, height } = image(["..", ".."]);
 
-    expect(solidHull(alpha, width, height)).toEqual([]);
+    expect(solidHull(rgba, width, height)).toEqual([]);
   });
 });
