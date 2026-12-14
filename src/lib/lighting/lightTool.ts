@@ -6,7 +6,7 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
-import { createLight, lightContains, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
+import { createLight, lightEnd, lightNear, lightReach, lightStart, type LightSettings } from "./light";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
@@ -98,11 +98,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
 
   // Searches from the top, so the light drawn last is the one you get.
   function lightAt(point: Point) {
-    const lights = layer().lights;
-    for (let i = lights.length - 1; i >= 0; i--) {
-      if (lightContains(lights[i], point)) return lights[i];
-    }
-    return null;
+    return layer().lights.findLast((l) => lightNear(l, point, HANDLE_REACH * px())) ?? null;
   }
 
   function draw() {
@@ -112,6 +108,8 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       if (other === light) continue;
       outline(outlines, other);
       outlines.stroke({ color: 0xffffff, width: 1, alpha: 0.35, pixelLine: true });
+      // Lights are picked by their source, so it is marked.
+      outlines.circle(other.x1, other.y1, (HANDLE_SIZE / 3) * px()).fill({ color: 0xffffff, alpha: 0.6 });
     }
     if (!light) return;
     outline(outlines, light);

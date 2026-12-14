@@ -39,23 +39,10 @@ export function lightBounds(light: Light, area: Rect): Rect {
   return { x: light.x1 - reach, y: light.y1 - reach, width: reach * 2, height: reach * 2 };
 }
 
-// Whether a click lands on the lit area. Gradients cover the whole map, so they are picked by their handles only.
-export function lightContains(light: Light, point: Point) {
+// Whether a click lands on a light's source, or anywhere along a line or gradient, so a click elsewhere inside a light
+// adds another, the way torches overlap. Reach is in map pixels.
+export function lightNear(light: Light, point: Point, reach: number) {
   const start = lightStart(light);
-  const distance = Math.hypot(point.x - start.x, point.y - start.y);
-  switch (light.shape) {
-    case "circle":
-      return distance <= lightReach(light);
-    case "line":
-      return distanceToSegment(point, start, lightEnd(light)) <= light.width;
-    case "cone": {
-      if (distance > lightReach(light)) return false;
-      const pointing = Math.atan2(light.y2 - light.y1, light.x2 - light.x1);
-      const turn = Math.atan2(point.y - start.y, point.x - start.x) - pointing;
-      const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-      return off <= (light.spread * Math.PI) / 360;
-    }
-    case "gradient":
-      return false;
-  }
+  if (light.shape === "line" || light.shape === "gradient") return distanceToSegment(point, start, lightEnd(light)) <= reach;
+  return Math.hypot(point.x - start.x, point.y - start.y) <= reach;
 }
