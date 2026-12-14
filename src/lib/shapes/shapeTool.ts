@@ -6,7 +6,7 @@ import type { Editor } from "$lib/map/editor";
 import { corridorShape, ellipseShape, polygonShape, rectangleShape, sizeLabel, squared, type ShapeKind } from "./shapes";
 
 const ACCENT = 0xd9a441;
-// Screen pixels, converted to map pixels at draw time so the outline and size stay the same size at any zoom.
+// Screen pixels, converted to map pixels at draw time so the outline and size readout look the same at any zoom.
 const LINE_WIDTH = 2;
 const HANDLE_SIZE = 8;
 const READOUT_OFFSET = 14;

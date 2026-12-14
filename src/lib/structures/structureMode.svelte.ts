@@ -55,8 +55,8 @@ export class StructureMode {
   readonly selection = new StructureSelection();
   readonly wallSelection = new Selection();
 
-  // A question is about the layer as the room was drawn on it, so it goes once that changes, such as with an undo or
-  // another map opened, rather than be answered against rooms it never saw.
+  // Another map takes what was picked on the old one with it. A question is about the layer as the room was drawn on
+  // it, so it goes once that changes, such as with an undo, rather than be answered against rooms it never saw.
   constructor(private editor: Editor) {
     let shown = editor.map;
     editor.subscribe(() => {
@@ -81,7 +81,7 @@ export class StructureMode {
     this.browsing = tool === "door" ? "doors" : tool === "window" ? "windows" : "patterns";
   }
 
-  reset() {
+  private reset() {
     this.question = null;
     this.notice = null;
     this.picking = null;
