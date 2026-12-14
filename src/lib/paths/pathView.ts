@@ -42,6 +42,7 @@ void main() {
 // shows its art the right way up.
 export class PathView {
   readonly mesh: Mesh<Geometry, Shader>;
+  drawn: Path | null = null;
   private shader: Shader;
 
   // Hidden until its art has loaded and it has a strip to draw.
@@ -52,7 +53,11 @@ export class PathView {
     this.mesh = new Mesh({ geometry, shader: this.shader, visible: false });
   }
 
-  draw(path: Path, texture: Texture) {
+  async draw(path: Path, load: (asset: string) => Promise<Texture>) {
+    this.drawn = path;
+    const texture = await load(path.asset);
+    // A later edit may have replaced the path while its art was loading.
+    if (this.drawn !== path || this.mesh.destroyed) return;
     const { left, right, along, alpha, length } = pathStrip(path);
     this.mesh.visible = left.length > 1;
     texture.source.style.addressModeU = "repeat";

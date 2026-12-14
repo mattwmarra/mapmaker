@@ -278,7 +278,8 @@
   // Pattern, paint and path layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
   function layerMode(kind: Layer["kind"], current: Mode): Mode {
     if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
-    if (kind === "paint" || kind === "paths" || (kind === "floor" && !(current === "structure" && structures.tool === "floor"))) return "paint";
+    const paintingFloors = current === "structure" && structures.tool === "floor";
+    if (kind === "paint" || kind === "paths" || (kind === "floor" && !paintingFloors)) return "paint";
     return kind === "lighting" ? "light" : "structure";
   }
 

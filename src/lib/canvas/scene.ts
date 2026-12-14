@@ -33,7 +33,6 @@ import type {
   MapDocument,
   PaintLayer,
   PaintMark,
-  Path,
   PathLayer,
   Stamp,
   StampLayer,
@@ -110,8 +109,7 @@ export class MapScene {
   // Remembers the area each was drawn from: edits replace areas rather than change them, so a new object means a redraw.
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
-  // Like floors: a moved or reshaped path is a new object.
-  private paths = new Map<string, { view: PathView; path: Path }>();
+  private paths = new Map<string, PathView>();
   // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
   private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
@@ -167,7 +165,7 @@ export class MapScene {
     }
     for (const [id, path] of this.paths) {
       if (liveItems.has(id)) continue;
-      path.view.destroy();
+      path.destroy();
       this.paths.delete(id);
     }
     for (const [id, structure] of this.structures) {
@@ -268,29 +266,18 @@ export class MapScene {
   private syncPaths(container: Container, layer: PathLayer, live: Set<string>) {
     layer.paths.forEach((path, index) => {
       live.add(path.id);
-      let drawn = this.paths.get(path.id);
-      if (!drawn) {
-        drawn = { view: new PathView(), path };
-        this.paths.set(path.id, drawn);
-        this.drawPath(drawn.view, path);
-      } else if (drawn.path !== path) {
-        drawn.path = path;
-        this.drawPath(drawn.view, path);
+      let view = this.paths.get(path.id);
+      if (!view) {
+        view = new PathView();
+        this.paths.set(path.id, view);
       }
-      if (drawn.view.mesh.parent !== container) container.addChild(drawn.view.mesh);
-      drawn.view.mesh.zIndex = index;
+      if (view.drawn !== path) {
+        const load = (asset: string) => Assets.load<Texture>(assetUrl(asset));
+        this.track(view.draw(path, load).then(() => this.onTextureLoad()));
+      }
+      if (view.mesh.parent !== container) container.addChild(view.mesh);
+      view.mesh.zIndex = index;
     });
-  }
-
-  private drawPath(view: PathView, path: Path) {
-    this.track(
-      Assets.load<Texture>(assetUrl(path.asset)).then((texture) => {
-        // A later edit may have replaced the path while its art was loading.
-        if (view.mesh.destroyed || this.paths.get(path.id)?.path !== path) return;
-        view.draw(path, texture);
-        this.onTextureLoad();
-      }),
-    );
   }
 
   private syncStructures(container: Container, layer: StructureLayer, live: Set<string>, cellSize: number) {
