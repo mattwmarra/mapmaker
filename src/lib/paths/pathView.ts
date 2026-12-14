@@ -37,8 +37,9 @@ void main() {
 }
 `;
 
-// One path: its art repeated along a triangle strip that follows the path's line. The art runs along the path
-// left to right, the way DungeonDraft lays out path images.
+// One path: its art repeated along a triangle strip that follows the path's line. The art runs along the path left to
+// right, the way DungeonDraft lays out path images, with its top along the path's left edge, so a path drawn rightward
+// shows its art the right way up.
 export class PathView {
   readonly mesh: Mesh<Geometry, Shader>;
   private shader: Shader;
@@ -52,7 +53,8 @@ export class PathView {
   }
 
   draw(path: Path, texture: Texture) {
-    this.mesh.visible = true;
+    const { left, right, along, alpha, length } = pathStrip(path);
+    this.mesh.visible = left.length > 1;
     texture.source.style.addressModeU = "repeat";
     // The style may already be in use, such as by a stamp of the same image, so it is told to rebind.
     texture.source.style.update();
@@ -60,7 +62,6 @@ export class PathView {
     this.shader.resources.uSampler = texture.source.style;
     this.mesh.texture = texture;
 
-    const { left, right, along, alpha, length } = pathStrip(path);
     const repeat = repeatLength(path, length, texture);
     const positions = left.flatMap((l, i) => [l.x, l.y, right[i].x, right[i].y]);
     const uvs = along.flatMap((d) => [d / repeat, 0, d / repeat, 1]);

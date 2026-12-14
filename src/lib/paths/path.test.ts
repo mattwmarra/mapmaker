@@ -50,11 +50,11 @@ describe("centerLine", () => {
 });
 
 describe("pathStrip", () => {
-  it("lays the strip the path's width across its line", () => {
+  it("lays the strip the path's width across its line, left edge up for a path drawn rightward", () => {
     const { left, right } = pathStrip(road([[0, 0], [100, 0]], { smooth: false }));
 
-    expect(left[0].y - right[0].y).toBeCloseTo(20);
-    expect(Math.abs(left[0].y)).toBeCloseTo(10);
+    expect(left[0].y).toBeCloseTo(-10);
+    expect(right[0].y).toBeCloseTo(10);
   });
 
   it("keeps the strip its full width through a square bend", () => {
@@ -77,6 +77,10 @@ describe("pathStrip", () => {
     const { alpha } = pathStrip(road([[0, 0], [100, 0], [100, 100]], { closed: true, fadeEnds: true }));
 
     expect(alpha.every((a) => a === 1)).toBe(true);
+  });
+
+  it("lays no strip for a path whose points were dragged onto each other", () => {
+    expect(pathStrip(road([[50, 50], [50, 50]])).left).toEqual([]);
   });
 
   it("matches a closed path's edges where it joins", () => {

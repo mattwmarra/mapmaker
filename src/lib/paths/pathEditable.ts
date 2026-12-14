@@ -38,8 +38,11 @@ export function pathEditable(editor: Editor, layerId: string): EditableLayer {
       return (change) => {
         const reshape = pointMap(change, middle);
         const grow = sizeFactor(change);
+        // The art's top runs along a path's left edge, so a flipped path runs the other way to keep the top on the
+        // same side, mirroring the art the way a flipped stamp mirrors its image rather than turning it over.
+        const flipped = (points: Point[]) => (change.kind === "flip" ? points.toReversed() : points);
         const changed = before.map((p) =>
-          ids.includes(p.id) ? { ...p, points: p.points.map(reshape), width: p.width * grow } : p,
+          ids.includes(p.id) ? { ...p, points: flipped(p.points.map(reshape)), width: p.width * grow } : p,
         );
         return { command: setPaths(layerId, changed), ids };
       };

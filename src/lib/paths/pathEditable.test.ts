@@ -60,12 +60,12 @@ describe("pathEditable", () => {
     expect(paths()[0].points[1].y).toBeCloseTo(100);
   });
 
-  it("flips a path across its own middle", () => {
-    const { editor, roads, paths } = laid(path("road", [[0, 0], [100, 50], [200, 0]]), path("lane", [[0, 0], [10, 0]]));
+  it("flips a path across its own middle, running it the other way so its art keeps its top side", () => {
+    const { editor, roads, paths } = laid(path("road", [[0, 0], [150, 50], [200, 0]]), path("lane", [[0, 0], [10, 0]]));
 
     editor.run(roads.grab(["road"])({ kind: "flip" })!.command);
 
-    expect(paths()[0].points).toEqual([{ x: 200, y: 0 }, { x: 100, y: 50 }, { x: 0, y: 0 }]);
+    expect(paths()[0].points).toEqual([{ x: 0, y: 0 }, { x: 50, y: 50 }, { x: 200, y: 0 }]);
     expect(paths()[1].points).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }]);
   });
 

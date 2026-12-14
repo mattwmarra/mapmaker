@@ -13,7 +13,8 @@ const MITER_LIMIT = 2;
 
 export type PathLine = Pick<Path, "points" | "smooth" | "closed">;
 
-// The strip along a path. Left and right are its edges, a pair to each point sampled along its line.
+// The strip along a path. Left and right are its edges as seen looking the way the path was drawn, a pair to each
+// point sampled along its line.
 export interface Strip {
   left: Point[];
   right: Point[];
@@ -83,6 +84,8 @@ export function pathStrip(path: Path): Strip {
   const last = line.length - 1;
   const half = path.width / 2;
   const strip: Strip = { left: [], right: [], along: [], alpha: [], length: 0 };
+  // Dragging a path's points onto each other leaves it no length to run along.
+  if (line.length < 2) return strip;
   line.forEach((p, i) => {
     // A closed line's first and last points are the same, so they share their neighbors across the join.
     const before = path.closed && i === 0 ? line[last - 1] : line[Math.max(0, i - 1)];
@@ -93,10 +96,11 @@ export function pathStrip(path: Path): Strip {
     const heading = incoming && outgoing ? unit({ x: 0, y: 0 }, { x: incoming.x + outgoing.x, y: incoming.y + outgoing.y }) : side;
     // Turning straight back leaves no heading between the two, so the strip squares off along the way it came.
     const tangent = heading ?? side;
+    // With y running down the map, this points to the right of the way the path heads.
     const normal = { x: -tangent.y, y: tangent.x };
     const miter = 1 / Math.max(1 / MITER_LIMIT, normal.x * -side.y + normal.y * side.x);
-    strip.left.push({ x: p.x + normal.x * half * miter, y: p.y + normal.y * half * miter });
-    strip.right.push({ x: p.x - normal.x * half * miter, y: p.y - normal.y * half * miter });
+    strip.left.push({ x: p.x - normal.x * half * miter, y: p.y - normal.y * half * miter });
+    strip.right.push({ x: p.x + normal.x * half * miter, y: p.y + normal.y * half * miter });
     if (i > 0) strip.length += distance(line[i - 1], p);
     strip.along.push(strip.length);
   });
