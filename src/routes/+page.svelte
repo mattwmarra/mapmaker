@@ -83,9 +83,10 @@
   // Where a click with nothing to paint or scatter with asked for an asset.
   let pickPrompt = $state<{ point: Point; event: PointerEvent } | null>(null);
   let mode = $state<Mode>("place");
-  // Tab leaves Edit mode for whichever mode it came from.
-  let modeBeforeEdit: Mode = "place";
-  let ctrlHeld = $state(false);
+  // Modes held on a key, such as Edit while Ctrl is down, most recent last. They give way to `mode` when let go.
+  let borrowed = $state<Mode[]>([]);
+  // What Tab leaves Edit mode for, and ` goes back to.
+  let previousMode: Mode = "place";
   let creatingMap = $state(false);
   let exporting = $state(false);
   let mapCanvas = $state<MapCanvas>();
@@ -99,12 +100,22 @@
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
 
+  const activeMode = $derived<Mode>(borrowed.at(-1) ?? mode);
+  // A borrowed mode works on the topmost layer it can without making one, and the chosen layer comes back with `mode`.
+  const borrowedLayerId = $derived.by(() => {
+    if (borrowed.length === 0) return null;
+    const kinds = modeKinds(activeMode);
+    const chosen = $editor.map.layers.find((l) => l.id === chosenLayerId);
+    if (chosen && kinds.includes(chosen.kind) && chosen.visible && !chosen.locked) return null;
+    return topmostLayer($editor.map.layers, kinds)?.id ?? null;
+  });
   // Falls back to a layer the mode can work on when the chosen one is gone, such as after undoing its creation or opening
   // another map.
   const layerId = $derived(
-    $editor.map.layers.some((l) => l.id === chosenLayerId)
-      ? chosenLayerId
-      : (topmostLayer($editor.map.layers, modeKinds(mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null),
+    borrowedLayerId ??
+      ($editor.map.layers.some((l) => l.id === chosenLayerId)
+        ? chosenLayerId
+        : (topmostLayer($editor.map.layers, modeKinds(mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
   );
   const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
@@ -112,8 +123,6 @@
     const layer = $editor.map.layers.find((l) => l.id === layerId);
     return layer !== undefined && layer.visible && !layer.locked;
   });
-  // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
-  const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
   const usablePick = $derived(picked && picked.assets.length > 0 ? picked : null);
   // With nothing picked, Place mode selects and edits stamps, so a click on the map always does something.
   const editing = $derived(activeMode === "edit" || (activeMode === "place" && !usablePick));
@@ -203,7 +212,13 @@
       ...Object.values(map),
       ...Object.values(selectionKeys),
       groupAssets,
-      ...modeActions(() => mode === "edit", toggleEdit),
+      ...modeActions({
+        mode: () => mode,
+        previous: () => previousMode,
+        choose: chooseMode,
+        borrow: borrowMode,
+        giveBack: giveBackMode,
+      }),
       ...gridActions(() => snapping, (on) => (snapping = on)),
       ...brushActions(brush),
       ...editActions({
@@ -297,9 +312,25 @@
     chosenLayerId = layerFor(editor, kinds);
   }
 
-  function chooseMode(next: Mode) {
-    followLayer(modeKinds(next));
+  function setMode(next: Mode) {
+    if (next !== mode) previousMode = mode;
     mode = next;
+  }
+
+  // Switching for good ends every borrow first, so the layer it follows from is the chosen one.
+  function chooseMode(next: Mode) {
+    borrowed = [];
+    followLayer(modeKinds(next));
+    setMode(next);
+  }
+
+  function borrowMode(next: Mode) {
+    if (next !== activeMode) borrowed = [...borrowed, next];
+  }
+
+  function giveBackMode(lent: Mode) {
+    const at = borrowed.lastIndexOf(lent);
+    if (at !== -1) borrowed = borrowed.filter((_, i) => i !== at);
   }
 
   function chooseStructureTool(next: StructureTool) {
@@ -311,10 +342,10 @@
   function activateLayer(id: string) {
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
-    const next = kind ? layerMode(kind, mode === "edit" ? modeBeforeEdit : mode) : mode;
+    const next = kind ? layerMode(kind, mode === "edit" ? previousMode : mode) : mode;
     if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
-    if (mode === "edit") modeBeforeEdit = next;
-    else mode = next;
+    if (mode === "edit") previousMode = next;
+    else setMode(next);
   }
 
   // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
@@ -384,32 +415,15 @@
     }
   }
 
-  function toggleEdit() {
-    if (mode === "edit") chooseMode(modeBeforeEdit);
-    else {
-      modeBeforeEdit = mode;
-      chooseMode("edit");
-    }
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
-    hotkeys.keydown(event, scopes);
-  }
-
-  function onKeyUp(event: KeyboardEvent) {
-    if (event.key === "Control" || event.key === "Meta") ctrlHeld = false;
-    hotkeys.keyup(event);
-  }
-
-  // A blur would otherwise leave Ctrl stuck down if it was released in another window.
-  function onBlur() {
-    ctrlHeld = false;
-    hotkeys.releaseAll();
-  }
 </script>
 
-<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={onBlur} onpointerdowncapture={() => hotkeys.used()} />
+<!-- A blur would otherwise leave a held key, such as Ctrl, stuck down if it was let go in another window. -->
+<svelte:window
+  onkeydown={(e) => hotkeys.keydown(e, scopes)}
+  onkeyup={(e) => hotkeys.keyup(e)}
+  onblur={() => hotkeys.releaseAll()}
+  onpointerdowncapture={() => hotkeys.used()}
+/>
 
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />
