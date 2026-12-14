@@ -209,7 +209,7 @@
     "separator",
     ...clipboardMenu(editor, editable, $editingSelection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
     "separator",
-    { label: "Select All", shortcut: shortcut("A"), disabled: !editing, action: selectAll },
+    { label: "Select All", shortcut: shortcut("A"), disabled: !layerUsable, action: selectAll },
     { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
     { label: "Flip", shortcut: "F", disabled: !editing || !hasSelection, action: flipSelection },
     "separator",
@@ -309,8 +309,13 @@
     editor.open(map, null);
   }
 
+  // Light mode can work on every light at once. Elsewhere only Edit mode can, so selecting everything goes there.
   function selectAll() {
-    if (editable) editingSelection.set(editable.ids());
+    if (!layerId || !layerUsable) return;
+    const ids = editableFor(editor, layerId).ids();
+    if (lighting) return lightSelection.set(ids);
+    if (!editing) chooseMode("edit");
+    editingSelection.set(ids);
   }
 
   function deleteSelection() {
@@ -348,7 +353,7 @@
       else if (key === "o") openMap(editor);
       else if (key === "s") saveMap(editor, event.shiftKey);
       else if (key === "e") exporting = true;
-      else if (key === "a" && editing) selectAll();
+      else if (key === "a") selectAll();
       else if (key === "g") groupSelectedAssets();
       else return;
       event.preventDefault();
