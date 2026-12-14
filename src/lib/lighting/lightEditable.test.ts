@@ -24,12 +24,13 @@ function lit(...lights: Light[]) {
 }
 
 describe("lightEditable", () => {
-  it("picks the light drawn last at its source", () => {
+  it("picks the overlapping light shining from nearest the click", () => {
     const under = lightAt(100, 100);
     const over = lightAt(105, 100);
     const { lighting } = lit(under, over);
 
-    expect(lighting.itemAt({ x: 102, y: 100 }, canvas)).toBe(over.id);
+    expect(lighting.itemAt({ x: 101, y: 100 }, canvas)).toBe(under.id);
+    expect(lighting.itemAt({ x: 104, y: 100 }, canvas)).toBe(over.id);
     expect(lighting.itemAt({ x: 400, y: 400 }, canvas)).toBeNull();
   });
 
