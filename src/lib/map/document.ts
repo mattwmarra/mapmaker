@@ -12,6 +12,8 @@ export interface Stamp {
   opacity: number;
   // Casts a shadow from local lights, from the outline of its image.
   blocksLight: boolean;
+  // Casts its layer's drop shadow when the layer has one turned on. Images with a shadow already drawn in can opt out.
+  dropShadow: boolean;
 }
 
 export type LightShape = "circle" | "line" | "cone" | "gradient";
@@ -67,9 +69,21 @@ interface LayerBase {
   locked: boolean;
 }
 
+// A soft shadow on the ground under every stamp on a layer, as if lit from one side. Distance and softness are in map
+// pixels.
+export interface DropShadow {
+  on: boolean;
+  // The way the shadow falls, in degrees clockwise from the right.
+  angle: number;
+  distance: number;
+  softness: number;
+  opacity: number;
+}
+
 export interface StampLayer extends LayerBase {
   kind: "stamps";
   stamps: Stamp[];
+  dropShadow: DropShadow;
 }
 
 // Draws a light map: the ambient color everywhere, brightened by lights and darkened by shadows.
@@ -202,8 +216,23 @@ export function newId() {
   return crypto.randomUUID();
 }
 
-export function createStampLayer(name: string): StampLayer {
-  return { id: newId(), kind: "stamps", name, blendMode: "normal", opacity: 1, visible: true, locked: false, stamps: [] };
+// Light from the top left, casting a shadow about as long and as soft as hand-drawn battlemaps fake.
+export function defaultDropShadow(cellSize: number): DropShadow {
+  return { on: false, angle: 45, distance: Math.round(cellSize / 16), softness: Math.round(cellSize / 10), opacity: 0.5 };
+}
+
+export function createStampLayer(name: string, cellSize: number): StampLayer {
+  return {
+    id: newId(),
+    kind: "stamps",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    stamps: [],
+    dropShadow: defaultDropShadow(cellSize),
+  };
 }
 
 export function createLightingLayer(name: string): LightingLayer {
@@ -251,7 +280,7 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     cellSize,
     background: "#e8e1d3",
     grid: defaultGrid(),
-    layers: [createStampLayer("Ground")],
+    layers: [createStampLayer("Ground", cellSize)],
     walls: [],
     doors: [],
   };
@@ -323,6 +352,12 @@ export function parseMap(json: string): MapDocument {
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
   // Stamps from before they could block light let it through.
   for (const layer of map.layers) if (layer.kind === "stamps") for (const stamp of layer.stamps) stamp.blocksLight ??= false;
+  // Layers from before drop shadows open with theirs off, and their stamps cast one once it is turned on.
+  for (const layer of map.layers) {
+    if (layer.kind !== "stamps") continue;
+    layer.dropShadow ??= defaultDropShadow(map.cellSize);
+    for (const stamp of layer.stamps) stamp.dropShadow ??= true;
+  }
   // And structures from before windows.
   for (const layer of map.layers) {
     if (layer.kind !== "structure") continue;

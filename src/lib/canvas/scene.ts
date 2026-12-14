@@ -20,6 +20,7 @@ import { stampOutline } from "$lib/lighting/silhouette";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import { PaintMarkView } from "$lib/paint/paintView";
 import { marksOverlap } from "$lib/paint/softMask";
+import { DropShadowView } from "$lib/shadows/dropShadowView";
 import { StructureView } from "$lib/structures/structureView";
 import type { Rect } from "$lib/edit/box";
 import type {
@@ -53,6 +54,8 @@ interface LayerView {
   ambient?: Graphics;
   // Paint layers only: the map's outline, which the layer shows through.
   frame?: Graphics;
+  // Stamp layers only: the shadow on the ground under their stamps.
+  dropShadow?: DropShadowView;
 }
 
 // Marks keep their whole shape, since blurring a shape cut at the map's edge would fade it along the frame. The layer is
@@ -128,7 +131,11 @@ export class MapScene {
       }
       view.container.zIndex = layerIndex;
       applyLayer(view, layer);
-      if (layer.kind === "stamps") this.syncStamps(view.container, layer, liveItems);
+      if (layer.kind === "stamps") {
+        this.syncStamps(view.container, layer, liveItems);
+        view.dropShadow ??= new DropShadowView(view.container);
+        view.dropShadow.sync(layer, this.sprites);
+      }
       else if (layer.kind === "floor") this.syncFloors(view.container, layer, liveItems);
       else if (layer.kind === "paint") {
         this.syncPaint(view.container, layer, liveItems, map.cellSize);
@@ -166,6 +173,7 @@ export class MapScene {
     }
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
+      view.dropShadow?.destroy();
       view.container.destroy();
       view.filter.destroy();
       this.layers.delete(id);

@@ -15,6 +15,7 @@ import {
   setAmbient,
   setCellSize,
   updateDoors,
+  updateDropShadow,
   updateGrid,
   updateLayer,
   updateLights,
@@ -33,7 +34,7 @@ import {
 } from "./document";
 
 function stamp(x: number) {
-  return { id: newId(), asset: "tree.png", x, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1, blocksLight: false };
+  return { id: newId(), asset: "tree.png", x, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1, blocksLight: false, dropShadow: true };
 }
 
 function light(x: number): Light {
@@ -45,7 +46,7 @@ function mapWithStamps() {
   const map = createMap("Test", 10, 10);
   const lighting = createLightingLayer("Lighting");
   lighting.lights = [light(1), light(2), light(3)];
-  map.layers.push(createStampLayer("Props"), lighting);
+  map.layers.push(createStampLayer("Props", 256), lighting);
   map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 256, y: 0 }], blocksLight: true }];
   map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false, blocksLight: true }];
   const ground = map.layers[0] as StampLayer;
@@ -67,7 +68,7 @@ describe("commands", () => {
     const [, second, , fourth] = ground.stamps;
     const [firstLight, secondLight] = lighting.lights;
 
-    expectRevertRestores(map, addLayer(createStampLayer("Rugs"), 1));
+    expectRevertRestores(map, addLayer(createStampLayer("Rugs", 256), 1));
     expectRevertRestores(map, removeLayer(0));
     expectRevertRestores(map, moveLayer(0, 1));
     expectRevertRestores(map, updateLayer(ground.id, { blendMode: "multiply", opacity: 0.5 }));
@@ -77,6 +78,7 @@ describe("commands", () => {
     expectRevertRestores(map, updateGrid({ style: "dotted", color: "#ffffff" }));
     expectRevertRestores(map, setCellSize(128));
     expectRevertRestores(map, setAmbient(lighting.id, "#000000"));
+    expectRevertRestores(map, updateDropShadow(ground.id, { on: true, angle: 135 }));
     expectRevertRestores(map, addLights(lighting.id, [light(9)]));
     expectRevertRestores(map, removeLights(lighting.id, [firstLight.id]));
     expectRevertRestores(map, updateLights(lighting.id, new Map([[secondLight.id, { shape: "cone", x2: 400 }]])));
@@ -115,6 +117,19 @@ describe("commands", () => {
     const { map, ground } = mapWithStamps();
 
     expectRevertRestores(map, restackStamps(ground.id, [ground.stamps[0].id], true));
+  });
+
+  it("turns a layer's drop shadow on with its settings, and off again on undo", () => {
+    const { map, ground } = mapWithStamps();
+    const before = { ...ground.dropShadow };
+    const command = updateDropShadow(ground.id, { on: true, distance: 40 });
+
+    command.apply(map);
+    expect(ground.dropShadow).toEqual({ ...before, on: true, distance: 40 });
+    command.revert(map);
+    expect(ground.dropShadow).toEqual(before);
+    command.apply(map);
+    expect(ground.dropShadow).toEqual({ ...before, on: true, distance: 40 });
   });
 
   it("throws when the layer no longer exists", () => {

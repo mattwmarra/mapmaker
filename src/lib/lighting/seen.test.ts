@@ -15,7 +15,7 @@ import { isSeen } from "./seen";
 // A 100 px square crate at (500, 500), on a stamp layer with the given layers drawn over it.
 function crateUnder(...above: Layer[]) {
   const map = createMap("Test", 10, 10, 100);
-  const stamps = createStampLayer("Objects");
+  const stamps = createStampLayer("Objects", 100);
   const crate = { ...createStamp("crate.webp", { x: 500, y: 500 }, 1), blocksLight: true };
   stamps.stamps.push(crate);
   map.layers = [stamps, ...above];

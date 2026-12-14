@@ -28,6 +28,24 @@ describe("parseMap", () => {
     expect((parseMap(JSON.stringify(map)).layers[0] as StampLayer).stamps[0].blocksLight).toBe(false);
   });
 
+  it("opens stamp layers saved before drop shadows with theirs off, sized to the map's squares", () => {
+    const map = createMap("Crypt", 20, 15, 160);
+    const { dropShadow, ...older } = map.layers[0] as StampLayer;
+    const parsed = parseMap(JSON.stringify({ ...map, layers: [older] })).layers[0] as StampLayer;
+
+    expect(parsed.dropShadow).toEqual(dropShadow);
+    expect(parsed.dropShadow).toEqual({ on: false, angle: 45, distance: 10, softness: 16, opacity: 0.5 });
+  });
+
+  it("lets stamps saved before drop shadows cast one", () => {
+    const map = createMap("Crypt", 20, 15);
+    const older: Partial<Stamp> = createStamp("tree.png", { x: 0, y: 0 }, 1);
+    delete older.dropShadow;
+    (map.layers[0] as StampLayer).stamps = [older as Stamp];
+
+    expect((parseMap(JSON.stringify(map)).layers[0] as StampLayer).stamps[0].dropShadow).toBe(true);
+  });
+
   it("gives maps saved before grid settings existed the default grid", () => {
     const { grid, ...older } = createMap("Crypt", 20, 15);
 
@@ -72,7 +90,7 @@ describe("parseMap", () => {
 describe("usedAssets", () => {
   it("lists each asset placed anywhere on the map once", () => {
     const map = createMap("Crypt", 10, 10);
-    const props = createStampLayer("Props");
+    const props = createStampLayer("Props", 256);
     map.layers.push(props, createLightingLayer("Lighting"));
     const place = (asset: string) => ({ ...createStamp(asset, { x: 0, y: 0 }, 1), id: asset });
     (map.layers[0] as StampLayer).stamps = [place("rug.png"), place("tree.png")];

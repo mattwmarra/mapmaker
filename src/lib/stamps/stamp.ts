@@ -7,5 +7,5 @@ export function stampScale(mapCellSize: number, assetPixelsPerCell: number) {
 }
 
 export function createStamp(asset: string, point: Point, scale: number): Stamp {
-  return { id: newId(), asset, x: point.x, y: point.y, rotation: 0, scale, flipX: false, tint: "#ffffff", opacity: 1, blocksLight: false };
+  return { id: newId(), asset, x: point.x, y: point.y, rotation: 0, scale, flipX: false, tint: "#ffffff", opacity: 1, blocksLight: false, dropShadow: true };
 }
