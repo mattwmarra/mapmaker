@@ -1,0 +1,142 @@
+<script lang="ts">
+  import { floorDrawings } from "$lib/floors/floorTool";
+  import NumberField from "$lib/ui/NumberField.svelte";
+  import { waterPresets, type WaterSettings } from "./waterTool";
+
+  let { settings = $bindable() }: { settings: WaterSettings } = $props();
+
+  const setShore = (shore: number) => (settings.shore = shore);
+</script>
+
+<div class="water-bar">
+  <div class="group">
+    {#each floorDrawings as drawing (drawing.id)}
+      <button
+        class:on={settings.drawing === drawing.id}
+        aria-pressed={settings.drawing === drawing.id}
+        title={drawing.title}
+        onclick={() => (settings.drawing = drawing.id)}
+      >
+        {drawing.label}
+      </button>
+    {/each}
+  </div>
+
+  <div class="group">
+    <button class:on={!settings.erase} aria-pressed={!settings.erase} onclick={() => (settings.erase = false)}>Paint</button>
+    <button class:on={settings.erase} aria-pressed={settings.erase} onclick={() => (settings.erase = true)}>Erase</button>
+  </div>
+
+  {#if !settings.erase}
+    <div class="group">
+      {#each waterPresets as preset (preset.name)}
+        <button onclick={() => Object.assign(settings, preset.style)}>{preset.name}</button>
+      {/each}
+    </div>
+    <div class="field">
+      <input type="color" bind:value={settings.shallow} title="Shallow: the color at the shore" />
+      <input type="color" bind:value={settings.deep} title="Deep: the color in the middle" />
+    </div>
+    <div class="field" title="How far from the shore the water reaches its deep color">
+      <span>Shore</span>
+      <NumberField value={settings.shore} min={0.25} max={16} step={0.25} logarithmic oninput={setShore} onchange={setShore} />
+      <span class="unit">sq</span>
+    </div>
+    <button
+      class="toggle"
+      class:on={settings.foam}
+      aria-pressed={settings.foam}
+      title="A soft light line of foam along the shore"
+      onclick={() => (settings.foam = !settings.foam)}
+    >
+      Foam
+    </button>
+    <button
+      class="toggle"
+      class:on={settings.ripples}
+      aria-pressed={settings.ripples}
+      title="Light rippling over the bed, brightest in the shallows"
+      onclick={() => (settings.ripples = !settings.ripples)}
+    >
+      Ripples
+    </button>
+  {/if}
+</div>
+
+<style>
+  .water-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .group {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    box-sizing: border-box;
+  }
+
+  .group button {
+    height: 100%;
+    padding: 0 8px;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .group button.on {
+    background: #d9a441;
+    color: #1b1d22;
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    box-sizing: border-box;
+  }
+
+  .field :global(input:not([type="color"])) {
+    width: 44px;
+    padding: 2px 4px;
+  }
+
+  input[type="color"] {
+    width: 34px;
+    height: 20px;
+    padding: 0;
+    background: none;
+    border: none;
+  }
+
+  .unit {
+    opacity: 0.6;
+  }
+
+  .toggle {
+    height: 28px;
+    padding: 0 8px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .toggle.on {
+    background: #d9a441;
+    border-color: #d9a441;
+    color: #1b1d22;
+  }
+</style>
