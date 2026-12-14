@@ -15,7 +15,7 @@ use crate::export::ExportImage;
 pub struct AnimatedExport(Mutex<Option<(WebmWriter<BufWriter<File>>, PathBuf)>>);
 
 // Each frame is encoded as it arrives, so a long loop at a large size never holds more than one frame.
-pub struct WebmWriter<W: Write + Seek> {
+struct WebmWriter<W: Write + Seek> {
     encoder: Encoder,
     muxer: Muxer<W>,
     track: TrackId,
@@ -62,7 +62,7 @@ fn to_i420(image: &RgbaImage) -> Vec<u8> {
 }
 
 impl<W: Write + Seek> WebmWriter<W> {
-    pub fn new(out: W, width: u32, height: u32, fps: u32) -> Result<Self, String> {
+    fn new(out: W, width: u32, height: u32, fps: u32) -> Result<Self, String> {
         let mut config = EncoderConfig::new(width, height, fps, bitrate(width, height, fps));
         // Rate control skips frames to stay under its ceiling, and a skipped frame would stutter on every loop.
         config.max_bitrate_bps = u32::MAX;
@@ -72,7 +72,7 @@ impl<W: Write + Seek> WebmWriter<W> {
         Ok(Self { encoder, muxer, track, fps, frames: 0 })
     }
 
-    pub fn add_frame(&mut self, image: &RgbaImage) -> Result<(), String> {
+    fn add_frame(&mut self, image: &RgbaImage) -> Result<(), String> {
         let yuv = to_i420(image);
         let picture = Picture::from_i420(&yuv, image.width(), image.height()).ok_or("Frame is smaller than the video")?;
         let timestamp = self.frames * 1_000_000_000 / u64::from(self.fps);
@@ -82,7 +82,7 @@ impl<W: Write + Seek> WebmWriter<W> {
         self.muxer.write_frame(self.track, &frame.data, timestamp, frame.keyframe).map_err(|e| e.to_string())
     }
 
-    pub fn finish(self) -> Result<W, String> {
+    fn finish(self) -> Result<W, String> {
         self.muxer.finish().map_err(|e| e.to_string())
     }
 }
