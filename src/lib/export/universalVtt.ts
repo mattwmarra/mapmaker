@@ -24,6 +24,14 @@ export function roundLights(light: Light): { at: Point; reach: number }[] {
 // ARGB, with the alpha first.
 const argb = (color: string) => `ff${color.slice(1)}`;
 
+// Overlay leaves the map as drawn at mid grey, so the light a tabletop should start from is the ambient color doubled.
+// Under any other blend the ambient color is that light already.
+function ambientLight(layer: LightingLayer) {
+  if (layer.blendMode !== "overlay") return argb(layer.ambient);
+  const doubled = [1, 3, 5].map((at) => Math.min(255, parseInt(layer.ambient.slice(at, at + 2), 16) * 2));
+  return `ff${doubled.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
 // The UniversalVTT (.dd2vtt) format, less the image, which is added once it is encoded. Positions and sizes are in grid
 // squares, so the file works at whatever scale a virtual tabletop shows it. Solids are the outlines of stamps that block
 // light. The format has one kind of wall, which blocks sight and light alike, so every wall goes in.
@@ -61,7 +69,7 @@ export function universalVtt(map: MapDocument, settings: ExportSettings, solids:
     // Without the lighting in the image, the tabletop starts from the lighting layer's own darkness.
     environment: {
       baked_lighting: baked,
-      ambient_light: !baked && lights.length > 0 ? argb(lighting[0].ambient) : "ffffffff",
+      ambient_light: !baked && lights.length > 0 ? ambientLight(lighting[0]) : "ffffffff",
     },
     lights: lights.flatMap((light) =>
       roundLights(light).map(({ at, reach }) => ({

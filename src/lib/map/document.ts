@@ -211,11 +211,12 @@ export function createLightingLayer(name: string): LightingLayer {
     id: newId(),
     kind: "lighting",
     name,
-    blendMode: "multiply",
+    // Overlay on mid grey leaves the map exactly as drawn, so lights only brighten and shadows only darken, with no tint.
+    blendMode: "overlay",
     opacity: 1,
     visible: true,
     locked: false,
-    ambient: "#3c4258",
+    ambient: "#808080",
     lights: [],
   };
 }

@@ -17,7 +17,7 @@ function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
 
 function dungeon(lights = [light({}), light({ shadow: true }), light({ global: true, x1: 0 })]) {
   const map = createMap("Crypt", 4, 3, 100);
-  const lighting = { ...createLightingLayer("Lighting"), ambient: "#202830", lights };
+  const lighting = { ...createLightingLayer("Lighting"), blendMode: "multiply" as const, ambient: "#202830", lights };
   map.layers.push(lighting);
   map.walls = [{ id: "w", points: [{ x: 0, y: 0 }, { x: 400, y: 0 }], blocksLight: true }];
   map.doors = [{ id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: true, blocksLight: true }];
@@ -132,6 +132,14 @@ describe("universalVtt", () => {
 
   it("starts from the lighting layer's darkness when its lights are in the file but not the image", () => {
     expect(vttOf(dungeon(), { bakeLighting: false }).environment).toEqual({ baked_lighting: false, ambient_light: "ff202830" });
+  });
+
+  it("reads mid grey on an overlay lighting layer as the map fully lit", () => {
+    const map = dungeon();
+    const lighting = map.layers.find((l) => l.kind === "lighting")!;
+    Object.assign(lighting, { blendMode: "overlay", ambient: "#808080" });
+
+    expect(vttOf(map, { bakeLighting: false }).environment.ambient_light).toBe("ffffffff");
   });
 
   it("leaves out lights on a hidden lighting layer", () => {
