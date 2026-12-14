@@ -21,6 +21,7 @@
 
   const THUMBNAIL_PIXELS = 96;
   const THUMBNAIL_DELAY_MS = 300;
+  const ZOOM_STEP = 1.25;
   const INPUT_EVENTS = ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel", "input", "change"];
 
   let host: HTMLDivElement;
@@ -151,6 +152,8 @@
     }
 
     function onPointerDown(event: PointerEvent) {
+      // A button keeps focus after a click, and Space to pan would click it again, such as a layer's eye or lock.
+      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       const isPan = event.button === 1 || (event.button === 0 && spaceHeld);
       if (isPan) {
         panFrom = { x: event.clientX, y: event.clientY };
@@ -181,8 +184,29 @@
       if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }
 
+    function zoomCentered(factor: number) {
+      view = zoomAt(view, { x: host.clientWidth / 2, y: host.clientHeight / 2 }, factor);
+      applyView();
+    }
+
+    // Ctrl with plus, minus and zero zoom the map the way they zoom a page, which the webview would otherwise do.
+    function onZoomKey(event: KeyboardEvent) {
+      if (event.key === "=" || event.key === "+") zoomCentered(ZOOM_STEP);
+      else if (event.key === "-") zoomCentered(1 / ZOOM_STEP);
+      else if (event.key === "0") {
+        view = fitToScreen(editor.map.width, editor.map.height, host.clientWidth, host.clientHeight);
+        applyView();
+      } else return;
+      event.preventDefault();
+    }
+
     function onKey(event: KeyboardEvent) {
-      if (event.code === "Space") spaceHeld = event.type === "keydown";
+      const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+      if (typing) return;
+      if (event.code === "Space") {
+        spaceHeld = event.type === "keydown";
+        event.preventDefault();
+      } else if (event.type === "keydown" && (event.ctrlKey || event.metaKey)) onZoomKey(event);
     }
 
     // Asset images come from a Tauri custom protocol, which web workers cannot be relied on to reach.

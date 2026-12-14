@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import { librarySources } from "$lib/assets/library";
-  import type { Pick } from "$lib/assets/pick";
+  import type { Pick, PickedAsset } from "$lib/assets/pick";
+  import type { Point } from "$lib/canvas/viewport";
   import PickerWindow from "$lib/assets/PickerWindow.svelte";
   import { assetTabs } from "$lib/assets/tabs";
   import { createPickPrompt } from "$lib/assets/pickPrompt";
@@ -64,7 +65,7 @@
   const structureSelection = structures.selection;
   let picked = $state<Pick | null>(null);
   // Where a click with nothing to paint or scatter with asked for an asset.
-  let pickPrompt = $state<{ x: number; y: number } | null>(null);
+  let pickPrompt = $state<{ point: Point; event: PointerEvent } | null>(null);
   let mode = $state<Mode>("place");
   // Tab leaves Edit mode for whichever mode it came from.
   let modeBeforeEdit: Mode = "place";
@@ -129,14 +130,14 @@
     if (painting) {
       if (layerKind !== "floor" && layerKind !== "paint") return null;
       const tool = paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
-      return tool ?? createPickPrompt((at) => (pickPrompt = at));
+      return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
-      if (!usablePick && !scatter.erase) return createPickPrompt((at) => (pickPrompt = at));
+      if (!usablePick && !scatter.erase) return createPickPrompt((point, event) => (pickPrompt = { point, event }));
       const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
       return createBrushTool(editor, brush, painter, () => [
         { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
@@ -196,6 +197,15 @@
       action: groupSelectedAssets,
     },
   ]);
+
+  // The click that asked for an asset still counts once one is picked, so a fill or a dab lands where the builder clicked.
+  async function chooseFromPrompt(asset: PickedAsset, prompt: { point: Point; event: PointerEvent }) {
+    if (painting) paint.pattern.pick(asset);
+    else pick({ groupId: null, assets: [asset] });
+    await tick();
+    tool?.down(prompt.point, prompt.event);
+    tool?.up();
+  }
 
   // Picking also moves off a layer stamps can't go on, such as the lighting layer a saved map opens on.
   function pick(next: Pick) {
@@ -445,11 +455,13 @@
 </main>
 
 {#if pickPrompt}
+  {@const prompt = pickPrompt}
   <PickerWindow
-    {...pickPrompt}
+    x={prompt.event.clientX}
+    y={prompt.event.clientY}
     tab={assetTabs(activeMode, structures.tool, structures.browsing)[0]}
     message={painting ? "No texture selected. Pick one to paint with." : "No asset selected. Pick one to scatter."}
-    onchoose={(asset) => (painting ? paint.pattern.pick(asset) : pick({ groupId: null, assets: [asset] }))}
+    onchoose={(asset) => chooseFromPrompt(asset, prompt)}
     onclose={() => (pickPrompt = null)}
   />
 {/if}
