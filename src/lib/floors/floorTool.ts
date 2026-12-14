@@ -49,7 +49,7 @@ export function createFloorTool(
       const before = floorLayer(editor.map, layerId).areas;
       return (stroke) => setFloorAreas(layerId, change(before, withinMap(stroke, editor.map)));
     });
-    return createBrushTool(editor, brush, painter);
+    return createBrushTool(editor, brush, painter, settings.erase);
   }
   if (settings.drawing === "fill") {
     return createFillTool((point) => {

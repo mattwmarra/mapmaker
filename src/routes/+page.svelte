@@ -143,7 +143,7 @@
     if (activeMode === "scatter") {
       if (!usablePick && !scatter.erase) return createPickPrompt((point, event) => (pickPrompt = { point, event }));
       const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
-      return createBrushTool(editor, brush, painter, () => [
+      return createBrushTool(editor, brush, painter, scatter.erase, () => [
         { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
         { label: "Stop Scattering", shortcut: "Esc", disabled: !usablePick, action: () => (picked = null) },
       ]);

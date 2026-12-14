@@ -40,7 +40,7 @@ export function createPaintTool(
       const id = newId();
       return (stroke) => setPaintMarks(layerId, [...before, mark(id, stroke)]);
     });
-    return createBrushTool(editor, brush, painter);
+    return createBrushTool(editor, brush, painter, settings.erase);
   }
   // Soft marks have no edges to stop a fill at, so a fill covers the whole map, over the marks before it.
   if (settings.drawing === "fill") {

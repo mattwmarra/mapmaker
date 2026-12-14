@@ -6,6 +6,10 @@ import type { MenuEntry } from "$lib/ui/menu";
 import type { Brush } from "./brush";
 import { dabsToward } from "./stroke";
 
+const ERASER_COLOR = 0xff6b6b;
+// Screen pixels from the center to each end of the eraser's cross.
+const CROSS_SIZE = 5;
+
 // What a brush does to the map. A stroke is begin, a dab at the press and at each spacing along the drag, then end,
 // so a painter can gather the whole stroke into one undo step.
 export interface BrushPainter {
@@ -16,7 +20,13 @@ export interface BrushPainter {
   end(): void;
 }
 
-export function createBrushTool(editor: Editor, brush: Brush, painter: BrushPainter, menu?: () => MenuEntry[]): CanvasTool {
+export function createBrushTool(
+  editor: Editor,
+  brush: Brush,
+  painter: BrushPainter,
+  erasing: boolean,
+  menu?: () => MenuEntry[],
+): CanvasTool {
   const ring = new Graphics();
   let context: CanvasContext;
   let pointer: Point | null = null;
@@ -25,7 +35,8 @@ export function createBrushTool(editor: Editor, brush: Brush, painter: BrushPain
 
   const radius = () => brush.squares * editor.map.cellSize;
 
-  // Dark and light rings side by side, so the outline shows on both bright floors and dark walls.
+  // Dark and light rings side by side, so the outline shows on both bright floors and dark walls. An eraser's light ring
+  // is red with a cross at its center, so a stroke never starts in the wrong one.
   function drawRing() {
     ring.clear();
     if (!pointer) return;
@@ -34,7 +45,16 @@ export function createBrushTool(editor: Editor, brush: Brush, painter: BrushPain
       .circle(pointer.x, pointer.y, radius())
       .stroke({ color: 0x000000, width: 1, alpha: 0.6, pixelLine: true })
       .circle(pointer.x, pointer.y, radius() - px)
-      .stroke({ color: 0xffffff, width: 1, alpha: 0.8, pixelLine: true });
+      .stroke({ color: erasing ? ERASER_COLOR : 0xffffff, width: 1, alpha: 0.8, pixelLine: true });
+    if (erasing) {
+      const arm = CROSS_SIZE * px;
+      ring
+        .moveTo(pointer.x - arm, pointer.y - arm)
+        .lineTo(pointer.x + arm, pointer.y + arm)
+        .moveTo(pointer.x + arm, pointer.y - arm)
+        .lineTo(pointer.x - arm, pointer.y + arm)
+        .stroke({ color: ERASER_COLOR, width: 2 * px });
+    }
   }
 
   return {
