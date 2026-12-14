@@ -91,6 +91,10 @@
       <input type="checkbox" checked={stamps.every((s) => s.blocksLight)} onchange={(e) => commit({ blocksLight: e.currentTarget.checked })} />
       <span>Blocks light</span>
     </label>
+    <label class="row" title="Casts the layer's drop shadow, when it has one. Turn off for images with a shadow drawn in">
+      <input type="checkbox" checked={stamps.every((s) => s.dropShadow)} onchange={(e) => commit({ dropShadow: e.currentTarget.checked })} />
+      <span>Cast drop shadow</span>
+    </label>
     <div class="row">
       <button
         class="wide"
