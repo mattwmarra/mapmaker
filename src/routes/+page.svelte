@@ -32,7 +32,9 @@
   } from "$lib/map/commands";
   import { createMap, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
-  import { confirmDiscard, openMap, saveMap } from "$lib/map/file";
+  import { confirmDiscard, openMap, openRecentMap, saveMap } from "$lib/map/file";
+  import { recentMaps } from "$lib/map/recentMaps.svelte";
+  import { keepRecoverable } from "$lib/map/session";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
   import { defaultScatter } from "$lib/scatter/scatter";
   import ScatterBar from "$lib/scatter/ScatterBar.svelte";
@@ -143,7 +145,11 @@
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
   );
 
-  onMount(() => groups.load());
+  onMount(() => {
+    groups.load();
+    recentMaps.load();
+    keepRecoverable(editor);
+  });
 
   // Editing the group being placed from should change what gets placed, without re-picking it.
   $effect(() => {
@@ -163,6 +169,7 @@
   const fileMenu = $derived<MenuEntry[]>([
     { label: "New…", shortcut: shortcut("N"), action: newMap },
     { label: "Open…", shortcut: shortcut("O"), action: () => openMap(editor) },
+    ...recentMaps.paths.map((path) => ({ label: path.slice(path.search(/[^\\/]*$/)), action: () => openRecentMap(editor, path) })),
     "separator",
     { label: "Save", shortcut: shortcut("S"), action: () => saveMap(editor) },
     { label: "Save As…", shortcut: shortcut("S", true), action: () => saveMap(editor, true) },
