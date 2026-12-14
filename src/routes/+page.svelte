@@ -10,7 +10,7 @@
   import { assetTabs } from "$lib/assets/tabs";
   import { createPickPrompt } from "$lib/assets/pickPrompt";
   import { Brush } from "$lib/brush/brush";
-  import { brushActions } from "$lib/brush/brushActions";
+  import { brushActions, eraseAction } from "$lib/brush/brushActions";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import { createBrushTool } from "$lib/brush/brushTool";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
@@ -22,6 +22,7 @@
   import { editActions, selectionActions } from "$lib/edit/editActions";
   import { clipboardMenu, flipItems } from "$lib/edit/edits";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
+  import { drawingActions } from "$lib/floors/drawingActions";
   import { groupAssetsAction } from "$lib/groups/groupActions";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
@@ -29,7 +30,7 @@
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
-  import { lightActions } from "$lib/lighting/lightActions";
+  import { lightActions, lightShapeActions } from "$lib/lighting/lightActions";
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
@@ -57,13 +58,15 @@
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
+  import { structureActions } from "$lib/structures/structureActions";
   import { pickedFrom } from "$lib/structures/structureSelection";
   import type { MenuEntry } from "$lib/ui/menu";
   import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
-  import { modeActions, type Mode } from "$lib/ui/modes";
+  import { ModeSwitch } from "$lib/ui/modeSwitch.svelte";
+  import { keyScopes, modeActions, type Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
 
@@ -82,11 +85,8 @@
   let picked = $state<Pick | null>(null);
   // Where a click with nothing to paint or scatter with asked for an asset.
   let pickPrompt = $state<{ point: Point; event: PointerEvent } | null>(null);
-  let mode = $state<Mode>("place");
-  // Modes held on a key, such as Edit while Ctrl is down, most recent last. They give way to `mode` when let go.
-  let borrowed = $state<Mode[]>([]);
-  // What Tab leaves Edit mode for, and ` goes back to.
-  let previousMode: Mode = "place";
+  // Switching for good moves to a layer the mode can work on, making one if the map has none.
+  const modeSwitch = new ModeSwitch((next) => followLayer(modeKinds(next)));
   let creatingMap = $state(false);
   let exporting = $state(false);
   let mapCanvas = $state<MapCanvas>();
@@ -100,10 +100,11 @@
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
 
-  const activeMode = $derived<Mode>(borrowed.at(-1) ?? mode);
-  // A borrowed mode works on the topmost layer it can without making one, and the chosen layer comes back with `mode`.
+  const activeMode = $derived(modeSwitch.active);
+  // A borrowed mode works on the topmost layer it can without making one, and the chosen layer comes back with the
+  // chosen mode.
   const borrowedLayerId = $derived.by(() => {
-    if (borrowed.length === 0) return null;
+    if (modeSwitch.borrowed.length === 0) return null;
     const kinds = modeKinds(activeMode);
     const chosen = $editor.map.layers.find((l) => l.id === chosenLayerId);
     if (chosen && kinds.includes(chosen.kind) && chosen.visible && !chosen.locked) return null;
@@ -115,7 +116,7 @@
     borrowedLayerId ??
       ($editor.map.layers.some((l) => l.id === chosenLayerId)
         ? chosenLayerId
-        : (topmostLayer($editor.map.layers, modeKinds(mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
+        : (topmostLayer($editor.map.layers, modeKinds(modeSwitch.mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
   );
   const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
@@ -183,13 +184,7 @@
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
   );
 
-  // Where keys work, from everywhere down to the current tool.
-  const scopes = $derived([
-    "global",
-    activeMode,
-    ...(activeMode === "place" ? [usablePick ? "place.placing" : "place.selecting"] : []),
-    ...(building ? [`structure.${structures.tool}`] : []),
-  ]);
+  const scopes = $derived(keyScopes(activeMode, usablePick !== null, structures.tool));
   const map = mapActions(editor, newMap, () => (exporting = true));
   const selectionKeys = selectionActions({
     escape,
@@ -198,10 +193,11 @@
     selectAll,
     canSelectAll: () => layerUsable,
   });
-  const groupAssets = groupAssetsAction(
-    () => picked !== null && picked.groupId === null && picked.assets.length > 0,
-    groupSelectedAssets,
-  );
+  const groupAssets = groupAssetsAction(() => picked, groupSelectedAssets);
+  // Each mode's key steps through these once the mode is active, and the bars show them.
+  const paintDrawings = drawingActions("paint", "paint", () => paint.settings);
+  const structureTools = structureActions(() => structures.tool, chooseStructureTool);
+  const lightShapes = lightShapeActions(() => selectedLight ?? lightSettings, changeLight);
 
   onMount(() => {
     groups.load();
@@ -212,19 +208,16 @@
       ...Object.values(map),
       ...Object.values(selectionKeys),
       groupAssets,
-      ...modeActions(
-        {
-          mode: () => mode,
-          active: () => activeMode,
-          previous: () => previousMode,
-          choose: chooseMode,
-          borrow: borrowMode,
-          giveBack: giveBackMode,
-        },
-        {},
-      ),
+      ...modeActions(modeSwitch, { paint: paintDrawings, structure: structureTools, light: lightShapes }),
+      ...paintDrawings,
+      ...drawingActions("floor", "structure.floor", () => structures.floorSettings),
+      ...structureTools,
+      ...lightShapes,
       ...gridActions(() => snapping, (on) => (snapping = on)),
       ...brushActions(brush),
+      eraseAction("scatter.erase", "scatter", () => scatter),
+      eraseAction("paint.erase", "paint", () => paint.settings),
+      eraseAction("floor.erase", "structure.floor", () => structures.floorSettings),
       ...editActions({
         editor,
         clipboard,
@@ -234,7 +227,7 @@
         cursor: () => mapCanvas?.cursor() ?? null,
       }),
       ...stampActions(orientation),
-      ...lightActions(visionHeld),
+      ...lightActions(() => selectedLight ?? lightSettings, changeLight, visionHeld),
     ]);
   });
 
@@ -297,7 +290,8 @@
   // Picking also moves off a layer stamps can't go on, such as the lighting layer a saved map opens on.
   function pick(next: Pick) {
     picked = next;
-    chooseMode(mode === "place" || mode === "scatter" ? mode : "place");
+    const { mode } = modeSwitch;
+    modeSwitch.choose(mode === "place" || mode === "scatter" ? mode : "place");
   }
 
   // Paint mode paints crisp on a texture layer or soft on a paint layer, Structure mode's tools split between structure
@@ -316,27 +310,6 @@
     chosenLayerId = layerFor(editor, kinds);
   }
 
-  function setMode(next: Mode) {
-    if (next !== mode) previousMode = mode;
-    mode = next;
-  }
-
-  // Switching for good ends every borrow first, so the layer it follows from is the chosen one.
-  function chooseMode(next: Mode) {
-    borrowed = [];
-    followLayer(modeKinds(next));
-    setMode(next);
-  }
-
-  function borrowMode(next: Mode) {
-    if (next !== activeMode) borrowed = [...borrowed, next];
-  }
-
-  function giveBackMode(lent: Mode) {
-    const at = borrowed.lastIndexOf(lent);
-    if (at !== -1) borrowed = borrowed.filter((_, i) => i !== at);
-  }
-
   function chooseStructureTool(next: StructureTool) {
     structures.use(next);
     followLayer(modeKinds("structure"));
@@ -346,10 +319,11 @@
   function activateLayer(id: string) {
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
-    const next = kind ? layerMode(kind, mode === "edit" ? previousMode : mode) : mode;
+    const { mode, previous } = modeSwitch;
+    const next = kind ? layerMode(kind, mode === "edit" ? previous : mode) : mode;
     if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
-    if (mode === "edit") previousMode = next;
-    else setMode(next);
+    if (mode === "edit") modeSwitch.previous = next;
+    else modeSwitch.set(next);
   }
 
   // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
@@ -394,7 +368,7 @@
     if (!layerId || !layerUsable) return;
     const ids = editableFor(editor, layerId).ids();
     if (lighting) return lightSelection.set(ids);
-    if (!editing) chooseMode("edit");
+    if (!editing) modeSwitch.choose("edit");
     editingSelection.set(ids);
   }
 
@@ -437,7 +411,7 @@
       <ViewportHeader
         mode={activeMode}
         {snapping}
-        onmode={chooseMode}
+        onmode={(next) => modeSwitch.choose(next)}
         onsnapping={(on) => (snapping = on)}
       >
         {#if activeMode === "scatter"}
@@ -450,12 +424,13 @@
         {:else if painting}
           <PaintBar {paint} {brush} soft={layerKind === "paint"} />
         {:else if building}
-          <StructureBar mode={structures} {editor} {brush} ontool={chooseStructureTool} />
+          <StructureBar mode={structures} {editor} {brush} tools={structureTools} />
         {:else if lighting || (editing && selectedLight)}
           <LightBar
             light={selectedLight ?? lightSettings}
             editing={selectedLight !== null}
             cellSize={$editor.map.cellSize}
+            shapes={lightShapes}
             onchange={changeLight}
           />
         {/if}

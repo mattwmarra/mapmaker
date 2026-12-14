@@ -26,3 +26,16 @@ export function brushActions(brush: Brush): Action[] {
     },
   ];
 }
+
+// Scatter, Paint and the Floor tool each keep their own eraser setting, so each gets its own action on the same key.
+export function eraseAction(id: string, scope: string, settings: () => { erase: boolean }): Action {
+  return {
+    id,
+    label: "Erase",
+    group: "Brush",
+    scopes: [scope],
+    keys: ["KeyX"],
+    active: () => settings().erase,
+    run: () => (settings().erase = !settings().erase),
+  };
+}

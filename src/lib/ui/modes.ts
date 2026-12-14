@@ -1,4 +1,5 @@
 import type { Action } from "$lib/actions/action";
+import type { ModeSwitch } from "./modeSwitch.svelte";
 
 export type Mode = "place" | "edit" | "scatter" | "paint" | "structure" | "light";
 
@@ -42,39 +43,33 @@ export const modes: { id: Mode; label: string; description: string; icon: string
   },
 ];
 
-// How the page changes mode. A borrowed mode lasts until it is given back, and never moves to another layer for good.
-export interface ModeSwitch {
-  mode: () => Mode;
-  active: () => Mode;
-  previous: () => Mode;
-  choose: (mode: Mode) => void;
-  borrow: (mode: Mode) => void;
-  giveBack: (mode: Mode) => void;
+// Where keys work, from everywhere down to the current tool.
+export function keyScopes(active: Mode, placing: boolean, structureTool: string) {
+  if (active === "place") return ["global", "place", placing ? "place.placing" : "place.selecting"];
+  if (active === "structure") return ["global", "structure", `structure.${structureTool}`];
+  return ["global", active];
 }
 
-// A mode key taps to switch and holds to borrow, and pressed again while its mode is active, it steps through the ids in
-// `tools`, with Shift stepping back.
-export function modeActions(
-  { mode, active, previous, choose, borrow, giveBack }: ModeSwitch,
-  tools: Partial<Record<Mode, string[]>>,
-): Action[] {
+// A mode key taps to switch and holds to borrow, and pressed again while its mode is active, it steps through the mode's
+// tools, with Shift stepping back.
+export function modeActions(modeSwitch: ModeSwitch, tools: Partial<Record<Mode, Action[]>>): Action[] {
   const switching = modes.map(({ id, label, description, icon }, i): Action => {
     const shown = { id: `mode.${id}`, label: `${label} Mode`, description, icon, group: "Modes", scopes: ["global"] };
     if (id === "edit") {
       return {
         ...shown,
         keys: ["Tab"],
-        active: () => mode() === "edit",
-        run: () => choose(mode() === "edit" ? previous() : "edit"),
+        active: () => modeSwitch.mode === "edit",
+        run: () => modeSwitch.choose(modeSwitch.mode === "edit" ? modeSwitch.previous : "edit"),
       };
     }
     return {
       ...shown,
       keys: [`Digit${i + 1}`],
-      tools: tools[id],
-      active: () => active() === id,
-      momentary: { borrow: () => borrow(id), giveBack: () => giveBack(id) },
-      run: () => choose(id),
+      tools: tools[id]?.map((t) => t.id),
+      active: () => modeSwitch.active === id,
+      momentary: { borrow: () => modeSwitch.borrow(id), giveBack: () => modeSwitch.giveBack(id) },
+      run: () => modeSwitch.choose(id),
     };
   });
   return [
@@ -86,9 +81,9 @@ export function modeActions(
       group: "Modes",
       scopes: ["global"],
       keys: ["Ctrl"],
-      enabled: () => mode() === "place" || mode() === "scatter",
-      momentary: { borrow: () => borrow("edit"), giveBack: () => giveBack("edit") },
-      run: () => choose("edit"),
+      enabled: () => modeSwitch.mode === "place" || modeSwitch.mode === "scatter",
+      momentary: { borrow: () => modeSwitch.borrow("edit"), giveBack: () => modeSwitch.giveBack("edit") },
+      run: () => modeSwitch.choose("edit"),
     },
     {
       id: "mode.previous",
@@ -96,7 +91,7 @@ export function modeActions(
       group: "Modes",
       scopes: ["global"],
       keys: ["Backquote"],
-      run: () => choose(previous()),
+      run: () => modeSwitch.choose(modeSwitch.previous),
     },
   ];
 }
