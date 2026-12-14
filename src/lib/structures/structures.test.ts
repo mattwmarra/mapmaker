@@ -9,10 +9,8 @@ import {
   openingAlong,
   openingAt,
   roomAt,
-  sharedWallAt,
-  sharedWalls,
   structureSight,
-  touching,
+  touchedRooms,
   wallLines,
   wallSegments,
   withRooms,
@@ -59,28 +57,34 @@ describe("wallSegments", () => {
   });
 });
 
-describe("touching", () => {
-  it("finds the edge a new room shares with a structure", () => {
+describe("touchedRooms", () => {
+  it("finds the edge a new room shares with a room", () => {
     const structure = structureOf(box(0, 0, 100, 100));
 
-    const found = touching([structure], box(100, 50, 100, 100));
+    const [found] = touchedRooms([structure], box(100, 50, 100, 100));
 
-    expect(found.ids).toEqual([structure.id]);
+    expect(found.structure).toBe(structure);
     expect(found.edges).toHaveLength(1);
     expect(found.edges[0]).toMatchObject({ x1: 100, x2: 100 });
     expect(totalLength(found.edges)).toBe(50);
   });
 
+  it("finds each room of a structure the new room meets", () => {
+    const structure = structureOf(box(0, 0, 100, 100), box(200, 0, 100, 100));
+
+    expect(touchedRooms([structure], box(100, 0, 100, 100)).map((t) => t.room)).toEqual(structure.rooms);
+  });
+
   it("ignores a room a gap away", () => {
     const structure = structureOf(box(0, 0, 100, 100));
 
-    expect(touching([structure], box(110, 0, 100, 100)).ids).toEqual([]);
+    expect(touchedRooms([structure], box(110, 0, 100, 100))).toEqual([]);
   });
 
   it("ignores rooms that only meet at a corner", () => {
     const structure = structureOf(box(0, 0, 100, 100));
 
-    expect(touching([structure], box(100, 100, 100, 100)).ids).toEqual([]);
+    expect(touchedRooms([structure], box(100, 100, 100, 100))).toEqual([]);
   });
 });
 
@@ -90,7 +94,7 @@ describe("freeShape", () => {
 
     const shape = freeShape([structure], box(50, 0, 100, 100));
 
-    expect(totalLength(touching([structure], shape).edges)).toBe(100);
+    expect(totalLength(touchedRooms([structure], shape)[0].edges)).toBe(100);
   });
 });
 
@@ -100,7 +104,7 @@ describe("joinRooms", () => {
     const right = structureOf(box(200, 0, 100, 100));
     const middle = createRoom(box(100, 0, 100, 100), null);
 
-    const joined = joinRooms([left, right], [left.id, right.id], middle, null);
+    const joined = joinRooms([left, right], [left.id, right.id], middle, []);
 
     expect(joined).toHaveLength(1);
     expect(joined[0].rooms).toHaveLength(3);
@@ -111,7 +115,7 @@ describe("joinRooms", () => {
     const left = { ...structureOf(box(0, 0, 100, 100)), windows: [{ id: "west", x1: 0, y1: 25, x2: 0, y2: 75 }] };
     const right = { ...structureOf(box(200, 0, 100, 100)), windows: [{ id: "east", x1: 300, y1: 25, x2: 300, y2: 75 }] };
 
-    const joined = joinRooms([left, right], [left.id, right.id], createRoom(box(100, 0, 100, 100), null), null);
+    const joined = joinRooms([left, right], [left.id, right.id], createRoom(box(100, 0, 100, 100), null), []);
 
     expect(joined[0].windows.map((w) => w.id)).toEqual(["west", "east"]);
   });
@@ -212,30 +216,5 @@ describe("structureSight", () => {
 
     expect(totalLength(sight.edges)).toBe(350);
     expect(sight.doors).toEqual([]);
-  });
-});
-
-describe("sharedWalls", () => {
-  it("finds the stretch two rooms share and none of the outside walls", () => {
-    const structure = structureOf(box(0, 0, 100, 300), box(100, 100, 100, 100));
-
-    const walls = sharedWalls(structure);
-
-    expect(walls).toHaveLength(1);
-    expect(walls[0]).toMatchObject({ x1: 100, x2: 100 });
-    expect(totalLength(walls)).toBe(100);
-  });
-
-  it("finds nothing in a structure of one room", () => {
-    expect(sharedWalls(structureOf(box(0, 0, 100, 100)))).toEqual([]);
-  });
-});
-
-describe("sharedWallAt", () => {
-  it("finds a shared wall near the point and ignores an outside wall", () => {
-    const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
-
-    expect(sharedWallAt([structure], { x: 104, y: 50 }, 10)?.structure).toBe(structure);
-    expect(sharedWallAt([structure], { x: 4, y: 50 }, 10)).toBeNull();
   });
 });
