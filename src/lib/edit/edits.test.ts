@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "$lib/canvas/viewport";
-import { createMap, stampLayer } from "$lib/map/document";
+import { createMap, createPaintLayer, stampLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
+import { paintEditable } from "$lib/paint/paintEditable";
 import { createStamp } from "$lib/stamps/stamp";
 import { stampEditable } from "$lib/stamps/stampEditable";
 import { Clipboard } from "./clipboard.svelte";
-import { cutItems, duplicateItems, nudgeDistance, nudgeItems, pasteItems } from "./edits";
+import { canPaste, copyItems, cutItems, duplicateItems, nudgeDistance, nudgeItems, pasteItems } from "./edits";
 import { Selection } from "./selection";
 
 // A map of 100 pixel squares with a selected stamp at each point.
@@ -104,5 +105,19 @@ describe("edits", () => {
       { x: 250, y: 250 },
       { x: 350, y: 350 },
     ]);
+  });
+
+  it("refuses to paste stamps onto a layer of another kind", () => {
+    const { editor, layer, selection, clipboard } = selectedAt({ x: 150, y: 150 });
+    const paint = createPaintLayer("Paint");
+    editor.map.layers.push(paint);
+    const painting = paintEditable(editor, paint.id);
+    copyItems(layer, selection, clipboard);
+
+    pasteItems(editor, painting, selection, clipboard, null, true);
+
+    expect(canPaste(painting, clipboard)).toBe(false);
+    expect(paint.marks).toEqual([]);
+    expect(editor.canUndo).toBe(false);
   });
 });

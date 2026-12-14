@@ -9,6 +9,17 @@ export interface Picked {
   openingId: string | null;
 }
 
+// The room, door or window first among items picked in Edit mode, so the structure editor can show it.
+export function pickedFrom(structures: Structure[], ids: ReadonlySet<string>): Picked | null {
+  for (const structure of structures) {
+    const room = structure.rooms.find((r) => ids.has(r.id));
+    if (room) return { structureId: structure.id, roomId: room.id, openingId: null };
+    const opening = [...structure.doors, ...structure.windows].find((o) => ids.has(o.id));
+    if (opening) return { structureId: structure.id, roomId: null, openingId: opening.id };
+  }
+  return null;
+}
+
 export class StructureSelection {
   picked: Picked | null = null;
   private listeners = new Set<Listener>();
