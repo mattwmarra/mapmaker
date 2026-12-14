@@ -1,24 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { createLightingLayer, createMap } from "$lib/map/document";
+import { createFloorLayer, createLightingLayer, createMap, createStructureLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
 import { layerFor } from "./modeLayers";
 
-describe("layerFor", () => {
-  it("puts a layer it makes on top of the stack", () => {
-    const map = createMap("Crypt", 10, 10);
-    map.layers.push(createLightingLayer("Lighting"));
-    const editor = new Editor(map);
+function crypt() {
+  const map = createMap("Crypt", 10, 10);
+  map.layers.push(createLightingLayer("Lighting"));
+  return new Editor(map);
+}
 
-    const id = layerFor(editor, "floor");
+function kinds(editor: Editor) {
+  return editor.map.layers.map((l) => l.kind);
+}
+
+describe("layerFor", () => {
+  it("puts a new texture layer under the props and lights", () => {
+    const editor = crypt();
+
+    layerFor(editor, ["floor"]);
+
+    expect(kinds(editor)).toEqual(["floor", "stamps", "lighting"]);
+  });
+
+  it("puts new structures over the textures and under the props", () => {
+    const editor = crypt();
+    editor.map.layers.unshift(createFloorLayer("Textures"));
+
+    layerFor(editor, ["structure"]);
+
+    expect(kinds(editor)).toEqual(["floor", "structure", "stamps", "lighting"]);
+  });
+
+  it("puts a new lighting layer on top", () => {
+    const editor = new Editor(createMap("Crypt", 10, 10));
+    editor.map.layers.push(createStructureLayer("Structures"));
+
+    const id = layerFor(editor, ["lighting"]);
 
     expect(editor.map.layers.at(-1)?.id).toBe(id);
   });
 
   it("uses the topmost layer of a kind the map already has", () => {
-    const map = createMap("Crypt", 10, 10);
-    const editor = new Editor(map);
+    const editor = crypt();
 
-    expect(layerFor(editor, "stamps")).toBe(map.layers[0].id);
-    expect(editor.map.layers).toHaveLength(1);
+    expect(layerFor(editor, ["stamps"])).toBe(editor.map.layers[0].id);
+    expect(editor.map.layers).toHaveLength(2);
+  });
+
+  it("uses any of the kinds a mode can work on before making one", () => {
+    const editor = crypt();
+    const textures = createFloorLayer("Textures");
+    editor.map.layers.unshift(textures);
+
+    expect(layerFor(editor, ["paint", "floor"])).toBe(textures.id);
+  });
+
+  it("makes a new layer rather than work on a locked one", () => {
+    const editor = crypt();
+    editor.map.layers[0].locked = true;
+
+    const id = layerFor(editor, ["stamps"]);
+
+    expect(id).not.toBe(editor.map.layers[0].id);
+    expect(editor.map.layers.find((l) => l.id === id)?.name).toBe("Objects");
   });
 });

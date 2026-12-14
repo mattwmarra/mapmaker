@@ -47,7 +47,8 @@
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
   import GridMenu from "$lib/grid/GridMenu.svelte";
-  import { layerFor } from "$lib/ui/modeLayers";
+  import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
+  import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
   import type { Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
@@ -80,9 +81,12 @@
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
 
-  // Falls back to the top layer when the chosen one is gone, such as after undoing its creation or opening another map.
+  // Falls back to a layer the mode can work on when the chosen one is gone, such as after undoing its creation or opening
+  // another map.
   const layerId = $derived(
-    $editor.map.layers.some((l) => l.id === chosenLayerId) ? chosenLayerId : ($editor.map.layers.at(-1)?.id ?? null),
+    $editor.map.layers.some((l) => l.id === chosenLayerId)
+      ? chosenLayerId
+      : (topmostLayer($editor.map.layers, modeKinds(mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null),
   );
   const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
@@ -193,34 +197,35 @@
     },
   ]);
 
+  // Picking also moves off a layer stamps can't go on, such as the lighting layer a saved map opens on.
   function pick(next: Pick) {
     picked = next;
-    if (mode !== "place" && mode !== "scatter") chooseMode("place");
+    chooseMode(mode === "place" || mode === "scatter" ? mode : "place");
   }
 
-  // Light mode works on a lighting layer, Paint mode on a pattern layer, Structure mode on a structure or floor layer
-  // depending on its tool, and every other mode on a stamp layer, so changing one follows the other, making the layer if the map has none.
-  function followLayer(kind: Layer["kind"] | null) {
-    if (!kind || layerKind === kind) return;
-    chosenLayerId = layerFor(editor, kind) ?? chosenLayerId;
+  // Paint mode paints crisp on a texture layer or soft on a paint layer, Structure mode's tools split between structure
+  // and texture layers, and sight walls belong to the map rather than a layer.
+  function modeKinds(m: Mode): Layer["kind"][] {
+    if (m === "light") return ["lighting"];
+    if (m === "paint") return ["floor", "paint"];
+    if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
+    return ["stamps"];
+  }
+
+  // Changing mode moves to a layer it can work on, making one if the map has none.
+  function followLayer(kinds: Layer["kind"][]) {
+    if (kinds.length === 0 || (layerKind && kinds.includes(layerKind) && layerUsable)) return;
+    chosenLayerId = layerFor(editor, kinds);
   }
 
   function chooseMode(next: Mode) {
-    followLayer(
-      next === "light"
-        ? "lighting"
-        : next === "paint"
-          ? layerKind === "paint" ? "paint" : "floor"
-          : next === "structure"
-            ? structures.layerKind
-            : "stamps",
-    );
+    followLayer(modeKinds(next));
     mode = next;
   }
 
   function chooseStructureTool(next: StructureTool) {
     structures.use(next);
-    followLayer(structures.layerKind);
+    followLayer(modeKinds("structure"));
   }
 
   function activateLayer(id: string) {
@@ -371,6 +376,14 @@
             editing={selectedLight !== null}
             cellSize={$editor.map.cellSize}
             onchange={changeLight}
+          />
+        {/if}
+        {#if !tool}
+          <ToolBlocked
+            {editor}
+            {layerId}
+            kinds={modeKinds(activeMode)}
+            onlayer={(id) => (chosenLayerId = id)}
           />
         {/if}
       </ViewportHeader>

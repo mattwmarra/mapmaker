@@ -26,7 +26,7 @@
 
   const kindNames: Record<Layer["kind"], string> = {
     stamps: "Stamp layer",
-    floor: "Pattern layer",
+    floor: "Texture layer",
     paint: "Paint layer",
     structure: "Structure layer",
     lighting: "Lighting layer",
@@ -40,7 +40,21 @@
   let dropAt = $state<number | null>(null);
   let press: { index: number; startY: number } | null = null;
   // Indexed by map index; Svelte sets an entry to null when its row goes away.
-  const rowElements: (HTMLLIElement | null)[] = [];
+  const rowElements = $state<(HTMLLIElement | null)[]>([]);
+  // A layer a mode makes lands by its kind rather than where the builder is looking, so its row lights up to show where.
+  let arrivedId = $state<string | null>(null);
+  let knownIds = new Set<string>();
+
+  $effect(() => {
+    const ids = $editor.map.layers.map((l) => l.id);
+    const arrived = ids.filter((id) => !knownIds.has(id));
+    // Opening another map replaces every layer, which is not a layer arriving.
+    if (arrived.length === 1 && knownIds.size === ids.length - 1) {
+      arrivedId = arrived[0];
+      setTimeout(() => (arrivedId = null), 1500);
+    }
+    knownIds = new Set(ids);
+  });
 
   // The map stores layers bottom to top; the panel lists them top to bottom like every layer stack.
   const rows = $derived($editor.map.layers.map((layer, index) => ({ layer, index })).reverse());
@@ -132,6 +146,7 @@
       <li
         bind:this={rowElements[index]}
         class:active={layer.id === activeLayerId}
+        class:arrived={layer.id === arrivedId}
         class:dragging={dragFrom === index}
         class:drop-above={dropAt === index && dragFrom !== null && dragFrom < index}
         class:drop-below={dropAt === index && dragFrom !== null && dragFrom > index}
@@ -194,7 +209,7 @@
     <button class="icon" onclick={() => add(createStampLayer(`Layer ${editor.map.layers.length + 1}`))} title="New layer">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
-    <button class="icon" onclick={() => add(createFloorLayer("Patterns"))} title="New pattern layer">
+    <button class="icon" onclick={() => add(createFloorLayer("Textures"))} title="New texture layer">
       <LayerIcon kind="floor" />
     </button>
     <button class="icon" onclick={() => add(createPaintLayer("Paint"))} title="New paint layer">
@@ -294,6 +309,16 @@
 
   li.active {
     background: #3e4149;
+  }
+
+  li.arrived {
+    animation: arrive 1.5s ease-out;
+  }
+
+  @keyframes arrive {
+    from {
+      background: rgb(217 164 65 / 0.45);
+    }
   }
 
   li.dragging {

@@ -41,8 +41,12 @@
     position: absolute;
     top: 8px;
     left: 8px;
+    /* Leaves room for the grid button in the corner; a long bar wraps under itself instead of running over it. */
+    right: 56px;
     z-index: 5;
     display: flex;
+    flex-wrap: wrap;
+    pointer-events: none;
     align-items: center;
     gap: 6px;
     color: #d6d8dc;
@@ -51,6 +55,7 @@
 
   .header > :global(*) {
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+    pointer-events: auto;
   }
 
   .snap {
