@@ -135,6 +135,7 @@
     { kind: null, label: "Auto" },
     { kind: "objects", label: "Objects" },
     { kind: "patterns", label: "Patterns" },
+    { kind: "paths", label: "Paths" },
     { kind: "walls", label: "Walls" },
     { kind: "doors", label: "Doors" },
     { kind: "windows", label: "Windows" },
