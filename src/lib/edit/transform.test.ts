@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createStamp } from "$lib/stamps/stamp";
-import { duplicated, mirrored, moved, rotated, scaled, snapAngle } from "./transform";
+import { duplicated, mirrored, moved, QUARTER_TURN, rotated, scaled, snapAngle } from "./transform";
 
 function stampAt(x: number, y: number) {
   return createStamp("tree.png", { x, y }, 1);
@@ -60,5 +60,9 @@ describe("stamp transforms", () => {
 
   it("snaps rotation to 15 degree steps", () => {
     expect(snapAngle((22 * Math.PI) / 180)).toBeCloseTo((15 * Math.PI) / 180);
+  });
+
+  it("snaps rotation to quarter turns", () => {
+    expect(snapAngle((50 * Math.PI) / 180, QUARTER_TURN)).toBeCloseTo(Math.PI / 2);
   });
 });

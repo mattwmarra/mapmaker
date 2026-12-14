@@ -1,4 +1,5 @@
 import { Graphics } from "pixi.js";
+import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
@@ -8,7 +9,7 @@ import type { Editor } from "$lib/map/editor";
 import { shortcut, type MenuEntry } from "$lib/ui/menu";
 import { rectBetween, rectTouches, type Rect } from "./box";
 import { selectedStamps, type Selection } from "./selection";
-import { duplicated, mirrored, moved, rotated, scaled, snapAngle, type StampChanges } from "./transform";
+import { duplicated, mirrored, moved, QUARTER_TURN, rotated, scaled, snapAngle, type StampChanges } from "./transform";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
@@ -47,6 +48,7 @@ function boxCorners(r: Rect): Point[] {
 export function createEditTool(editor: Editor, layerId: string, selection: Selection, snap: boolean): CanvasTool {
   const outlines = new Graphics();
   const gizmo = new Graphics();
+  const label = createLabel();
   let context: CanvasContext;
   let gesture: Gesture | null = null;
   let unsubscribe: (() => void)[] = [];
@@ -132,7 +134,7 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
   return {
     attach(canvas) {
       context = canvas;
-      context.overlay.addChild(outlines, gizmo);
+      context.overlay.addChild(outlines, gizmo, label);
       unsubscribe = [
         editor.subscribe(() => {
           selection.retain(new Set(layer().stamps.map((s) => s.id)));
@@ -147,6 +149,7 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
       for (const stop of unsubscribe) stop();
       outlines.destroy();
       gizmo.destroy();
+      label.destroy();
     },
     down(point, event) {
       const handle = handleAt(point);
@@ -181,6 +184,9 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
       if (!gesture) {
         const handle = handleAt(point);
         context.setCursor(handle === "rotate" ? "grab" : handle === "scale" ? "nwse-resize" : "");
+        // The canvas has no tooltips, so the knob says how to snap while the pointer is over it.
+        if (handle === "rotate") showLabel(label, "Shift: 15° steps   Ctrl: 90°", point, context.zoom());
+        else label.visible = false;
         return;
       }
       switch (gesture.kind) {
@@ -191,8 +197,11 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
           preview(scaled(gesture.originals, gesture.center, distance(gesture.center, point) / gesture.startDistance));
           break;
         case "rotate": {
-          const turn = angle(gesture.center, point) - gesture.startAngle;
-          preview(rotated(gesture.originals, gesture.center, event.shiftKey ? snapAngle(turn) : turn));
+          const free = angle(gesture.center, point) - gesture.startAngle;
+          const turn =
+            event.ctrlKey || event.metaKey ? snapAngle(free, QUARTER_TURN) : event.shiftKey ? snapAngle(free) : free;
+          preview(rotated(gesture.originals, gesture.center, turn));
+          showLabel(label, `${Math.round((turn * 180) / Math.PI)}°`, point, context.zoom());
           break;
         }
         case "box":
@@ -203,11 +212,14 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
     up() {
       const finished = gesture;
       gesture = null;
+      label.visible = false;
       if (finished?.kind === "box") finishBox(finished.from, finished.to, finished.additive);
       else editor.commitPreview();
       draw();
     },
-    leave() {},
+    leave() {
+      if (!gesture) label.visible = false;
+    },
     viewChanged: draw,
     menu(point): MenuEntry[] {
       const hit = context.scene.stampAt(layer(), point);
