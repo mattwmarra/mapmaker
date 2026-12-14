@@ -12,6 +12,7 @@
     type ExportFormat,
     type RenderTile,
   } from "./exportMap";
+  import { exportAnimation, fittingPixelsPerSquare, frameCount } from "./animatedExport";
   import { exportNotes } from "./exportNotes";
 
   interface Props {
@@ -27,16 +28,27 @@
     { id: "jpeg", label: "JPEG", extension: "jpg" },
     { id: "webp", label: "WEBP (lossless)", extension: "webp" },
     { id: "uvtt", label: "UniversalVTT", extension: "dd2vtt" },
+    { id: "webm", label: "Animated WebM", extension: "webm" },
   ];
-  // The largest side a WEBP image can have.
+  const FRAME_RATES = [15, 24, 30];
+  // The largest side a WEBP image or a WebM video's VP8 frames can have.
   const WEBP_LIMIT = 16383;
 
   let settings = $state(defaultExportSettings());
   let progress = $state<string | null>(null);
+  // Only an animation can be cancelled, since it takes minutes where an image takes seconds.
+  let cancel = $state<AbortController | null>(null);
 
   const size = $derived(exportSize(map, settings.pixelsPerSquare));
-  const tooLarge = $derived(settings.format === "webp" && Math.max(size.width, size.height) > WEBP_LIMIT);
+  const animated = $derived(settings.format === "webm");
+  const tooLarge = $derived((settings.format === "webp" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT);
   const notes = $derived(exportNotes(map, settings));
+
+  // A video starts at a size that plays smoothly; a larger one can still be chosen, with a warning.
+  function chooseFormat(format: ExportFormat) {
+    settings.format = format;
+    if (format === "webm") settings.pixelsPerSquare = Math.min(settings.pixelsPerSquare, fittingPixelsPerSquare(map));
+  }
 
   // Each export starts from the choices of the last one, in this session or an earlier one.
   onMount(() => {
@@ -53,15 +65,33 @@
     const chosen = $state.snapshot(settings);
     saveExportSettings(chosen).catch((e) => message(String(e), { title: "Could not save export settings", kind: "error" }));
     progress = "Rendering…";
+    const unit = animated ? "frame " : "";
+    const onprogress = (done: number, total: number) => {
+      progress = done < total ? `Rendering ${unit}${done + 1} of ${total}…` : "Saving…";
+    };
     try {
-      await exportMap(map, chosen, path, renderTile, (done, total) => {
-        progress = done < total ? `Rendering ${done + 1} of ${total}…` : "Saving…";
-      });
+      if (animated) {
+        cancel = new AbortController();
+        await exportAnimation(map, chosen, path, renderTile, onprogress, cancel.signal);
+        if (cancel.signal.aborted) {
+          progress = null;
+          cancel = null;
+          return;
+        }
+      } else {
+        await exportMap(map, chosen, path, renderTile, onprogress);
+      }
       onclose();
     } catch (error) {
       progress = null;
+      cancel = null;
       await message(String(error), { title: "Could not export map", kind: "error" });
     }
+  }
+
+  function stop() {
+    cancel?.abort();
+    progress = "Cancelling…";
   }
 </script>
 
@@ -72,7 +102,11 @@
     <h2>Export map</h2>
     <label class="row">
       <span>Format</span>
-      <select bind:value={settings.format} disabled={progress !== null}>
+      <select
+        value={settings.format}
+        disabled={progress !== null}
+        onchange={(e) => chooseFormat(e.currentTarget.value as ExportFormat)}
+      >
         {#each formats as f (f.id)}
           <option value={f.id}>{f.label}</option>
         {/each}
@@ -98,10 +132,25 @@
       <span>Include grid</span>
       <input type="checkbox" bind:checked={settings.grid} disabled={progress !== null} />
     </label>
-    <label class="row" title="Leave it out for a virtual tabletop that does its own lighting">
-      <span>Bake lighting into image</span>
-      <input type="checkbox" bind:checked={settings.bakeLighting} disabled={progress !== null} />
-    </label>
+    {#if animated}
+      <div class="row" title="Every light's flicker and pulse repeats this often, so the video loops without a jump">
+        <span>Loop length (seconds)</span>
+        <NumberField value={settings.loopSeconds} min={2} max={10} onchange={(v) => (settings.loopSeconds = v)} />
+      </div>
+      <label class="row">
+        <span>Frame rate</span>
+        <select bind:value={settings.fps} disabled={progress !== null}>
+          {#each FRAME_RATES as fps (fps)}
+            <option value={fps}>{fps} fps</option>
+          {/each}
+        </select>
+      </label>
+    {:else}
+      <label class="row" title="Leave it out for a virtual tabletop that does its own lighting">
+        <span>Bake lighting into image</span>
+        <input type="checkbox" bind:checked={settings.bakeLighting} disabled={progress !== null} />
+      </label>
+    {/if}
     {#if settings.format === "uvtt"}
       <label class="row" title="Lets a virtual tabletop with dynamic lighting cast the lights itself">
         <span>Include lights in file</span>
@@ -117,7 +166,9 @@
     {/if}
     <p class="hint">
       {#if tooLarge}
-        WEBP images can be at most {WEBP_LIMIT} px on a side
+        {animated ? "WebM videos" : "WEBP images"} can be at most {WEBP_LIMIT} px on a side
+      {:else if animated}
+        {size.width} × {size.height} px, {frameCount(settings)} frames
       {:else}
         {size.width} × {size.height} px
       {/if}
@@ -125,6 +176,9 @@
     <div class="actions">
       {#if progress}
         <span class="progress">{progress}</span>
+        {#if cancel}
+          <button type="button" onclick={stop}>Cancel</button>
+        {/if}
       {:else}
         <button type="button" onclick={onclose}>Cancel</button>
         <button type="submit" class="primary" disabled={tooLarge}>Export…</button>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createLightingLayer, createMap, createStructureLayer, type Light, type MapDocument } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
-import type { ExportSettings } from "./exportMap";
+import { defaultExportSettings, type ExportSettings } from "./exportMap";
 import { exportNotes } from "./exportNotes";
 import { universalVtt } from "./universalVtt";
 
@@ -12,7 +12,7 @@ function light(fields: Partial<Light>): Light {
 }
 
 function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
-  return { format: "uvtt", pixelsPerSquare: 70, quality: 90, grid: false, bakeLighting: true, includeLights: true, ...fields };
+  return { ...defaultExportSettings(), format: "uvtt", pixelsPerSquare: 70, ...fields };
 }
 
 function dungeon(lights = [light({}), light({ shadow: true }), light({ global: true, x1: 0 })]) {

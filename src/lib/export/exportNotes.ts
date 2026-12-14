@@ -1,15 +1,30 @@
+import { isAnimated } from "$lib/lighting/animation";
 import type { LightShape, MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
-import type { ExportSettings } from "./exportMap";
+import { ANIMATION_SIZE } from "./animatedExport";
+import { exportSize, type ExportSettings } from "./exportMap";
 import { visibleLighting } from "./universalVtt";
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+function animationNotes(map: MapDocument, settings: ExportSettings) {
+  const notes: string[] = [];
+  const { width, height } = exportSize(map, settings.pixelsPerSquare);
+  if (Math.max(width, height) > ANIMATION_SIZE) {
+    notes.push(`Over ${ANIMATION_SIZE} px on a side, the video is slow to export and heavy for a tabletop to play`);
+  }
+  if (!visibleLighting(map).some((layer) => layer.lights.some(isAnimated))) {
+    notes.push("No light flickers or pulses, so every frame is the same");
+  }
+  return notes;
+}
 
 // What the chosen format will leave out of the map or only come close to, shown before exporting.
 export function exportNotes(map: MapDocument, settings: ExportSettings): string[] {
   if (settings.format !== "uvtt") {
     const sight = map.walls.length + map.doors.length + structureSight(map).edges.length;
-    return sight > 0 ? ["Walls and doors are left out of an image. UniversalVTT keeps them."] : [];
+    const notes = sight > 0 ? ["Walls and doors are left out of an image. UniversalVTT keeps them."] : [];
+    return settings.format === "webm" ? [...animationNotes(map, settings), ...notes] : notes;
   }
   const notes: string[] = [];
   if (settings.includeLights) {
