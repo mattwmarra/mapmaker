@@ -23,6 +23,7 @@
   import { groupPick, toggleMember } from "$lib/groups/groups";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
+  import { animationPreview } from "$lib/lighting/animationPreview.svelte";
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
@@ -398,7 +399,7 @@
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
     <div class="workspace">
-      <MapCanvas bind:this={mapCanvas} {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
+      <MapCanvas bind:this={mapCanvas} {editor} {tool} animating={lighting && animationPreview.on} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
         mode={activeMode}
         {snapping}

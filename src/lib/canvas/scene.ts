@@ -13,6 +13,7 @@ import {
 } from "pixi.js";
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
+import { lightBrightness, type LoopMoment } from "$lib/lighting/animation";
 import { lightBlockers } from "$lib/lighting/blockers";
 import { assetHull, blockingStamps } from "$lib/lighting/outlines";
 import { isSeen } from "$lib/lighting/seen";
@@ -331,6 +332,14 @@ export class MapScene {
     for (const layer of this.lastMap?.layers ?? []) {
       const view = this.layers.get(layer.id);
       if (layer.kind === "lighting" && view) view.container.visible = shown && layer.visible;
+    }
+  }
+
+  // Null holds every light steady again.
+  animateLights(moment: LoopMoment | null) {
+    for (const layer of this.lastMap?.layers ?? []) {
+      if (layer.kind !== "lighting") continue;
+      for (const light of layer.lights) this.lights.get(light.id)?.setBrightness(moment ? lightBrightness(light, moment) : 1);
     }
   }
 

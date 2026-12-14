@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { LightShape } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";
+  import { animationPreview } from "./animationPreview.svelte";
   import { shadowChange, type LightSettings } from "./light";
   import { visionCheck } from "./vision.svelte";
 
@@ -179,6 +180,16 @@
 >
   <button class:on={visionCheck.on} aria-pressed={visionCheck.on} onclick={() => (visionCheck.on = !visionCheck.on)}>
     Vision
+  </button>
+</div>
+
+<div class="group" title="Plays every light's flicker and pulse on the canvas, as an animated export will show them">
+  <button
+    class:on={animationPreview.on}
+    aria-pressed={animationPreview.on}
+    onclick={() => (animationPreview.on = !animationPreview.on)}
+  >
+    Preview animation
   </button>
 </div>
 
