@@ -216,7 +216,7 @@ export function createEditTool(
         const handle = handleAt(point);
         context.setCursor(handle === "rotate" ? "grab" : handle === "scale" ? "nwse-resize" : "");
         // The canvas has no tooltips, so the knob says how to snap while the pointer is over it.
-        if (handle === "rotate") showLabel(label, "Shift: 15° steps   Ctrl: 90°", point, context.zoom());
+        if (handle === "rotate") showLabel(label, "Shift: 15° steps   Alt: 90°", point, context.zoom());
         else label.visible = false;
         return;
       }
@@ -228,9 +228,9 @@ export function createEditTool(
           preview(scaled(gesture.originals, gesture.center, distance(gesture.center, point) / gesture.startDistance));
           break;
         case "rotate": {
+          // Alt rather than Ctrl, since Ctrl is held throughout the Edit mode it lends Place and Scatter.
           const free = angle(gesture.center, point) - gesture.startAngle;
-          const turn =
-            event.ctrlKey || event.metaKey ? snapAngle(free, QUARTER_TURN) : event.shiftKey ? snapAngle(free) : free;
+          const turn = event.altKey ? snapAngle(free, QUARTER_TURN) : event.shiftKey ? snapAngle(free) : free;
           preview(rotated(gesture.originals, gesture.center, turn));
           showLabel(label, `${Math.round((turn * 180) / Math.PI)}°`, point, context.zoom());
           break;
