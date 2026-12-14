@@ -34,13 +34,14 @@
   import ScatterBar from "$lib/scatter/ScatterBar.svelte";
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
+  import { Orientation } from "$lib/stamps/orientation";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
-  import { editStampKey } from "$lib/ui/stampKeys";
+  import { editStampKey, placeStampKey } from "$lib/ui/stampKeys";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor } from "$lib/ui/modeLayers";
   import type { Mode } from "$lib/ui/modes";
@@ -51,6 +52,7 @@
   const selection = new Selection();
   const lightSelection = new Selection();
   const clipboard = new StampClipboard();
+  const orientation = new Orientation();
   const groups = new GroupLibrary();
   const brush = new Brush();
   const structures = new StructureMode(editor);
@@ -88,6 +90,7 @@
   });
   // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
   const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
+  const usablePick = $derived(picked && picked.assets.length > 0 ? picked : null);
   const editing = $derived(activeMode === "edit");
   const lighting = $derived(activeMode === "light");
   const painting = $derived(activeMode === "paint");
@@ -127,7 +130,6 @@
     }
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, clipboard, snapping, activateLayer);
-    const usablePick = picked && picked.assets.length > 0 ? picked : null;
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
       if (!usablePick && !scatter.erase) return createPickPrompt((at) => (pickPrompt = at));
@@ -137,7 +139,7 @@
         { label: "Stop Scattering", shortcut: "Esc", disabled: !usablePick, action: () => (picked = null) },
       ]);
     }
-    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale, () => (picked = null)) : null;
+    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, () => (picked = null)) : null;
   });
   const groupMarks = $derived(
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
@@ -288,12 +290,12 @@
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
     if (creatingMap || exporting || isTyping(event)) return;
-    if (editableLayerId) {
-      const keys = { editor, layerId: editableLayerId, selection, clipboard, snap: snapping, cursor: mapCanvas?.cursor() ?? null };
-      if (editStampKey(event, keys)) {
-        event.preventDefault();
-        return;
-      }
+    const usedByStamps = editableLayerId
+      ? editStampKey(event, { editor, layerId: editableLayerId, selection, clipboard, snap: snapping, cursor: mapCanvas?.cursor() ?? null })
+      : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
+    if (usedByStamps) {
+      event.preventDefault();
+      return;
     }
 
     if (event.ctrlKey || event.metaKey) {
@@ -392,7 +394,7 @@
         <ScatterPreview
           {editor}
           {brush}
-          pick={picked && picked.assets.length > 0 ? picked : null}
+          pick={usablePick}
           settings={scatter}
           {placeScale}
           open={showScatterPreview}

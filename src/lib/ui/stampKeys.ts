@@ -10,7 +10,9 @@ import {
   nudgeStamps,
   pasteStamps,
 } from "$lib/edit/stampEdits";
+import { QUARTER_TURN, ROTATION_SNAP } from "$lib/edit/transform";
 import type { Editor } from "$lib/map/editor";
+import type { Orientation } from "$lib/stamps/orientation";
 
 const ARROWS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
@@ -28,7 +30,8 @@ export interface StampEditing {
   cursor: Point | null;
 }
 
-// The keys for editing stamps, kept together so they can move into a key map as one piece. True when the key was used.
+// The keys for editing and placing stamps are kept together, so they can move into a key map as one piece.
+// Each returns true when it used the key.
 export function editStampKey(event: KeyboardEvent, { editor, layerId, selection, clipboard, snap, cursor }: StampEditing) {
   const key = event.key.toLowerCase();
   if (event.ctrlKey || event.metaKey) {
@@ -45,6 +48,21 @@ export function editStampKey(event: KeyboardEvent, { editor, layerId, selection,
     nudgeStamps(editor, layerId, selection, { x: arrow.x * step, y: arrow.y * step });
   } else if (key === "f") {
     flipStamps(editor, layerId, selection);
+  } else {
+    return false;
+  }
+  return true;
+}
+
+// R turns the next stamp a quarter turn clockwise and Shift+R back, since most furniture sits square to the walls and
+// the grid. Alt turns by 15 degrees instead, for the odd chair or crate set at an angle.
+export function placeStampKey(event: KeyboardEvent, orientation: Orientation) {
+  const key = event.key.toLowerCase();
+  if (key === "r") {
+    const step = event.altKey ? ROTATION_SNAP : QUARTER_TURN;
+    orientation.turn(event.shiftKey ? -step : step);
+  } else if (key === "f") {
+    orientation.flip();
   } else {
     return false;
   }
