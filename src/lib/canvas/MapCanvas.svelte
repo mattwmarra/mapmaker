@@ -23,6 +23,8 @@
   const THUMBNAIL_PIXELS = 96;
   const THUMBNAIL_DELAY_MS = 300;
   const ZOOM_STEP = 1.25;
+  // How soon after the window regains focus a press still counts as the click that brought it forward.
+  const REFOCUS_MS = 300;
   const INPUT_EVENTS = ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel", "input", "change"];
 
   let host: HTMLDivElement;
@@ -99,6 +101,7 @@
     let panFrom: Point | null = null;
     let toolDragging = false;
     let spaceHeld = false;
+    let focusedAt = -Infinity;
     let destroyed = false;
     let unsubscribe = () => {};
     let thumbnailTimer = 0;
@@ -173,7 +176,13 @@
       applyView();
     }
 
+    function onFocus(event: FocusEvent) {
+      focusedAt = event.timeStamp;
+    }
+
     function onPointerDown(event: PointerEvent) {
+      // Clicking into the window from another app only brings it forward; it should not place, paint or select.
+      if (event.timeStamp - focusedAt < REFOCUS_MS) return;
       // A button keeps focus after a click, and Space to pan would click it again, such as a layer's eye or lock.
       if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       const isPan = event.button === 1 || (event.button === 0 && spaceHeld);
@@ -271,6 +280,7 @@
       tool?.leave();
     });
     window.addEventListener("keydown", onKey);
+    window.addEventListener("focus", onFocus);
     window.addEventListener("keyup", onKey);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
     for (const type of INPUT_EVENTS) window.addEventListener(type, requestFrame, true);
@@ -280,6 +290,7 @@
       window.clearTimeout(thumbnailTimer);
       unsubscribe();
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("focus", onFocus);
       window.removeEventListener("keyup", onKey);
       for (const type of INPUT_EVENTS) window.removeEventListener(type, requestFrame, true);
       if (app.renderer) app.destroy();
