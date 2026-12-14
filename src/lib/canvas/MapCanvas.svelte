@@ -22,6 +22,7 @@
 
   const THUMBNAIL_PIXELS = 96;
   const THUMBNAIL_DELAY_MS = 300;
+  const ZOOM_STEP = 1.25;
   const INPUT_EVENTS = ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel", "input", "change"];
 
   let host: HTMLDivElement;
@@ -35,6 +36,8 @@
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
+  // In window pixels, and turned into map pixels only when asked, so zooming or panning since does not leave it stale.
+  let hover: Point | null = null;
 
   $effect(() => {
     if (!ready || !tool) return;
@@ -51,6 +54,14 @@
     walls.visible = sightLines.shown;
     if (ready) app.render();
   });
+
+  // Where the pointer is over the map, in map pixels, or null when it is off the canvas.
+  export function cursor(): Point | null {
+    if (!hover) return null;
+    const rect = host.getBoundingClientRect();
+    const view = { x: world.position.x, y: world.position.y, zoom: world.scale.x };
+    return screenToWorld(view, { x: hover.x - rect.left, y: hover.y - rect.top });
+  }
 
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
   // are set aside for the render, so the image holds only what the map itself shows.
@@ -163,6 +174,8 @@
     }
 
     function onPointerDown(event: PointerEvent) {
+      // A button keeps focus after a click, and Space to pan would click it again, such as a layer's eye or lock.
+      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       const isPan = event.button === 1 || (event.button === 0 && spaceHeld);
       if (isPan) {
         panFrom = { x: event.clientX, y: event.clientY };
@@ -178,6 +191,7 @@
     }
 
     function onPointerMove(event: PointerEvent) {
+      hover = { x: event.clientX, y: event.clientY };
       if (panFrom) {
         view = { ...view, x: view.x + event.clientX - panFrom.x, y: view.y + event.clientY - panFrom.y };
         panFrom = { x: event.clientX, y: event.clientY };
@@ -193,8 +207,29 @@
       if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }
 
+    function zoomCentered(factor: number) {
+      view = zoomAt(view, { x: host.clientWidth / 2, y: host.clientHeight / 2 }, factor);
+      applyView();
+    }
+
+    // Ctrl with plus, minus and zero zoom the map the way they zoom a page, which the webview would otherwise do.
+    function onZoomKey(event: KeyboardEvent) {
+      if (event.key === "=" || event.key === "+") zoomCentered(ZOOM_STEP);
+      else if (event.key === "-") zoomCentered(1 / ZOOM_STEP);
+      else if (event.key === "0") {
+        view = fitToScreen(editor.map.width, editor.map.height, host.clientWidth, host.clientHeight);
+        applyView();
+      } else return;
+      event.preventDefault();
+    }
+
     function onKey(event: KeyboardEvent) {
-      if (event.code === "Space") spaceHeld = event.type === "keydown";
+      const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+      if (typing) return;
+      if (event.code === "Space") {
+        spaceHeld = event.type === "keydown";
+        event.preventDefault();
+      } else if (event.type === "keydown" && (event.ctrlKey || event.metaKey)) onZoomKey(event);
     }
 
     // Asset images come from a Tauri custom protocol, which web workers cannot be relied on to reach.
@@ -231,7 +266,10 @@
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
-    host.addEventListener("pointerleave", () => tool?.leave());
+    host.addEventListener("pointerleave", () => {
+      hover = null;
+      tool?.leave();
+    });
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.

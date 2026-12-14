@@ -9,7 +9,8 @@ export class Editor {
   path: string | null = null;
   private done: Command[] = [];
   private undone: Command[] = [];
-  private savedAt: Command | undefined;
+  // Null when the map has changes no save holds, such as one restored after a crash.
+  private savedAt: Command | undefined | null;
   private previewing: Command | null = null;
   private listeners = new Set<Listener>();
 
@@ -85,6 +86,13 @@ export class Editor {
     this.done = [];
     this.undone = [];
     this.savedAt = undefined;
+    this.notify();
+  }
+
+  // Opens a map whose changes were never saved, so it counts as unsaved until it is.
+  openUnsaved(map: MapDocument, path: string | null) {
+    this.open(map, path);
+    this.savedAt = null;
     this.notify();
   }
 

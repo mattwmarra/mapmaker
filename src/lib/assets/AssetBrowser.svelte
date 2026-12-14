@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
@@ -48,6 +49,10 @@
   let query = $state("");
   let error = $state("");
   let anchor: string | null = null;
+  // Each kind of art keeps its own folder and search: one tab's folders are missing from another, and a search for
+  // barrels finds no textures.
+  const browsed: Partial<Record<AssetKind, { folder: string; query: string }>> = {};
+  let browsedKind = untrack(() => kind);
 
   const source = $derived(sources.find((s) => s.path === sourcePath));
   const tab = $derived(tabs.find((t) => t.kind === kind));
@@ -64,10 +69,21 @@
   const selected = $derived(kind !== "objects" ? (choice ? [choice] : []) : picked && !picked.groupId ? picked.assets : []);
   const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
 
+  $effect.pre(() => {
+    const next = kind;
+    untrack(() => {
+      if (next === browsedKind) return;
+      browsed[browsedKind] = { folder, query };
+      ({ folder, query } = browsed[next] ?? { folder: "", query: "" });
+      browsedKind = next;
+    });
+  });
+
   $effect(() => {
     const path = sourcePath;
     assets = [];
     folder = "";
+    for (const kind of Object.keys(browsed) as AssetKind[]) delete browsed[kind];
     error = "";
     if (!path) return;
     let stale = false;
@@ -195,7 +211,8 @@
       <input class="search" type="search" placeholder={`Search ${tab.label.toLowerCase()}`} bind:value={query} />
       <SortToggle />
     </div>
-    <div class="count">{shown.length} of {sorted().length}</div>
+    <!-- A large pack takes a while to read the first time after the app starts. -->
+    <div class="count">{scanning ? "Scanning…" : `${shown.length} of ${sorted().length}`}</div>
     {#if !scanning && listed.length === 0}
       <p class="hint">
         {#if isPack(source.path)}

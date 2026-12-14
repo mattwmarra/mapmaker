@@ -1,3 +1,8 @@
+<script module lang="ts">
+  // The window opens on the source last picked from, which is usually where the next pick is too.
+  let lastSourcePath = "";
+</script>
+
 <script lang="ts">
   import { onMount } from "svelte";
   import AssetGrid from "./AssetGrid.svelte";
@@ -28,6 +33,7 @@
   let sourcePath = $state("");
   let query = $state("");
   let error = $state("");
+  let scanning = $state(false);
 
   // Kept inside the window, the way a context menu is.
   const left = $derived(Math.max(0, Math.min(x, window.innerWidth - width)));
@@ -40,7 +46,7 @@
   onMount(async () => {
     search.focus();
     sources = await librarySources();
-    sourcePath = sources[0]?.path ?? "";
+    sourcePath = (sources.find((s) => s.path === lastSourcePath) ?? sources[0])?.path ?? "";
   });
 
   $effect(() => {
@@ -49,11 +55,15 @@
     error = "";
     if (!path) return;
     let stale = false;
+    scanning = true;
     scanLibrarySource(path)
       .then((found) => {
         if (!stale) assets = found;
       })
-      .catch((e) => (error = String(e)));
+      .catch((e) => (error = String(e)))
+      .finally(() => {
+        if (!stale) scanning = false;
+      });
     return () => {
       stale = true;
     };
@@ -64,6 +74,7 @@
     const source = sourceFor(asset.path, sources);
     if (!source) return;
     onclose();
+    lastSourcePath = sourcePath;
     recentAssets.use(tab.kind, [asset.path]);
     onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
   }
@@ -115,6 +126,8 @@
   </div>
   {#if error}
     <p class="error">{error}</p>
+  {:else if scanning}
+    <p class="hint">Scanning {sourceName(sourcePath)}…</p>
   {:else if assets.length > 0 && listed.length === 0}
     <p class="hint">No {tab.label.toLowerCase()} here. Try another source.</p>
   {/if}

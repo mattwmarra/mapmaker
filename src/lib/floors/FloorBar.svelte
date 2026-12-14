@@ -42,12 +42,12 @@
   </div>
 
   {#if !settings.erase}
-    <button class="pattern" class:missing={!pattern.asset} title={pattern.name ?? "Pick a pattern"} onclick={openPicker}>
+    <button class="pattern" class:missing={!pattern.asset} title={pattern.name ?? "Pick a texture"} onclick={openPicker}>
       {#if pattern.asset}
         <img src={thumbnailUrl(pattern.asset.path)} alt="" draggable="false" />
         <span>{pattern.name}</span>
       {:else}
-        <span>Pick a pattern</span>
+        <span>Pick a texture</span>
       {/if}
     </button>
   {/if}
