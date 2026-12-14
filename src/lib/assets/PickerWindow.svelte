@@ -3,7 +3,9 @@
   import AssetGrid from "./AssetGrid.svelte";
   import { filterAssets, sortByName } from "./filter";
   import { librarySources, scanLibrarySource, type LibraryAsset, type Source } from "./library";
-  import type { PickedAsset } from "./pick";
+  import { sourceFor, type PickedAsset } from "./pick";
+  import { recentAssets, sortedAssets } from "./recent.svelte";
+  import SortToggle from "./SortToggle.svelte";
   import { inTab, type AssetTab } from "./tabs";
 
   interface Props {
@@ -31,7 +33,8 @@
   const left = $derived(Math.max(0, Math.min(x, window.innerWidth - width)));
   const top = $derived(Math.max(0, Math.min(y, window.innerHeight - height)));
   const listed = $derived(sortByName(inTab(assets, tab)));
-  const shown = $derived(filterAssets(listed, "", query));
+  const sorted = sortedAssets(() => ({ kind: tab.kind, categories: tab.categories, assets: listed }));
+  const shown = $derived(filterAssets(sorted(), "", query));
   const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
   onMount(async () => {
@@ -56,10 +59,12 @@
     };
   });
 
+  // A recent asset can come from another source than the one showing, and keeps that source's size.
   function choose(asset: LibraryAsset) {
-    const source = sources.find((s) => s.path === sourcePath);
+    const source = sourceFor(asset.path, sources);
     if (!source) return;
     onclose();
+    recentAssets.use(tab.kind, [asset.path]);
     onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
   }
 
@@ -106,6 +111,7 @@
       {/each}
     </select>
     <input class="search" type="search" placeholder="Search" bind:this={search} bind:value={query} />
+    <SortToggle />
   </div>
   {#if error}
     <p class="error">{error}</p>

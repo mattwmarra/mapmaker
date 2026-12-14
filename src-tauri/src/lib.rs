@@ -6,6 +6,7 @@ mod library;
 mod map_file;
 mod pack;
 mod protocols;
+mod recent;
 mod thumbnails;
 
 use tauri::Manager;
@@ -15,6 +16,7 @@ use export::ExportImage;
 use groups::AssetGroups;
 use library::Library;
 use pack::Packs;
+use recent::RecentAssets;
 use thumbnails::Thumbnails;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -26,6 +28,7 @@ pub fn run() {
             let cache_dir = app.path().app_cache_dir()?;
             app.manage(Library::load(data_dir.join("library.json")));
             app.manage(AssetGroups::load(data_dir.join("groups.json")));
+            app.manage(RecentAssets::load(data_dir.join("recent.json")));
             app.manage(AssetStore::new(data_dir.join("assets")));
             app.manage(Thumbnails::new(cache_dir.join("thumbnails")));
             app.manage(ExportImage::default());
@@ -46,6 +49,8 @@ pub fn run() {
             library::pack_tags,
             groups::asset_groups,
             groups::save_asset_groups,
+            recent::recent_assets,
+            recent::save_recent_assets,
             asset_store::import_asset,
             export::begin_export,
             export::export_tile,

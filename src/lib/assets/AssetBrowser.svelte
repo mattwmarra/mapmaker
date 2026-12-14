@@ -16,6 +16,8 @@
     type Source,
   } from "./library";
   import { sourceFor, type Pick, type PickedAsset } from "./pick";
+  import { recentAssets, sortedAssets } from "./recent.svelte";
+  import SortToggle from "./SortToggle.svelte";
   import SourceBar from "./SourceBar.svelte";
   import { inTab, type AssetTab } from "./tabs";
 
@@ -54,7 +56,10 @@
   // all of its folders, so one sorted as the wrong kind can still be right-clicked.
   const folders = $derived(folderList(isPack(sourcePath) ? listed : assets));
   const counts = $derived(folderCounts(listed));
-  const shown = $derived(filterAssets(listed, folder, query));
+  const sorted = sortedAssets(() => ({ kind, categories: tab?.categories ?? [], assets: listed }));
+  // Recent assets from other sources have no place in this source's folders.
+  const inFolder = $derived(folder && source ? sorted().filter((a) => sourceFor(a.path, [source])) : sorted());
+  const shown = $derived(filterAssets(inFolder, folder, query));
   // The selection is whatever is being placed, unless that is a group.
   const selected = $derived(kind !== "objects" ? (choice ? [choice] : []) : picked && !picked.groupId ? picked.assets : []);
   const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
@@ -93,14 +98,20 @@
 
   function pick(asset: LibraryAsset, event: MouseEvent) {
     if (!source) return;
-    if (kind !== "objects") return onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
+    // A recent asset from another source, like one already selected from another folder, keeps its own folder's size.
+    const pixelsPerCell = (path: string) => sourceFor(path, sources)?.pixelsPerCell ?? source.pixelsPerCell;
+    if (kind !== "objects") {
+      recentAssets.use(kind, [asset.path]);
+      return onchoose({ path: asset.path, pixelsPerCell: pixelsPerCell(asset.path), weight: 1 });
+    }
     const order = shown.map((a) => a.path);
     const keys = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
     const next = selectAssets(order, [...selectedPaths], anchor, asset.path, keys);
     anchor = next.anchor;
-    // Assets already selected from another folder keep the size of their own folder.
-    const pixelsPerCell = source.pixelsPerCell;
-    const assets = next.selected.map((path) => selected.find((a) => a.path === path) ?? { path, pixelsPerCell, weight: 1 });
+    recentAssets.use(kind, next.selected.filter((path) => !selectedPaths.has(path)));
+    const assets = next.selected.map(
+      (path) => selected.find((a) => a.path === path) ?? { path, pixelsPerCell: pixelsPerCell(path), weight: 1 },
+    );
     onpick({ groupId: null, assets });
   }
 
@@ -180,8 +191,11 @@
         menu={isPack(source.path) ? null : folderMenu}
       />
     {/key}
-    <input class="search" type="search" placeholder={`Search ${tab.label.toLowerCase()}`} bind:value={query} />
-    <div class="count">{shown.length} of {listed.length}</div>
+    <div class="row">
+      <input class="search" type="search" placeholder={`Search ${tab.label.toLowerCase()}`} bind:value={query} />
+      <SortToggle />
+    </div>
+    <div class="count">{shown.length} of {sorted().length}</div>
     {#if !scanning && listed.length === 0}
       <p class="hint">
         {#if isPack(source.path)}
@@ -286,8 +300,8 @@
   }
 
   .search {
-    width: 100%;
-    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
   }
 
   .count {
