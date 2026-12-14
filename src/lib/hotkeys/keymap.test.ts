@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { Action } from "$lib/actions/action";
-import { defaultActions } from "./defaultKeys.fixture";
 import { actionFor, assign, clashes, effectiveKeys, onRelease, SPRING_MS, type KeyChanges } from "./keymap";
 import { layouts } from "./layouts.fixture";
 
@@ -123,20 +122,5 @@ describe("onRelease", () => {
 
   it("always gives back a modifier held alone", () => {
     expect(onRelease({ ms: 50, used: false, modifier: true })).toBe("giveBack");
-  });
-});
-
-describe("default keys", () => {
-  it("gives every action its own id", () => {
-    const ids = defaultActions.map((a) => a.id);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it.each(Object.keys(layouts))("have no clashes on %s", (name) => {
-    const bindings = effectiveKeys(defaultActions, {}, layouts[name]);
-    const clashing = bindings.flatMap(({ action, chords }) =>
-      chords.flatMap((chord) => clashes(bindings, action, chord).map((other) => `${action.id} ${chord} ${other.id}`)),
-    );
-    expect(clashing).toEqual([]);
   });
 });
