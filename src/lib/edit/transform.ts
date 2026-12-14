@@ -4,7 +4,8 @@ import { newId, type Stamp } from "$lib/map/document";
 
 export type StampChanges = Map<string, Partial<StampProps>>;
 
-const ROTATION_SNAP = Math.PI / 12;
+export const ROTATION_SNAP = Math.PI / 12;
+export const QUARTER_TURN = Math.PI / 2;
 const MIN_SCALE_FACTOR = 0.01;
 
 export function moved(stamps: Stamp[], offset: Point): StampChanges {
@@ -45,6 +46,6 @@ export function duplicated(stamps: Stamp[], offset: Point): Stamp[] {
   return stamps.map((s) => ({ ...s, id: newId(), x: s.x + offset.x, y: s.y + offset.y }));
 }
 
-export function snapAngle(angle: number) {
-  return Math.round(angle / ROTATION_SNAP) * ROTATION_SNAP;
+export function snapAngle(angle: number, step = ROTATION_SNAP) {
+  return Math.round(angle / step) * step;
 }

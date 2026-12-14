@@ -57,7 +57,7 @@
         onchange={(v) => commit({ opacity: v / 100 })}
       />
     </div>
-    <div class="row">
+    <div class="row" title="Or drag the round handle above the selection: Shift snaps to 15° steps, Alt to 90°">
       <span>Rotation °</span>
       <NumberField
         value={degrees(first.rotation)}

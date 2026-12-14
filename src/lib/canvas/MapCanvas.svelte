@@ -34,6 +34,8 @@
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
+  // In window pixels, and turned into map pixels only when asked, so zooming or panning since does not leave it stale.
+  let hover: Point | null = null;
 
   $effect(() => {
     if (!ready || !tool) return;
@@ -45,6 +47,14 @@
       menu = null;
     };
   });
+
+  // Where the pointer is over the map, in map pixels, or null when it is off the canvas.
+  export function cursor(): Point | null {
+    if (!hover) return null;
+    const rect = host.getBoundingClientRect();
+    const view = { x: world.position.x, y: world.position.y, zoom: world.scale.x };
+    return screenToWorld(view, { x: hover.x - rect.left, y: hover.y - rect.top });
+  }
 
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
   // are set aside for the render, so the image holds only what the map itself shows.
@@ -169,6 +179,7 @@
     }
 
     function onPointerMove(event: PointerEvent) {
+      hover = { x: event.clientX, y: event.clientY };
       if (panFrom) {
         view = { ...view, x: view.x + event.clientX - panFrom.x, y: view.y + event.clientY - panFrom.y };
         panFrom = { x: event.clientX, y: event.clientY };
@@ -243,7 +254,10 @@
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
-    host.addEventListener("pointerleave", () => tool?.leave());
+    host.addEventListener("pointerleave", () => {
+      hover = null;
+      tool?.leave();
+    });
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
