@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createMap, createStructureLayer, type Shape } from "$lib/map/document";
-import { rectangleShape } from "$lib/shapes/shapes";
+import { ellipseShape, rectangleShape } from "$lib/shapes/shapes";
 import {
   createRoom,
   createStructure,
   freeShape,
   joinRooms,
+  openingAlong,
   openingAt,
   roomAt,
   sharedWallAt,
@@ -149,6 +150,35 @@ describe("openingAt", () => {
 
   it("refuses a door longer than the wall", () => {
     expect(openingAt(wall, { x: 200, y: 0 }, 500, 100)).toBeNull();
+  });
+});
+
+describe("openingAlong", () => {
+  const round = structureOf(ellipseShape({ x: 0, y: 0 }, { x: 600, y: 400 }));
+  const walls = wallSegments(round);
+  const side = walls.find((w) => w.x1 === 600)!;
+
+  it("puts a door across the short sides of a curve", () => {
+    const door = openingAlong(walls, side, { x: 600, y: 200 }, 100, 100)!;
+
+    expect(Math.hypot(door.x2 - door.x1, door.y2 - door.y1)).toBeGreaterThanOrEqual(99.5);
+    expect(Math.abs((door.y1 + door.y2) / 2 - 200)).toBeLessThan(20);
+  });
+
+  it("opens the curve between the door's ends and keeps the door when the rooms are unchanged", () => {
+    const door = { id: "door", ...openingAlong(walls, side, { x: 600, y: 200 }, 100, 100)!, open: false };
+    const withDoor = { ...round, doors: [door] };
+
+    expect(totalLength(walls) - totalLength(wallSegments(withDoor))).toBeGreaterThan(100);
+    expect(totalLength(walls) - totalLength(wallSegments(withDoor))).toBeLessThan(120);
+    expect(withRooms(withDoor, withDoor.rooms).doors).toHaveLength(1);
+  });
+
+  it("does not bend a door around the corner of a room", () => {
+    const room = structureOf(box(0, 0, 100, 100));
+    const top = wallSegments(room)[0];
+
+    expect(openingAlong(wallSegments(room), top, { x: 100, y: 0 }, 150, 100)).toBeNull();
   });
 });
 

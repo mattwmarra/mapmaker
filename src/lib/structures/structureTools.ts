@@ -22,11 +22,11 @@ import {
   createStructure,
   freeShape,
   openingAt,
+  openingNear,
   openingUnder,
   roomAt,
   sharedWallAt,
   touching,
-  wallAt,
   wallLines,
 } from "./structures";
 
@@ -265,10 +265,8 @@ export function createOpeningTool(
   return pickingTool(editor, layerId, selection, ({ graphics, px, structures }) => {
     function placing() {
       if (!pointer || openingUnder(structures(), pointer, REACH * px())) return null;
-      const hit = wallAt(structures(), pointer, REACH * px());
       const cellSize = editor.map.cellSize;
-      const opening = hit && openingAt(hit.wall, pointer, span ?? cellSize, cellSize);
-      return hit && opening && { structure: hit.structure, opening };
+      return openingNear(structures(), pointer, REACH * px(), span ?? cellSize, cellSize);
     }
     function draw() {
       graphics.clear();

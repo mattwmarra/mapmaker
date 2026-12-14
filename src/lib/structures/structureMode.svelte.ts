@@ -14,7 +14,19 @@ import type { MenuEntry } from "$lib/ui/menu";
 import type { WallSettings } from "$lib/walls/walls";
 import { createWallTool } from "$lib/walls/wallTool";
 import { StructureSelection } from "./structureSelection";
-import { joinRooms, longest, midpoint, openingAt, openingUnder, roomAt, sharedWallAt, wallAt, withRooms } from "./structures";
+import {
+  joinRooms,
+  longest,
+  midpoint,
+  openingAlong,
+  openingAt,
+  openingUnder,
+  roomAt,
+  sharedWallAt,
+  wallAt,
+  wallSegments,
+  withRooms,
+} from "./structures";
 import {
   createCalloutTool,
   createOpeningTool,
@@ -139,7 +151,7 @@ export class StructureMode {
     const wall = wallAt(structures, point, reach);
     if (wall) {
       const add = (kind: "door" | "window", look: Look | null, span: number | null) => {
-        const opening = openingAt(wall.wall, point, span ?? cellSize, cellSize);
+        const opening = openingAlong(wallSegments(wall.structure), wall.wall, point, span ?? cellSize, cellSize);
         const place = () => {
           if (!opening) return;
           const id = newId();
