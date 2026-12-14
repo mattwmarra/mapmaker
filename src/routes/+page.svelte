@@ -35,6 +35,7 @@
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { Orientation } from "$lib/stamps/orientation";
+  import PlaceHint from "$lib/stamps/PlaceHint.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
@@ -91,7 +92,8 @@
   // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
   const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
   const usablePick = $derived(picked && picked.assets.length > 0 ? picked : null);
-  const editing = $derived(activeMode === "edit");
+  // With nothing picked, Place mode selects and edits stamps, so a click on the map always does something.
+  const editing = $derived(activeMode === "edit" || (activeMode === "place" && !usablePick));
   const lighting = $derived(activeMode === "light");
   const painting = $derived(activeMode === "paint");
   const building = $derived(activeMode === "structure");
@@ -327,7 +329,7 @@
     ) {
       brush.step(event.key === "]" ? 1 : -1);
     } else if (event.key === "Escape") {
-      if (editing) selection.set([]);
+      if (activeMode === "edit" || (editing && selection.ids.size > 0)) selection.set([]);
       else if (lighting) lightSelection.set([]);
       else if (building) structures.escape();
       else {
@@ -361,6 +363,9 @@
         {#if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
+          <PlaceHint hint="scattering" />
+        {:else if activeMode === "place"}
+          <PlaceHint hint={usablePick ? "placing" : "selecting"} />
         {:else if painting}
           <PaintBar {paint} {brush} soft={layerKind === "paint"} />
         {:else if building}
