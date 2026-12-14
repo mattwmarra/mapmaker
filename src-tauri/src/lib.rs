@@ -46,6 +46,7 @@ pub fn run() {
         })
         .register_asynchronous_uri_scheme_protocol("thumb", protocols::thumbnail)
         .register_asynchronous_uri_scheme_protocol("mapasset", protocols::asset)
+        .register_asynchronous_uri_scheme_protocol("trace", protocols::trace)
         .invoke_handler(tauri::generate_handler![
             map_file::save_map,
             map_file::load_map,
