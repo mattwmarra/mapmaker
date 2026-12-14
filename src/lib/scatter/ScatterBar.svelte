@@ -78,13 +78,22 @@
   </div>
 
   <button
-    class="pill erase"
+    class="pill"
     class:on={settings.erase}
     onclick={() => (settings.erase = !settings.erase)}
     aria-pressed={settings.erase}
     title="Erase instead of scatter. With assets picked, only those are erased."
   >
     Erase
+  </button>
+  <button
+    class="pill"
+    class:on={settings.blocksLight}
+    onclick={() => (settings.blocksLight = !settings.blocksLight)}
+    aria-pressed={settings.blocksLight}
+    title="Stamps scattered cast shadows from local lights, from the outline of their image"
+  >
+    Blocks light
   </button>
 </div>
 
@@ -122,7 +131,7 @@
     border-color: #d9a441;
   }
 
-  .erase.on {
+  .pill.on {
     background: #d9a441;
     border-color: #d9a441;
     color: #1b1d22;

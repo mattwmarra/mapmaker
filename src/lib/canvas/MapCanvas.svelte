@@ -7,6 +7,7 @@
   import type { Editor } from "$lib/map/editor";
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
+  import { drawSightLines, sightLines } from "$lib/walls/sightLines.svelte";
   import { MapScene } from "./scene";
   import type { CanvasTool } from "./tool";
   import { fitToScreen, screenToWorld, zoomAt, type Point, type Viewport } from "./viewport";
@@ -31,6 +32,7 @@
   const app = new Application();
   const world = new Container();
   const grid = new GridOverlay();
+  const walls = new Graphics();
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
@@ -48,6 +50,11 @@
     };
   });
 
+  $effect(() => {
+    walls.visible = sightLines.shown;
+    if (ready) app.render();
+  });
+
   // Where the pointer is over the map, in map pixels, or null when it is off the canvas.
   export function cursor(): Point | null {
     if (!hover) return null;
@@ -58,7 +65,7 @@
 
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
   // are set aside for the render, so the image holds only what the map itself shows.
-  export async function renderMapTile(frame: Rect, scale: number, withGrid: boolean) {
+  export async function renderMapTile(frame: Rect, scale: number, withGrid: boolean, withLighting: boolean) {
     await scene.texturesLoaded();
     const { x, y } = world.position;
     const zoom = world.scale.x;
@@ -66,7 +73,9 @@
     world.position.set(0, 0);
     world.scale.set(1);
     overlay.visible = false;
+    walls.visible = false;
     grid.mesh.visible = withGrid && gridShown;
+    scene.showLighting(withLighting);
     const texture = app.renderer.generateTexture({
       target: world,
       frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),
@@ -75,7 +84,9 @@
     world.position.set(x, y);
     world.scale.set(zoom);
     overlay.visible = true;
+    walls.visible = sightLines.shown;
     grid.mesh.visible = gridShown;
+    scene.showLighting(true);
     const { pixels, width } = app.renderer.extract.pixels(texture);
     texture.destroy(true);
     return { pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength), width };
@@ -143,6 +154,7 @@
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
       scene.sync(map);
       grid.update(map);
+      drawSightLines(walls, map);
       scheduleThumbnails();
       requestFrame();
       // A different map object means a file was opened, so frame the new map.
@@ -240,7 +252,7 @@
         app.destroy();
         return;
       }
-      world.addChild(background, scene.root, grid.mesh, overlay);
+      world.addChild(background, scene.root, grid.mesh, walls, overlay);
       app.stage.addChild(world);
       scene.onTextureLoad = () => {
         scheduleThumbnails();

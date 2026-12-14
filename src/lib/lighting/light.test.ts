@@ -3,7 +3,7 @@ import {
   createLight,
   defaultLightSettings,
   lightBounds,
-  lightContains,
+  lightNear,
   shadowChange,
   type LightSettings,
 } from "./light";
@@ -11,35 +11,21 @@ import {
 const lightFrom = (changes: Partial<LightSettings>, to = { x: 200, y: 100 }) =>
   createLight({ ...defaultLightSettings(), ...changes }, { x: 100, y: 100 }, to);
 
-describe("lightContains", () => {
-  it("picks a circle anywhere within its radius", () => {
-    const circle = lightFrom({ shape: "circle" });
-    expect(lightContains(circle, { x: 100, y: 190 })).toBe(true);
-    expect(lightContains(circle, { x: 100, y: 210 })).toBe(false);
+describe("lightNear", () => {
+  it("picks a circle or cone at its source, not out in its light", () => {
+    for (const shape of ["circle", "cone"] as const) {
+      const light = lightFrom({ shape });
+      expect(lightNear(light, { x: 105, y: 95 }, 10)).toBe(true);
+      expect(lightNear(light, { x: 150, y: 100 }, 10)).toBe(false);
+    }
   });
 
-  it("picks a line within its width of the segment", () => {
-    const line = lightFrom({ shape: "line", width: 20 });
-    expect(lightContains(line, { x: 150, y: 115 })).toBe(true);
-    expect(lightContains(line, { x: 150, y: 125 })).toBe(false);
-  });
-
-  it("picks a cone only inside its spread, on either side of its direction", () => {
-    const cone = lightFrom({ shape: "cone", spread: 90 });
-    expect(lightContains(cone, { x: 160, y: 140 })).toBe(true);
-    expect(lightContains(cone, { x: 160, y: 60 })).toBe(true);
-    expect(lightContains(cone, { x: 120, y: 160 })).toBe(false);
-    expect(lightContains(cone, { x: 50, y: 100 })).toBe(false);
-  });
-
-  it("picks a cone pointing left across the angle wrap", () => {
-    const cone = lightFrom({ shape: "cone", spread: 45 }, { x: 0, y: 100 });
-    expect(lightContains(cone, { x: 20, y: 95 })).toBe(true);
-    expect(lightContains(cone, { x: 20, y: 105 })).toBe(true);
-  });
-
-  it("never picks a gradient by its area", () => {
-    expect(lightContains(lightFrom({ shape: "gradient" }), { x: 100, y: 100 })).toBe(false);
+  it("picks a line or gradient anywhere along it", () => {
+    for (const shape of ["line", "gradient"] as const) {
+      const light = lightFrom({ shape, width: 50 });
+      expect(lightNear(light, { x: 150, y: 108 }, 10)).toBe(true);
+      expect(lightNear(light, { x: 150, y: 130 }, 10)).toBe(false);
+    }
   });
 });
 

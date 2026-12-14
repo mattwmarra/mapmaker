@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createMap, createStructureLayer } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
-import { blockersWithin, lightBlockers, shadowEdges } from "./blockers";
+import { blockersWithin, lightBlockers, shadowEdges, sightBlockers } from "./blockers";
 
 function mapWithWalls() {
   const map = createMap("Test", 10, 10, 100);
@@ -48,7 +48,7 @@ describe("lightBlockers with structures", () => {
   it("blocks light at a structure's walls and its closed doors, but not its open ones", () => {
     const map = createMap("Test", 10, 10, 100);
     const room = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null);
-    const structure = createStructure(room, null, null, null);
+    const structure = createStructure(room, null, { asset: "door.png", scale: 1 }, null);
     structure.doors = [
       { id: "shut", x1: 25, y1: 0, x2: 75, y2: 0, open: false },
       { id: "open", x1: 25, y1: 100, x2: 75, y2: 100, open: true },
@@ -60,6 +60,27 @@ describe("lightBlockers with structures", () => {
     expect(blockers).toContainEqual({ x1: 25, y1: 0, x2: 75, y2: 0 });
     expect(blockers).not.toContainEqual({ x1: 25, y1: 100, x2: 75, y2: 100 });
     expect(blockers).toHaveLength(7);
+  });
+
+  it("lets light through a closed door with no art, since it is drawn as a bare opening", () => {
+    const map = createMap("Test", 10, 10, 100);
+    const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null), null, null, null);
+    structure.doors = [{ id: "gap", x1: 25, y1: 0, x2: 75, y2: 0, open: false }];
+    map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
+
+    expect(lightBlockers(map)).not.toContainEqual({ x1: 25, y1: 0, x2: 75, y2: 0 });
+  });
+});
+
+describe("sightBlockers", () => {
+  it("stops sight at walls and closed doors that let light through", () => {
+    expect(sightBlockers(mapWithWalls())).toEqual([
+      { x1: 0, y1: 0, x2: 300, y2: 0 },
+      { x1: 300, y1: 0, x2: 300, y2: 300 },
+      { x1: 0, y1: 500, x2: 300, y2: 500 },
+      { x1: 0, y1: 0, x2: 0, y2: 100 },
+      { x1: 80, y1: 0, x2: 80, y2: 100 },
+    ]);
   });
 });
 

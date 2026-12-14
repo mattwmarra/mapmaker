@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { sightLines } from "$lib/walls/sightLines.svelte";
   import ModeSelector from "./ModeSelector.svelte";
   import type { Mode } from "./modes";
 
@@ -21,7 +22,7 @@
   <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
   {#if mode === "place" || mode === "edit" || mode === "paint" || mode === "structure"}
     <button
-      class="snap"
+      class="toggle"
       class:on={snapping}
       onclick={() => onsnapping(!snapping)}
       title="Snap to grid (Shift+Tab)"
@@ -33,6 +34,18 @@
       </svg>
     </button>
   {/if}
+  <button
+    class="toggle"
+    class:on={sightLines.shown}
+    onclick={() => (sightLines.shown = !sightLines.shown)}
+    title="Show sight walls and doors in every mode"
+    aria-pressed={sightLines.shown}
+  >
+    <svg viewBox="0 0 16 16">
+      <path d="M6 3H2.5v10h11V3H10" />
+      <path d="M6 3 8.5 1" />
+    </svg>
+  </button>
   {@render children?.()}
 </div>
 
@@ -58,7 +71,7 @@
     pointer-events: auto;
   }
 
-  .snap {
+  .toggle {
     display: grid;
     place-items: center;
     width: 30px;
@@ -69,7 +82,7 @@
     color: inherit;
   }
 
-  .snap.on {
+  .toggle.on {
     background: #d9a441;
     border-color: #d9a441;
     color: #1b1d22;

@@ -18,6 +18,7 @@ export function createStampTool(
   snap: boolean,
   placeScale: number,
   orientation: Orientation,
+  blocksLight: boolean,
   onstop: () => void,
 ): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
@@ -92,7 +93,7 @@ export function createStampTool(
       const asset = loaded.get(next.path);
       if (!asset) return;
       const stamp = createStamp(asset.key, placeAt(point), scale());
-      editor.run(addStamps(layerId, [{ ...stamp, rotation: orientation.rotation, flipX: orientation.flipX }]));
+      editor.run(addStamps(layerId, [{ ...stamp, rotation: orientation.rotation, flipX: orientation.flipX, blocksLight }]));
       next = drawAsset(pick);
       showNext();
     },

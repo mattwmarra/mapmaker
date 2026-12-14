@@ -1,6 +1,6 @@
 import { distanceToSegment } from "$lib/canvas/geometry";
 import type { Point } from "$lib/canvas/viewport";
-import type { Door, MapDocument, Wall } from "$lib/map/document";
+import { newId, type Door, type MapDocument, type Wall } from "$lib/map/document";
 
 export type WallKind = "wall" | "door";
 
@@ -87,6 +87,12 @@ export function cutOpenings(a: Point, b: Point, doors: Segment[]): Segment[] {
   return pieces
     .filter(([start, end]) => (end - start) * length > 0.5)
     .map(([start, end]) => ({ x1: a.x + dx * start, y1: a.y + dy * start, x2: a.x + dx * end, y2: a.y + dy * end }));
+}
+
+// Closed walls around the outlines of stamps that block light, for a virtual tabletop to block sight with. They let
+// light through, since the stamps already cast their own shadows here.
+export function outlineWalls(outlines: Point[][]): Wall[] {
+  return outlines.filter((o) => o.length >= 3).map((o) => ({ id: newId(), points: [...o, o[0]], blocksLight: false }));
 }
 
 // Drops repeated clicks on the same spot, which a double-click to finish always leaves behind.

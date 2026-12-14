@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Rect } from "$lib/edit/box";
+import { blockingStamps, loadOutlines } from "$lib/lighting/outlines";
 import type { MapDocument } from "$lib/map/document";
 import { universalVtt } from "./universalVtt";
 
@@ -11,9 +12,29 @@ export interface ExportSettings {
   // JPEG only, from 1 to 100.
   quality: number;
   grid: boolean;
+  // Lighting in the image suits a plain image or a tabletop without lighting; lights in the file let one that has its
+  // own lighting cast them. A map can have both.
+  bakeLighting: boolean;
+  // UniversalVTT only.
+  includeLights: boolean;
 }
 
-export type RenderTile = (frame: Rect, scale: number, withGrid: boolean) => Promise<{ pixels: Uint8Array; width: number }>;
+// Tabletops expect 70 to 140 pixels per square, and WEBP comes out smaller than PNG without losing anything.
+export function defaultExportSettings(): ExportSettings {
+  return { format: "webp", pixelsPerSquare: 140, quality: 90, grid: false, bakeLighting: true, includeLights: true };
+}
+
+// Null until the first export.
+export const loadExportSettings = () => invoke<ExportSettings | null>("export_settings");
+
+export const saveExportSettings = (settings: ExportSettings) => invoke<void>("save_export_settings", { settings });
+
+export type RenderTile = (
+  frame: Rect,
+  scale: number,
+  withGrid: boolean,
+  withLighting: boolean,
+) => Promise<{ pixels: Uint8Array; width: number }>;
 
 // Small enough for any GPU's texture limit, and few enough tiles that sending them costs little.
 const TILE_SIZE = 2048;
@@ -46,13 +67,14 @@ export async function exportMap(
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
     const frame = { x: tile.x / scale, y: tile.y / scale, width: tile.width / scale, height: tile.height / scale };
-    const rendered = await renderTile(frame, scale, settings.grid);
+    const rendered = await renderTile(frame, scale, settings.grid, settings.bakeLighting);
     const headers = { x: String(tile.x), y: String(tile.y), width: String(rendered.width) };
     await invoke("export_tile", rendered.pixels, { headers });
     onprogress(index + 1, tiles.length);
   }
   if (settings.format === "uvtt") {
-    await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings.pixelsPerSquare) });
+    const solids = await loadOutlines(blockingStamps(map));
+    await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings, solids) });
   } else {
     await invoke("finish_image_export", { path, format: settings.format, quality: settings.quality });
   }

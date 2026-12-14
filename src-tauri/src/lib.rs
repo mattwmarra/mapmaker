@@ -1,6 +1,7 @@
 mod asset_store;
 mod classify;
 mod export;
+mod export_settings;
 mod groups;
 mod library;
 mod map_file;
@@ -14,6 +15,7 @@ use tauri::Manager;
 
 use asset_store::AssetStore;
 use export::ExportImage;
+use export_settings::LastExport;
 use groups::AssetGroups;
 use library::Library;
 use pack::Packs;
@@ -31,6 +33,7 @@ pub fn run() {
             app.manage(Library::load(data_dir.join("library.json")));
             app.manage(AssetGroups::load(data_dir.join("groups.json")));
             app.manage(RecentAssets::load(data_dir.join("recent.json")));
+            app.manage(LastExport::load(data_dir.join("export.json")));
             app.manage(Session::load(&data_dir));
             app.manage(AssetStore::new(data_dir.join("assets")));
             app.manage(Thumbnails::new(cache_dir.join("thumbnails")));
@@ -65,6 +68,8 @@ pub fn run() {
             export::export_tile,
             export::finish_image_export,
             export::finish_vtt_export,
+            export_settings::export_settings,
+            export_settings::save_export_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

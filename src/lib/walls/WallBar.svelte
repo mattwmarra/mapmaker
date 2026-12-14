@@ -56,7 +56,7 @@
     </button>
   </div>
 
-  <div class="group" class:editing={selected !== undefined} title="Whether local lights are stopped here. Global lights never are.">
+  <div class="group" class:editing={selected !== undefined} title="Whether local lights are stopped here. Global lights never are. Every wall still blocks sight in a virtual tabletop.">
     <button class:on={blocksLight} aria-pressed={blocksLight} onclick={() => changeBlocksLight(!blocksLight)}>
       Blocks light
     </button>
