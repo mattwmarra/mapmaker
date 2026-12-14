@@ -12,7 +12,7 @@ import {
   type StructureDoor,
   type StructureWindow,
 } from "$lib/map/document";
-import { shapeContains, withinMap } from "$lib/shapes/shapes";
+import { shapeContains, transformShape, withinMap } from "$lib/shapes/shapes";
 import { cutOpenings, samePoint, type Segment } from "$lib/walls/walls";
 
 // How far, in map pixels, a point may sit off a line and still count as on it.
@@ -131,11 +131,7 @@ export function reshapeRoom(
 ): Structure[] | null {
   const structure = structures.find((s) => s.id === structureId)!;
   const room = structure.rooms.find((r) => r.id === roomId)!;
-  const corner = ([x, y]: [number, number]): [number, number] => {
-    const p = reshape({ x, y });
-    return [p.x, p.y];
-  };
-  const moved = room.shape.map((polygon) => polygon.map((ring) => ring.map(corner)));
+  const moved = transformShape(room.shape, reshape);
   const others = structures.map((s) => ({ ...s, rooms: s.rooms.filter((r) => r !== room) }));
   const shape = freeShape(others, withinMap(moved, map));
   if (shape.length === 0) return null;

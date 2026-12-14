@@ -8,6 +8,7 @@ import {
   shapeBounds,
   sizeLabel,
   squared,
+  transformShape,
   withinMap,
 } from "./shapes";
 
@@ -18,6 +19,17 @@ describe("withinMap", () => {
     const trimmed = withinMap(rectangleShape({ x: 900, y: 900 }, { x: 1100, y: 1100 }), map);
 
     expect(shapeBounds(trimmed)).toEqual({ minX: 900, minY: 900, maxX: 1000, maxY: 1000 });
+  });
+});
+
+describe("transformShape", () => {
+  it("maps every corner of every ring", () => {
+    const shape = rectangleShape({ x: 0, y: 0 }, { x: 20, y: 10 });
+
+    const doubled = transformShape(shape, (p) => ({ x: p.x * 2, y: p.y * 2 }));
+
+    expect(shapeBounds(doubled)).toEqual({ minX: 0, minY: 0, maxX: 40, maxY: 20 });
+    expect(doubled[0][0]).toHaveLength(5);
   });
 });
 

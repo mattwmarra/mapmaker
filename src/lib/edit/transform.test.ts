@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createStamp } from "$lib/stamps/stamp";
-import { duplicated, mirrored, moved, QUARTER_TURN, rotated, scaled, snapAngle } from "./transform";
+import { duplicated, mirrored, moved, pointMap, QUARTER_TURN, rotated, scaled, sizeFactor, snapAngle } from "./transform";
 
 function stampAt(x: number, y: number) {
   return createStamp("tree.png", { x, y }, 1);
@@ -64,5 +64,23 @@ describe("stamp transforms", () => {
 
   it("snaps rotation to quarter turns", () => {
     expect(snapAngle((50 * Math.PI) / 180, QUARTER_TURN)).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe("point mappings", () => {
+  it("turns a point about the center", () => {
+    const p = pointMap({ kind: "rotate", center: { x: 0, y: 0 }, angle: Math.PI / 2 }, 0)({ x: 100, y: 0 });
+
+    expect(p.x).toBeCloseTo(0);
+    expect(p.y).toBeCloseTo(100);
+  });
+
+  it("mirrors a point across the middle given", () => {
+    expect(pointMap({ kind: "flip" }, 50)({ x: 0, y: 7 })).toEqual({ x: 100, y: 7 });
+  });
+
+  it("grows sizes only with a scale", () => {
+    expect(sizeFactor({ kind: "scale", center: { x: 0, y: 0 }, factor: 3 })).toBe(3);
+    expect(sizeFactor({ kind: "move", offset: { x: 10, y: 0 } })).toBe(1);
   });
 });
