@@ -15,10 +15,12 @@ export interface ScatterSettings {
   // Largest loss of opacity, as a fraction.
   fade: number;
   erase: boolean;
+  // Whether the stamps scattered cast shadows from local lights.
+  blocksLight: boolean;
 }
 
 export function defaultScatter(): ScatterSettings {
-  return { density: 0.3, spacing: 1, rotation: 180, scale: 0.15, flip: true, shade: 0, fade: 0, erase: false };
+  return { density: 0.3, spacing: 1, rotation: 180, scale: 0.15, flip: true, shade: 0, fade: 0, erase: false, blocksLight: false };
 }
 
 // Mulberry32. The same seed gives the same numbers, so a preview changes only where a setting changes it.

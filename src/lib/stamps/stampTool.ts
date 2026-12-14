@@ -14,6 +14,7 @@ export function createStampTool(
   layerId: string,
   snap: boolean,
   placeScale: number,
+  blocksLight: boolean,
   onstop: () => void,
 ): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
@@ -62,7 +63,7 @@ export function createStampTool(
     down: (point) => {
       const asset = loaded.get(next.path);
       if (!asset) return;
-      editor.run(addStamps(layerId, [createStamp(asset.key, placeAt(point), scale())]));
+      editor.run(addStamps(layerId, [{ ...createStamp(asset.key, placeAt(point), scale()), blocksLight }]));
       next = drawAsset(pick);
       showNext();
     },

@@ -43,7 +43,7 @@ export function createScatterPainter(
       if (!asset) continue;
       const { scale, ...varied } = variation(scatter);
       const size = stampScale(cell, drawn.pixelsPerCell) * placeScale * scale;
-      placed.push({ ...createStamp(asset.key, spot, size), ...varied });
+      placed.push({ ...createStamp(asset.key, spot, size), ...varied, blocksLight: scatter.blocksLight });
     }
     if (spots.length > 0) editor.preview(addStamps(layerId, [...placed]));
   }

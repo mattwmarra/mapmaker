@@ -38,6 +38,7 @@
   import ScatterBar from "$lib/scatter/ScatterBar.svelte";
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
+  import PlaceBar from "$lib/stamps/PlaceBar.svelte";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
@@ -74,6 +75,7 @@
   let snapping = $state(true);
   // How big new stamps land, relative to their natural size of one image square per map square.
   let placeScale = $state(1);
+  let placeBlocksLight = $state(false);
   let scatter = $state(defaultScatter());
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
@@ -137,7 +139,7 @@
         { label: "Stop Scattering", shortcut: "Esc", disabled: !usablePick, action: () => (picked = null) },
       ]);
     }
-    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale, () => (picked = null)) : null;
+    return usablePick ? createStampTool(editor, usablePick, layerId, snapping, placeScale, placeBlocksLight, () => (picked = null)) : null;
   });
   const groupMarks = $derived(
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
@@ -351,7 +353,9 @@
         onmode={chooseMode}
         onsnapping={(on) => (snapping = on)}
       >
-        {#if activeMode === "scatter"}
+        {#if activeMode === "place"}
+          <PlaceBar bind:blocksLight={placeBlocksLight} />
+        {:else if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
         {:else if painting}
