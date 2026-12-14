@@ -1,11 +1,12 @@
 import { Container, FillPattern, Graphics, Matrix, Sprite, type Texture } from "pixi.js";
 import { fillShape } from "$lib/canvas/patternFill";
-import type { Look, Structure } from "$lib/map/document";
+import type { Look, Structure, StructureDoor, StructureWindow } from "$lib/map/document";
 import type { Segment } from "$lib/walls/walls";
 import { midpoint, wallSegments } from "./structures";
 
 const PLAIN_WALL = 0x2b2724;
 const PLAIN_WINDOW = 0xa9c3cf;
+const PLAIN_DOOR = 0x8a5a33;
 
 // Wall art is a strip repeated along each wall, centered on the wall line. Each piece runs half its thickness past both
 // ends, so pieces overlap at corners instead of leaving a notch.
@@ -35,7 +36,26 @@ function drawOpening(container: Container, opening: Segment, texture: Texture) {
   container.addChild(sprite);
 }
 
-// Draws one structure: room floors, then walls, then door and window art over the openings.
+// Without art a door would read as a gap in the wall, so it gets a plain leaf: across the opening while closed, and
+// swung square to the wall from its first end while open.
+function plainDoors(doors: StructureDoor[], cellSize: number) {
+  const leaves = new Graphics();
+  for (const door of doors) {
+    const swung = { x: door.x1 - (door.y2 - door.y1), y: door.y1 + (door.x2 - door.x1) };
+    const to = door.open ? swung : { x: door.x2, y: door.y2 };
+    leaves.moveTo(door.x1, door.y1).lineTo(to.x, to.y);
+  }
+  return leaves.stroke({ color: PLAIN_DOOR, width: cellSize / 8 });
+}
+
+// Without art a window would read as a doorway too, so it gets a thin pane across the gap.
+function plainWindows(windows: StructureWindow[], cellSize: number) {
+  const panes = new Graphics();
+  for (const pane of windows) panes.moveTo(pane.x1, pane.y1).lineTo(pane.x2, pane.y2);
+  return panes.stroke({ color: PLAIN_WINDOW, width: cellSize / 12 });
+}
+
+// Draws one structure:room floors, then walls, then door and window art over the openings.
 export class StructureView {
   readonly container = new Container();
   drawn: Structure | null = null;
@@ -70,12 +90,9 @@ export class StructureView {
     this.container.addChild(walls);
 
     if (door) for (const opening of structure.doors) drawOpening(this.container, opening, door);
+    else if (structure.doors.length > 0) this.container.addChild(plainDoors(structure.doors, cellSize));
     if (window) for (const opening of structure.windows) drawOpening(this.container, opening, window);
-    // Without art a window would read as a doorway, so it gets a thin pane across the gap.
-    if (window || structure.windows.length === 0) return;
-    const panes = new Graphics();
-    for (const pane of structure.windows) panes.moveTo(pane.x1, pane.y1).lineTo(pane.x2, pane.y2);
-    this.container.addChild(panes.stroke({ color: PLAIN_WINDOW, width: cellSize / 12 }));
+    else if (structure.windows.length > 0) this.container.addChild(plainWindows(structure.windows, cellSize));
   }
 
   destroy() {

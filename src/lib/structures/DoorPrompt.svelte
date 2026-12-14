@@ -1,28 +1,24 @@
 <script lang="ts">
+  import type { Join } from "./joining";
+
   interface Props {
-    // A new room joining a structure, rather than a door going into a wall its rooms already share.
-    joining: boolean;
-    // Null cancels: the room goes unbuilt, or the wall stays as it is.
-    onanswer: (withDoor: boolean | null) => void;
+    // Null cancels, and the room goes unbuilt.
+    onanswer: (join: Join | null) => void;
   }
 
-  let { joining, onanswer }: Props = $props();
+  let { onanswer }: Props = $props();
 </script>
 
 <!-- The shared walls are lit on the canvas, so the question only needs to say what they are. -->
-<div class="prompt" role="dialog" aria-label={joining ? "Join structures" : "Add door"}>
-  <p>
-    {joining
-      ? "This room touches a structure along the highlighted wall. Put a door there?"
-      : "Put a door in the highlighted wall?"}
-  </p>
+<div class="prompt" role="dialog" aria-label="Join rooms">
+  <p>This room touches others along the highlighted walls. How should it join them?</p>
   <div class="buttons">
-    <button class="primary" onclick={() => onanswer(true)}>Door here</button>
-    {#if joining}
-      <button onclick={() => onanswer(false)}>Solid wall</button>
-    {/if}
-    <button onclick={() => onanswer(null)} title="Esc">Cancel</button>
+    <button class="primary" title="A door into each room it touches" onclick={() => onanswer("door")}>Door</button>
+    <button title="Esc" onclick={() => onanswer("wall")}>Solid wall</button>
+    <button title="One room with no wall between" onclick={() => onanswer("open")}>Open</button>
+    <button title="Leave the room unbuilt" onclick={() => onanswer(null)}>Cancel</button>
   </div>
+  <p class="hint">"When rooms touch" in the bar answers this for every room.</p>
 </div>
 
 <style>
@@ -44,6 +40,12 @@
 
   p {
     margin: 0 0 8px;
+  }
+
+  .hint {
+    margin: 8px 0 0;
+    font-size: 12px;
+    opacity: 0.6;
   }
 
   .buttons {

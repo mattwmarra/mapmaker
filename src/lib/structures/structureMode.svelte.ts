@@ -7,23 +7,17 @@ import type { Point } from "$lib/canvas/viewport";
 import { Selection } from "$lib/edit/selection";
 import { createFloorTool, type FloorSettings } from "$lib/floors/floorTool";
 import { removeDoors, removeWalls, setStructures } from "$lib/map/commands";
-import { newId, structureLayer, type Look, type Structure } from "$lib/map/document";
+import { newId, structureLayer, type Look, type Shape, type Structure } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import type { ShapeKind } from "$lib/shapes/shapes";
+import { withinMap, type ShapeKind } from "$lib/shapes/shapes";
 import type { MenuEntry } from "$lib/ui/menu";
 import type { WallSettings } from "$lib/walls/walls";
 import { createWallTool } from "$lib/walls/wallTool";
+import { joinRoom, placeRoom, type Join, type JoinQuestion, type RoomLooks } from "./joining";
 import { StructureSelection } from "./structureSelection";
-import { joinRooms, longest, midpoint, openingAt, openingUnder, roomAt, sharedWallAt, wallAt } from "./structures";
-import {
-  createCalloutTool,
-  createOpeningTool,
-  createRoomTool,
-  createSelectTool,
-  withOpening,
-  type DoorQuestion,
-  type JoinQuestion,
-} from "./structureTools";
+import { createStructure, openingNear, openingUnder, roomAt, wallAt, withRooms } from "./structures";
+import { createSelectTool } from "./selectTool";
+import { createCalloutTool, createOpeningTool, createRoomTool, withOpening } from "./structureTools";
 
 // The door and window art right-click places, with how long each is along its wall.
 interface OpeningArt {
@@ -41,18 +35,39 @@ export class StructureMode {
   // The art tab the asset browser shows.
   browsing = $state<AssetKind>("patterns");
   shape = $state<ShapeKind>("rectangle");
+  // In squares.
+  corridorWidth = $state(1);
+  // Kept for the session, so a run of rooms all join the same way without asking each time.
+  whenTouching = $state<Join | "ask">("ask");
   floorSettings = $state<FloorSettings>({ drawing: "brush", erase: false });
   wallSettings = $state<WallSettings>({ drawing: "wall", blocksLight: true });
   question = $state.raw<JoinQuestion | null>(null);
-  doorQuestion = $state.raw<DoorQuestion | null>(null);
+  // Why the last room drawn came out other than asked, such as a wall too short for its door.
+  notice = $state<string | null>(null);
+  // Art asked for from the right-click menu, which the structure editor opens a picker for.
+  picking = $state<AssetKind | null>(null);
   readonly floor = new ArtPick();
+  // The Floor tool's own pattern, so painting a grass yard leaves the next room's floor alone.
+  readonly ground = new ArtPick();
   readonly wall = new ArtPick();
   readonly door = new ArtPick();
   readonly window = new ArtPick();
   readonly selection = new StructureSelection();
   readonly wallSelection = new Selection();
 
-  constructor(private editor: Editor) {}
+  // Another map takes what was picked on the old one with it. A question is about the layer as the room was drawn on
+  // it, so it goes once that changes, such as with an undo, rather than be answered against rooms it never saw.
+  constructor(private editor: Editor) {
+    let shown = editor.map;
+    editor.subscribe(() => {
+      const question = this.question;
+      const layer = question && editor.map.layers.find((l) => l.id === question.layerId);
+      const stale = question && (layer?.kind !== "structure" || layer.structures !== question.drawnOn);
+      if (editor.map !== shown) this.reset();
+      else if (stale) this.question = null;
+      shown = editor.map;
+    });
+  }
 
   get layerKind() {
     if (this.tool === "walls") return null;
@@ -62,13 +77,23 @@ export class StructureMode {
   // The door and window tools want their own art; every other tool starts on floors.
   use(tool: StructureTool) {
     this.tool = tool;
+    this.notice = null;
     this.browsing = tool === "door" ? "doors" : tool === "window" ? "windows" : "patterns";
   }
 
-  // Esc backs out one step: an open question, then the sight wall or structure picked.
+  private reset() {
+    this.question = null;
+    this.notice = null;
+    this.picking = null;
+    this.selection.set(null);
+    this.wallSelection.set([]);
+  }
+
+  // Esc backs out one step: an open question, which keeps the room behind a solid wall, then the sight wall or
+  // structure picked.
   escape() {
-    if (this.question) this.answer(null);
-    else if (this.doorQuestion) this.answerDoor(false);
+    this.notice = null;
+    if (this.question) this.answer("wall");
     else if (this.tool === "walls") this.wallSelection.set([]);
     else this.selection.set(null);
   }
@@ -76,7 +101,8 @@ export class StructureMode {
   art(kind: AssetKind) {
     if (kind === "walls") return this.wall;
     if (kind === "windows") return this.window;
-    return kind === "doors" ? this.door : this.floor;
+    if (kind === "doors") return this.door;
+    return this.tool === "floor" ? this.ground : this.floor;
   }
 
   // Sight walls belong to the map, so they are the one tool that works with no layer.
@@ -84,8 +110,7 @@ export class StructureMode {
     const { editor, selection } = this;
     if (this.tool === "walls") return createWallTool(editor, this.wallSelection, this.wallSettings, snapToGrid);
     if (!layerId) return null;
-    if (this.question) return createCalloutTool(this.question.edges, null);
-    if (this.doorQuestion) return createCalloutTool([this.doorQuestion.wall], this.doorQuestion.door);
+    if (this.question) return createCalloutTool(this.question.touched.flatMap((t) => t.edges));
     const door = this.door.look(cellSize, scale);
     const doorSpan = this.door.span(cellSize, scale);
     const window = this.window.look(cellSize, scale);
@@ -93,19 +118,58 @@ export class StructureMode {
     const onmenu = (point: Point, reach: number) => this.menu(layerId, point, reach, art);
     switch (this.tool) {
       case "floor":
-        return createFloorTool(editor, layerId, brush, this.floorSettings, this.floor.look(cellSize, scale), snapToGrid);
+        return createFloorTool(editor, layerId, brush, this.floorSettings, this.ground.look(cellSize, scale), snapToGrid);
       case "room": {
         const floor = this.floor.look(cellSize, scale);
         const looks = { floor, wall: this.wall.look(cellSize, scale), door, window, doorSpan };
-        return createRoomTool(editor, layerId, this.shape, snapToGrid, looks, selection, (q) => (this.question = q), onmenu);
+        const onroom = (drawn: Shape) => this.place(layerId, drawn, looks);
+        return createRoomTool(editor, this.shape, this.corridorWidth, snapToGrid, onroom, onmenu);
       }
       case "door":
         return createOpeningTool(editor, layerId, selection, "door", door, doorSpan, onmenu);
       case "window":
         return createOpeningTool(editor, layerId, selection, "window", window, art.windowSpan, onmenu);
       case "select":
-        return createSelectTool(editor, layerId, selection, door, doorSpan, (q) => (this.doorQuestion = q), onmenu);
+        return createSelectTool(editor, layerId, selection, snapToGrid, onmenu);
     }
+  }
+
+  // A room on its own starts a structure. One touching others joins them the way "When rooms touch" says, asking first
+  // if it says to.
+  private place(layerId: string, drawn: Shape, looks: RoomLooks) {
+    this.notice = null;
+    const shape = withinMap(drawn, this.editor.map);
+    if (shape.length === 0) return;
+    const drawnOn = structureLayer(this.editor.map, layerId).structures;
+    const placed = placeRoom(drawnOn, shape, looks.floor);
+    if (!placed) {
+      this.notice = "Rooms can't overlap. Draw outside the rooms already built, or wholly inside one to split it.";
+      return;
+    }
+    const { structures, room, touched } = placed;
+    if (touched.length > 0) {
+      const question = { layerId, drawnOn, structures, room, touched, looks };
+      if (this.whenTouching === "ask") this.question = question;
+      else this.join(question, this.whenTouching);
+      return;
+    }
+    const structure = createStructure(room, looks.wall, looks.door, looks.window);
+    this.editor.run(setStructures(layerId, [...structures, structure]));
+    this.selection.set({ structureId: structure.id, roomId: room.id, openingId: null });
+  }
+
+  // Null cancels, and the room goes unbuilt.
+  answer(join: Join | null) {
+    const question = this.question;
+    this.question = null;
+    if (question && join) this.join(question, join);
+  }
+
+  private join(question: JoinQuestion, join: Join) {
+    const joined = joinRoom(question, join, this.editor.map.cellSize);
+    this.editor.run(setStructures(question.layerId, joined.structures));
+    this.selection.set(joined.picked);
+    if (joined.doorless) this.notice = "A shared wall was too short for a door, so it was left solid.";
   }
 
   // Offers what fits the door, window, wall or room under the pointer, in that order, picking it first so the editor
@@ -128,25 +192,16 @@ export class StructureMode {
       return [{ label: door.open ? "Close Door" : "Open Door", action: toggle }, "separator", remove("Delete Door")];
     }
 
-    const shared = sharedWallAt(structures, point, reach);
-    const doorway = shared && openingAt(shared.wall, point, art.doorSpan ?? cellSize, cellSize);
-    if (shared && doorway) {
-      const door = { id: newId(), ...doorway, open: false };
-      const ask = () => (this.doorQuestion = { layerId, structureId: shared.structure.id, wall: shared.wall, door, look: art.door });
-      return [{ label: "Add Door Here…", action: ask }];
-    }
-
-    const wall = wallAt(structures, point, reach);
-    if (wall) {
+    if (wallAt(structures, point, reach)) {
       const add = (kind: "door" | "window", look: Look | null, span: number | null) => {
-        const opening = openingAt(wall.wall, point, span ?? cellSize, cellSize);
+        const hit = openingNear(structures, point, reach, span ?? cellSize, cellSize);
         const place = () => {
-          if (!opening) return;
+          if (!hit) return;
           const id = newId();
-          save(withOpening(wall.structure, kind, { id, ...opening }, look));
-          selection.set({ structureId: wall.structure.id, roomId: null, openingId: id });
+          save(withOpening(hit.structure, kind, { id, ...hit.opening }, look));
+          selection.set({ structureId: hit.structure.id, roomId: null, openingId: id });
         };
-        return { label: kind === "door" ? "Add Door Here" : "Add Window Here", disabled: !opening, action: place };
+        return { label: kind === "door" ? "Add Door Here" : "Add Window Here", disabled: !hit, action: place };
       };
       return [add("door", art.door, art.doorSpan), add("window", art.window, art.windowSpan)];
     }
@@ -160,7 +215,7 @@ export class StructureMode {
         this.deleteSelected(layerId);
       };
       return [
-        { label: "Change Floor…", action: () => (this.browsing = "patterns") },
+        { label: "Change Floor…", action: () => (this.picking = "patterns") },
         remove("Delete Room"),
         "separator",
         { label: "Delete Structure", action: removeStructure },
@@ -173,35 +228,8 @@ export class StructureMode {
     ];
   }
 
-  // Joining either way makes one structure; a door goes in the middle of the longest wall the rooms share.
-  answer(withDoor: boolean | null) {
-    const question = this.question;
-    this.question = null;
-    if (!question || withDoor === null) return;
-    const { layerId, room, ids, edges, looks } = question;
-    const cellSize = this.editor.map.cellSize;
-    const shared = longest(edges);
-    const opening = withDoor ? openingAt(shared, midpoint(shared), looks.doorSpan ?? cellSize, cellSize) : null;
-    const door = opening && { id: newId(), ...opening, open: false };
-    const structures = joinRooms(structureLayer(this.editor.map, layerId).structures, ids, room, door).map((s) =>
-      s.id === ids[0] && door ? { ...s, door: s.door ?? looks.door } : s,
-    );
-    this.editor.run(setStructures(layerId, structures));
-    this.selection.set({ structureId: ids[0], roomId: room.id, openingId: door?.id ?? null });
-  }
-
-  answerDoor(yes: boolean) {
-    const question = this.doorQuestion;
-    this.doorQuestion = null;
-    if (!question || !yes) return;
-    const { layerId, structureId, door, look } = question;
-    const add = (s: Structure) => (s.id === structureId ? { ...s, door: s.door ?? look, doors: [...s.doors, door] } : s);
-    this.editor.run(setStructures(layerId, structureLayer(this.editor.map, layerId).structures.map(add)));
-    this.selection.set({ structureId, roomId: null, openingId: door.id });
-  }
-
   // A pick sets what the next room or structure gets, and changes whatever is selected that it applies to: a picked
-  // room's floor, or the picked structure's wall or door art.
+  // room's floor, every room's floor when the whole structure is picked, or the picked structure's wall or door art.
   async choose(kind: AssetKind, asset: PickedAsset, layerId: string | null, cellSize: number, scale: number) {
     const art = this.art(kind);
     await art.pick(asset);
@@ -209,13 +237,13 @@ export class StructureMode {
     const picked = this.selection.picked;
     const layer = this.editor.map.layers.find((l) => l.id === layerId);
     if (!look || !picked || layer?.kind !== "structure") return;
+    const floored = (roomId: string) => (picked.roomId ? roomId === picked.roomId : !picked.openingId);
     const change = (s: Structure): Structure => {
       if (kind === "walls") return { ...s, wall: look };
       if (kind === "doors") return { ...s, door: look };
       if (kind === "windows") return { ...s, window: look };
-      return { ...s, rooms: s.rooms.map((r) => (r.id === picked.roomId ? { ...r, floor: look } : r)) };
+      return { ...s, rooms: s.rooms.map((r) => (floored(r.id) ? { ...r, floor: look } : r)) };
     };
-    if (kind === "patterns" && !picked.roomId) return;
     const structures = layer.structures.map((s) => (s.id === picked.structureId ? change(s) : s));
     this.editor.run(setStructures(layer.id, structures));
   }
@@ -239,7 +267,7 @@ export class StructureMode {
         return [{ ...s, doors: s.doors.filter(kept), windows: s.windows.filter(kept) }];
       }
       const rooms = s.rooms.filter((r) => r.id !== picked.roomId);
-      return picked.roomId && rooms.length > 0 ? [{ ...s, rooms }] : [];
+      return picked.roomId && rooms.length > 0 ? [withRooms(s, rooms)] : [];
     };
     this.editor.run(setStructures(layerId, structures.flatMap((s) => (s.id === picked.structureId ? change(s) : [s]))));
     this.selection.set(picked.openingId || picked.roomId ? { structureId: picked.structureId, roomId: null, openingId: null } : null);

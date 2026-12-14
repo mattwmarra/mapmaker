@@ -1,5 +1,7 @@
 <script lang="ts">
   import { assetUrl, type AssetKind } from "$lib/assets/library";
+  import PickerWindow from "$lib/assets/PickerWindow.svelte";
+  import { structureTabs } from "$lib/assets/tabs";
   import { setStructures } from "$lib/map/commands";
   import type { Look, Structure } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
@@ -11,17 +13,46 @@
     layerId: string;
     mode: StructureMode;
     selection: StructureSelection;
+    // How big picked art lands, as the asset browser's scale sets it.
+    scale: number;
     // Opens the asset browser on the kind of art to pick.
     onkind: (kind: AssetKind) => void;
     ontool: (tool: StructureTool) => void;
   }
 
-  let { editor, layerId, mode, selection, onkind, ontool }: Props = $props();
+  let { editor, layerId, mode, selection, scale, onkind, ontool }: Props = $props();
+
+  // A pick asked for from the right-click menu opens where the menu entry was clicked, which is where the last pointer
+  // press landed. Kept out of state, so the picker stays put while it is used.
+  let pointer = { x: 0, y: 0 };
+  let opened = $state<{ kind: AssetKind; x: number; y: number } | null>(null);
+  const picker = $derived(opened ?? (mode.picking ? { kind: mode.picking, ...pointer } : null));
+
+  function openPicker(kind: AssetKind, event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    const box = event.currentTarget.getBoundingClientRect();
+    opened = { kind, x: box.left, y: box.bottom + 4 };
+  }
+
+  function closePicker() {
+    opened = null;
+    mode.picking = null;
+  }
+
+  function pickerMessage(kind: AssetKind) {
+    if (kind !== "patterns") return `Pick ${kind === "walls" ? "wall" : kind === "doors" ? "door" : "window"} art.`;
+    return $selection.picked?.roomId ? "Pick a floor for the room." : "Pick a floor for every room.";
+  }
   const structure = $derived.by(() => {
     const layer = $editor.map.layers.find((l) => l.id === layerId);
     const picked = $selection.picked;
     return layer?.kind === "structure" && picked ? layer.structures.find((s) => s.id === picked.structureId) : undefined;
   });
+
+  const pickedFloor = $derived(structure?.rooms.find((r) => r.id === $selection.picked?.roomId)?.floor ?? null);
+
+  function floorAll(floor: Look) {
+    if (structure) change({ ...structure, rooms: structure.rooms.map((r) => ({ ...r, floor })) });
+  }
 
   function change(next: Structure) {
     const layer = editor.map.layers.find((l) => l.id === layerId);
@@ -55,7 +86,10 @@
   {/if}
 {/snippet}
 
-{#if structure}
+<svelte:window onpointerdowncapture={(event) => (pointer = { x: event.clientX, y: event.clientY })} />
+
+<!-- Kept out of the way while rooms are being drawn, and shown once one is picked to work on. -->
+{#if structure && mode.tool !== "room"}
   <!-- Floats over the canvas like Blender's sidebar, so the map stays in view while the structure changes. -->
   <aside class="structure-editor" aria-label="Structure">
     <header>
@@ -65,15 +99,15 @@
     </header>
 
     <div class="art-row">
-      <button class="art" title="Pick wall art in Assets" onclick={() => onkind("walls")}>
+      <button class="art" title="Pick wall art" onclick={(event) => openPicker("walls", event)}>
         <span class="label">Walls</span>
         {@render art(structure.wall, "Plain")}
       </button>
-      <button class="art" title="Pick door art in Assets" onclick={() => onkind("doors")}>
+      <button class="art" title="Pick door art" onclick={(event) => openPicker("doors", event)}>
         <span class="label">Doors</span>
         {@render art(structure.door, "Opening")}
       </button>
-      <button class="art" title="Pick window art in Assets" onclick={() => onkind("windows")}>
+      <button class="art" title="Pick window art" onclick={(event) => openPicker("windows", event)}>
         <span class="label">Windows</span>
         {@render art(structure.window, "Pane")}
       </button>
@@ -98,6 +132,11 @@
         </li>
       {/each}
     </ul>
+    {#if pickedFloor && structure.rooms.length > 1}
+      <button class="wide" title="Give every room the picked room's floor" onclick={() => floorAll(pickedFloor)}>
+        Apply floor to all rooms
+      </button>
+    {/if}
 
     {#if structure.doors.length > 0}
       <h3>Doors</h3>
@@ -147,6 +186,18 @@
       <button onclick={() => ontool("window")}>Add window</button>
     </footer>
   </aside>
+{/if}
+
+{#if picker}
+  {@const kind = picker.kind}
+  <PickerWindow
+    x={picker.x}
+    y={picker.y}
+    tab={structureTabs.find((t) => t.kind === kind)!}
+    message={pickerMessage(kind)}
+    onchoose={(asset) => mode.choose(kind, asset, layerId, $editor.map.cellSize, scale)}
+    onclose={closePicker}
+  />
 {/if}
 
 <style>
@@ -280,6 +331,10 @@
 
   footer {
     margin-top: 4px;
+  }
+
+  .wide {
+    align-self: stretch;
   }
 
   footer button {

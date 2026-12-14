@@ -12,17 +12,20 @@ import {
   type StructureDoor,
   type StructureWindow,
 } from "$lib/map/document";
-import { shapeContains } from "$lib/shapes/shapes";
-import { cutOpenings, type Segment } from "$lib/walls/walls";
+import { shapeContains, withinMap } from "$lib/shapes/shapes";
+import { cutOpenings, samePoint, type Segment } from "$lib/walls/walls";
 
 // How far, in map pixels, a point may sit off a line and still count as on it.
 const ON_LINE = 0.5;
 // Shorter overlaps, in map pixels, are corners touching or rounding left over from clipping, not shared walls.
 const MIN_WALL = 1;
+// The most, in radians, a curve turns at each corner. A drawn ellipse turns under 0.07 at each of its sides.
+const MAX_CURVE_TURN = 0.35;
 
 const start = (s: Segment) => ({ x: s.x1, y: s.y1 });
 const end = (s: Segment) => ({ x: s.x2, y: s.y2 });
-const length = (s: Segment) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const length = (s: Segment) => distance(start(s), end(s));
 
 function piece(s: Segment, from: number, to: number): Segment {
   const dx = s.x2 - s.x1;
@@ -79,23 +82,76 @@ export function wallLines(structure: Structure): Segment[] {
   return [...pieces.values()];
 }
 
+// Whether a stretch of wall lies under an opening that crosses the short sides of a curve: between its ends and no
+// further from it than the curve bulges. One running out from an end, such as the next wall at a corner, is not.
+function underOpening(wall: Segment, opening: Segment) {
+  const span = length(opening);
+  const dx = opening.x2 - opening.x1;
+  const dy = opening.y2 - opening.y1;
+  const at = (p: Point) => ((p.x - opening.x1) * dx + (p.y - opening.y1) * dy) / (span * span);
+  const between = (p: Point) => at(p) > -ON_LINE / span && at(p) < 1 + ON_LINE / span;
+  const inside = (p: Point) => between(p) && distanceToSegment(p, start(opening), end(opening)) <= span / 4;
+  const middle = at(midpoint(wall));
+  return inside(start(wall)) && inside(end(wall)) && middle > 0 && middle < 1;
+}
+
 // The walls as drawn and as they block sight: the wall lines less the openings doors and windows sit in.
 export function wallSegments(structure: Structure): Segment[] {
+  const lines = wallLines(structure);
   const openings = [...structure.doors, ...structure.windows];
-  return wallLines(structure).flatMap((wall) => cutOpenings(start(wall), end(wall), openings));
+  const acrossCurves = openings.filter((o) => !lines.some((wall) => along(wall, o)));
+  return lines
+    .flatMap((wall) => cutOpenings(start(wall), end(wall), openings))
+    .filter((wall) => !acrossCurves.some((o) => underOpening(wall, o)));
 }
 
-// The stretches of wall between two of the structure's rooms, where a door would lead from one to the other.
-export function sharedWalls(structure: Structure): Segment[] {
-  const rooms = structure.rooms.map((room) => edges(room.shape));
-  return rooms.flatMap((a, i) =>
-    rooms.slice(i + 1).flatMap((b) => a.flatMap((edge) => b.flatMap((other) => overlap(edge, other) ?? []))),
-  );
+// A door or window still sits in a wall when both its ends are on one and its middle runs along it, near enough to
+// allow for one across a curve.
+function inWall(opening: Segment, walls: Segment[]) {
+  const near = (p: Point, reach: number) => walls.some((w) => distanceToSegment(p, start(w), end(w)) <= reach);
+  return near(start(opening), ON_LINE) && near(end(opening), ON_LINE) && near(midpoint(opening), length(opening) / 8);
 }
 
-export function sharedEdges(shape: Shape, structure: Structure): Segment[] {
-  const walls = wallLines(structure);
-  return edges(shape).flatMap((edge) => walls.flatMap((wall) => overlap(edge, wall) ?? []));
+// Changing the rooms can take away the walls doors and windows sat in, and a door left standing alone would still block
+// light and export as a portal.
+export function withRooms(structure: Structure, rooms: Room[]): Structure {
+  const walls = wallLines({ ...structure, rooms });
+  const kept = <T extends Segment>(openings: T[]) => openings.filter((o) => inWall(o, walls));
+  return { ...structure, rooms, doors: kept(structure.doors), windows: kept(structure.windows) };
+}
+
+// A room moved or resized point by point. It gives way to the rooms around it, and the doors and windows in its walls
+// go with it, fitted back into its new walls or dropped where there is no longer space. Null when no space is left.
+export function reshapeRoom(
+  structures: Structure[],
+  structureId: string,
+  roomId: string,
+  reshape: (p: Point) => Point,
+  map: MapDocument,
+): Structure[] | null {
+  const structure = structures.find((s) => s.id === structureId)!;
+  const room = structure.rooms.find((r) => r.id === roomId)!;
+  const corner = ([x, y]: [number, number]): [number, number] => {
+    const p = reshape({ x, y });
+    return [p.x, p.y];
+  };
+  const moved = room.shape.map((polygon) => polygon.map((ring) => ring.map(corner)));
+  const others = structures.map((s) => ({ ...s, rooms: s.rooms.filter((r) => r !== room) }));
+  const shape = freeShape(others, withinMap(moved, map));
+  if (shape.length === 0) return null;
+  const rooms = structure.rooms.map((r) => (r === room ? { ...r, shape } : r));
+  const sides = edges(room.shape);
+  const walls = wallLines({ ...structure, rooms });
+  const fit = <T extends Segment>(opening: T): T[] => {
+    if (!inWall(opening, sides)) return [opening];
+    const at = reshape(midpoint(opening));
+    const away = (w: Segment) => distanceToSegment(at, start(w), end(w));
+    const wall = walls.reduce((best, w) => (away(w) < away(best) ? w : best));
+    const fitted = away(wall) <= length(opening) / 8 && openingAlong(walls, wall, at, length(opening), map.cellSize);
+    return fitted ? [{ ...opening, ...fitted }] : [];
+  };
+  const reshaped = { ...structure, doors: structure.doors.flatMap(fit), windows: structure.windows.flatMap(fit) };
+  return structures.map((s) => (s === structure ? withRooms(reshaped, rooms) : s));
 }
 
 // A new room gives way to the rooms already on the layer, so drawing over a structure extends it around its rooms.
@@ -104,10 +160,22 @@ export function freeShape(structures: Structure[], shape: Shape): Shape {
   return rooms.length > 0 ? clipping.difference(shape, ...rooms) : shape;
 }
 
-export function touching(structures: Structure[], shape: Shape) {
-  const found = structures.map((structure) => ({ structure, edges: sharedEdges(shape, structure) }));
-  const touched = found.filter((f) => f.edges.length > 0);
-  return { ids: touched.map((t) => t.structure.id), edges: touched.flatMap((t) => t.edges) };
+// A room a new shape meets, with the stretches of the shape's outline the two share.
+export interface Touch {
+  structure: Structure;
+  room: Room;
+  edges: Segment[];
+}
+
+export function touchedRooms(structures: Structure[], shape: Shape): Touch[] {
+  const outline = edges(shape);
+  return structures.flatMap((structure) =>
+    structure.rooms.flatMap((room) => {
+      const sides = edges(room.shape);
+      const shared = outline.flatMap((edge) => sides.flatMap((side) => overlap(edge, side) ?? []));
+      return shared.length > 0 ? [{ structure, room, edges: shared }] : [];
+    }),
+  );
 }
 
 export function createRoom(shape: Shape, floor: Look | null): Room {
@@ -119,15 +187,14 @@ export function createStructure(room: Room, wall: Look | null, door: Look | null
 }
 
 // One structure from the room and every structure it touches. The first structure's art carries over.
-export function joinRooms(structures: Structure[], ids: string[], room: Room, door: StructureDoor | null): Structure[] {
+export function joinRooms(structures: Structure[], ids: string[], room: Room, doors: StructureDoor[]): Structure[] {
   const joined = structures.filter((s) => ids.includes(s.id));
   const merged: Structure = {
     ...joined[0],
-    rooms: [...joined.flatMap((s) => s.rooms), room],
-    doors: [...joined.flatMap((s) => s.doors), ...(door ? [door] : [])],
+    doors: [...joined.flatMap((s) => s.doors), ...doors],
     windows: joined.flatMap((s) => s.windows),
   };
-  return [...structures.filter((s) => !ids.includes(s.id)), merged];
+  return [...structures.filter((s) => !ids.includes(s.id)), withRooms(merged, [...joined.flatMap((s) => s.rooms), room])];
 }
 
 // Where a door or window goes in the wall: centered as near the point as whole squares along the wall allow, so one in
@@ -141,23 +208,75 @@ export function openingAt(wall: Segment, point: Point, span: number, cellSize: n
   return piece(wall, from / wallLength, (from + span) / wallLength);
 }
 
-export const longest = (segments: Segment[]) => segments.reduce((best, s) => (length(s) > length(best) ? s : best));
+// The corners of the curve a wall is one side of, in order, out to the reach either way: the walls joined end to end
+// with it that turn only a little at each corner, as the sides of a drawn ellipse do and the corners of a room do not.
+function curveThrough(walls: Segment[], wall: Segment, reach: number): Point[] {
+  const used = new Set([wall]);
+  const turn = (a: Point, b: Point, c: Point) => {
+    const heading = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
+    const angle = Math.abs(heading(b, c) - heading(a, b));
+    return Math.min(angle, Math.PI * 2 - angle);
+  };
+  const extend = (points: Point[]) => {
+    for (let run = 0; run < reach; ) {
+      const [before, last] = points.slice(-2);
+      const next = walls.find((w) => !used.has(w) && (samePoint(start(w), last) || samePoint(end(w), last)));
+      if (!next) break;
+      const far = samePoint(start(next), last) ? end(next) : start(next);
+      if (turn(before, last, far) > MAX_CURVE_TURN) break;
+      used.add(next);
+      points.push(far);
+      run += length(next);
+    }
+    return points;
+  };
+  const forward = extend([start(wall), end(wall)]);
+  return extend(forward.toReversed());
+}
+
+// Curves are drawn as many short sides, each too short for a door, so one goes across several of them instead, from one
+// corner of the curve to another, as near the point as fits.
+function openingOnCurve(walls: Segment[], wall: Segment, point: Point, span: number): Segment | null {
+  const corners = curveThrough(walls, wall, span);
+  const distances = corners.map((_, i) => (i === 0 ? 0 : distance(corners[i - 1], corners[i])));
+  const runs = distances.map((_, i) => distances.slice(0, i + 1).reduce((sum, d) => sum + d, 0));
+  const away = (s: Segment) => distanceToSegment(point, start(s), end(s));
+  const sides = corners.slice(1).map((p, i) => ({ x1: corners[i].x, y1: corners[i].y, x2: p.x, y2: p.y }));
+  const nearest = sides.reduce((best, side, i) => (away(side) < away(sides[best]) ? i : best), 0);
+  const aim = runs[nearest] + distances[nearest + 1] / 2;
+  let best: { opening: Segment; off: number } | null = null;
+  for (let i = 0; i < corners.length; i++) {
+    const j = corners.findIndex((p, k) => k > i && distance(corners[i], p) >= span - ON_LINE);
+    if (j === -1) break;
+    const opening = { x1: corners[i].x, y1: corners[i].y, x2: corners[j].x, y2: corners[j].y };
+    const bulge = Math.max(...corners.slice(i + 1, j).map((p) => distanceToSegment(p, corners[i], corners[j])));
+    const off = Math.abs((runs[i] + runs[j]) / 2 - aim);
+    if (bulge <= span / 4 && (!best || off < best.off)) best = { opening, off };
+  }
+  return best?.opening ?? null;
+}
+
+// Where a door or window goes in the wall, or across the curve the wall is part of when the wall alone is too short.
+export function openingAlong(walls: Segment[], wall: Segment, point: Point, span: number, cellSize: number) {
+  return openingAt(wall, point, span, cellSize) ?? openingOnCurve(walls, wall, point, span);
+}
 
 export const midpoint = (s: Segment) => ({ x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 });
 
-function wallNear(structures: Structure[], point: Point, reach: number, walls: (s: Structure) => Segment[]) {
+export function wallAt(structures: Structure[], point: Point, reach: number) {
   for (const structure of structures.toReversed()) {
-    const wall = walls(structure).find((w) => distanceToSegment(point, start(w), end(w)) <= reach);
+    const wall = wallSegments(structure).find((w) => distanceToSegment(point, start(w), end(w)) <= reach);
     if (wall) return { structure, wall };
   }
   return null;
 }
 
-export const wallAt = (structures: Structure[], point: Point, reach: number) =>
-  wallNear(structures, point, reach, wallSegments);
-
-export const sharedWallAt = (structures: Structure[], point: Point, reach: number) =>
-  wallNear(structures, point, reach, sharedWalls);
+// Where a door or window would go in the wall near the point, and the structure whose wall it is.
+export function openingNear(structures: Structure[], point: Point, reach: number, span: number, cellSize: number) {
+  const hit = wallAt(structures, point, reach);
+  const opening = hit && openingAlong(wallSegments(hit.structure), hit.wall, point, span, cellSize);
+  return hit && opening && { structure: hit.structure, opening };
+}
 
 export function openingUnder(structures: Structure[], point: Point, reach: number) {
   for (const structure of structures.toReversed()) {

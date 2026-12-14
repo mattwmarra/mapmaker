@@ -421,14 +421,13 @@
           {layerId}
           mode={structures}
           selection={structureSelection}
+          scale={placeScale}
           onkind={(kind) => (structures.browsing = kind)}
           ontool={chooseStructureTool}
         />
       {/if}
       {#if building && structures.question}
-        <DoorPrompt joining onanswer={(withDoor) => structures.answer(withDoor)} />
-      {:else if building && structures.doorQuestion}
-        <DoorPrompt joining={false} onanswer={(yes) => structures.answerDoor(yes === true)} />
+        <DoorPrompt onanswer={(join) => structures.answer(join)} />
       {/if}
       {#if activeMode === "scatter"}
         <ScatterPreview
