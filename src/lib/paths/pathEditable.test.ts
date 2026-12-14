@@ -11,7 +11,7 @@ const entry = (entries: MenuEntry[], label: string) =>
   entries.find((e): e is MenuItem => e !== "separator" && e.label === label)!;
 
 function path(id: string, points: [number, number][]): Path {
-  return { id, asset: "road.png", points: points.map(([x, y]) => ({ x, y })), width: 20, smooth: false, closed: false, fadeEnds: false };
+  return { id, asset: "road.png", points: points.map(([x, y]) => ({ x, y })), width: 20, smooth: false, closed: false, fadeEnds: false, blocksLight: false };
 }
 
 // A path layer on a map of 100 pixel squares, holding the paths given, bottom first.
@@ -125,6 +125,14 @@ describe("pathEditable", () => {
     editor.run(end.moveTo({ x: 240, y: 170 }, true).command);
 
     expect(paths()[0].points[1]).toEqual({ x: 250, y: 150 });
+  });
+
+  it("makes a path block light from the menu", () => {
+    const { roads, paths } = laid(path("road", [[0, 0], [100, 0]]));
+
+    entry(roads.menu!(["road"]), "Blocks Light").action();
+
+    expect(paths()[0].blocksLight).toBe(true);
   });
 
   it("closes a path from the menu, but not one of two points", () => {

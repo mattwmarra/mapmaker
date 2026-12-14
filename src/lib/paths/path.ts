@@ -122,6 +122,19 @@ export function pathOutline(path: Path): Point[][] {
   return path.closed ? [left, right] : [[...left, ...right.toReversed()]];
 }
 
+// A path blocks light the way a stamp does, from outlines. Its strip bends, and a closed one rings a hole no single
+// outline could leave lit, so it is cut into pieces about a width long, each close enough to convex to cast a clean
+// shadow.
+export function pathPieces(path: Path) {
+  const { left, right } = pathStrip(path);
+  const pieces: Point[][] = [];
+  for (let start = 0; start < left.length - 1; start += SAMPLES_PER_WIDTH) {
+    const end = Math.min(start + SAMPLES_PER_WIDTH, left.length - 1) + 1;
+    pieces.push([...left.slice(start, end), ...right.slice(start, end).toReversed()]);
+  }
+  return pieces;
+}
+
 export function pathCovers(path: Path, point: Point) {
   const line = centerLine(path);
   return line.some((p, i) => i > 0 && distanceToSegment(point, line[i - 1], p) <= path.width / 2);

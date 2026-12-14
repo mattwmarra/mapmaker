@@ -13,7 +13,7 @@ import { createPaintTool, type PaintSettings } from "./paintTool";
 // cover.
 export class PaintMode {
   settings = $state<PaintSettings>({ drawing: "brush", erase: false, softness: 0.5, opacity: 1 });
-  pathSettings = $state<PathSettings>({ width: 1, smooth: true, fadeEnds: true });
+  pathSettings = $state<PathSettings>({ width: 1, smooth: true, fadeEnds: true, blocksLight: false });
   waterSettings = $state<WaterSettings>({ drawing: "brush", erase: false, ...waterPresets[0].style });
   readonly pattern = new ArtPick();
   // Path art runs along a path rather than tiling, so it is picked apart from the pattern.

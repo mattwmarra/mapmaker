@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Path } from "$lib/map/document";
-import { centerLine, pathCovers, pathOutline, pathStrip, repeatLength, spanPoint } from "./path";
+import { centerLine, pathCovers, pathOutline, pathPieces, pathStrip, repeatLength, spanPoint } from "./path";
 
 function road(points: [number, number][], changes: Partial<Path> = {}): Path {
   const at = points.map(([x, y]) => ({ x, y }));
-  return { id: "road", asset: "road.png", points: at, width: 20, smooth: true, closed: false, fadeEnds: false, ...changes };
+  return { id: "road", asset: "road.png", points: at, width: 20, smooth: true, closed: false, fadeEnds: false, blocksLight: false, ...changes };
 }
 
 const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
@@ -122,6 +122,24 @@ describe("pathCovers", () => {
     const path = road([[0, 0], [100, 0], [100, 100], [0, 100]], { smooth: false, closed: true });
 
     expect(pathCovers(path, { x: 0, y: 50 })).toBe(true);
+  });
+});
+
+describe("pathPieces", () => {
+  it("cuts a path into pieces about a width long that meet end to end", () => {
+    const pieces = pathPieces(road([[0, 0], [200, 0]], { smooth: false }));
+
+    expect(pieces).toHaveLength(10);
+    expect(pieces[0]).toContainEqual({ x: 20, y: -10 });
+    expect(pieces[1]).toContainEqual({ x: 20, y: -10 });
+  });
+
+  it("covers a closed path all the way round", () => {
+    const pieces = pathPieces(road([[0, 0], [100, 0], [100, 100], [0, 100]], { smooth: false, closed: true }));
+    const xs = pieces.flat().map((p) => p.x);
+
+    expect(Math.min(...xs)).toBeCloseTo(-10);
+    expect(Math.max(...xs)).toBeCloseTo(110);
   });
 });
 

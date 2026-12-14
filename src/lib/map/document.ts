@@ -197,6 +197,8 @@ export interface Path {
   closed: boolean;
   // An open path fades in and out over its ends, so it blends into the ground instead of stopping square.
   fadeEnds: boolean;
+  // Casts shadows from local lights, like a wall running along it.
+  blocksLight: boolean;
 }
 
 export interface PathLayer extends LayerBase {
@@ -499,6 +501,10 @@ export function parseMap(json: string): MapDocument {
       structure.windows ??= [];
     }
   }
+  // Paths from before they could block light let it through.
+  for (const layer of map.layers)
+    if (layer.kind === "paths")
+      for (const path of layer.paths) path.blocksLight ??= false;
   // And maps from before trace images.
   map.trace ??= null;
   return map;

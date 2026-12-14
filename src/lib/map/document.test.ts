@@ -128,7 +128,7 @@ describe("usedAssets", () => {
     const map = createMap("Crypt", 10, 10);
     const roads = createPathLayer("Roads");
     map.layers.push(roads);
-    const path = (asset: string) => ({ id: asset, asset, points: [], width: 64, smooth: true, closed: false, fadeEnds: false });
+    const path = (asset: string) => ({ id: asset, asset, points: [], width: 64, smooth: true, closed: false, fadeEnds: false, blocksLight: false });
     roads.paths = [path("road.png"), path("river.png")];
 
     expect(usedAssets(map)).toEqual(["road.png", "river.png"]);

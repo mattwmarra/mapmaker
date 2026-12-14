@@ -19,6 +19,7 @@ export interface PathSettings {
   width: number;
   smooth: boolean;
   fadeEnds: boolean;
+  blocksLight: boolean;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -51,7 +52,7 @@ export function createPathTool(
   }
 
   function path(points: Point[], closed: boolean): Path {
-    return { id, asset, points, width: width(), smooth: settings.smooth, closed, fadeEnds: settings.fadeEnds };
+    return { id, asset, points, width: width(), smooth: settings.smooth, closed, fadeEnds: settings.fadeEnds, blocksLight: settings.blocksLight };
   }
 
   // The layer's paths without the one being drawn, which may already be on it as a preview.

@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Rect } from "$lib/edit/box";
 import type { LoopMoment } from "$lib/lighting/animation";
 import { blockingStamps, loadOutlines } from "$lib/lighting/outlines";
-import { isSeen } from "$lib/lighting/seen";
+import { isSeen, pathSolids } from "$lib/lighting/seen";
 import type { MapDocument } from "$lib/map/document";
 import { universalVtt } from "./universalVtt";
 
@@ -98,7 +98,7 @@ export async function exportMap(
   if (settings.format === "uvtt") {
     const stamps = blockingStamps(map);
     const solids = (await loadOutlines(stamps)).filter((outline, i) => isSeen(map, stamps[i], outline));
-    await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings, solids) });
+    await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings, [...solids, ...pathSolids(map)]) });
   } else {
     await invoke("finish_image_export", { path, format: settings.format, quality: settings.quality });
   }

@@ -22,7 +22,7 @@ export function pathEditable(editor: Editor, layerId: string): EditableLayer {
   const reshaped = (ids: string[], change: (path: Path) => Path) =>
     setPaths(layerId, paths().map((p) => (ids.includes(p.id) ? change(p) : p)));
 
-  function toggle(ids: string[], label: string, key: "smooth" | "fadeEnds" | "closed", disabled = false): MenuEntry {
+  function toggle(ids: string[], label: string, key: "smooth" | "fadeEnds" | "closed" | "blocksLight", disabled = false): MenuEntry {
     const on = picked(ids).every((p) => p[key]);
     return { label, checked: on, disabled, action: () => editor.run(reshaped(ids, (p) => ({ ...p, [key]: !on }))) };
   }
@@ -83,7 +83,12 @@ export function pathEditable(editor: Editor, layerId: string): EditableLayer {
     menu(ids) {
       // Closing a path of two points would run it back over itself.
       const tooShort = picked(ids).some((p) => p.points.length < 3);
-      return [toggle(ids, "Smooth", "smooth"), toggle(ids, "Closed", "closed", tooShort), toggle(ids, "Fade Ends", "fadeEnds")];
+      return [
+        toggle(ids, "Smooth", "smooth"),
+        toggle(ids, "Closed", "closed", tooShort),
+        toggle(ids, "Fade Ends", "fadeEnds"),
+        toggle(ids, "Blocks Light", "blocksLight"),
+      ];
     },
   };
 }

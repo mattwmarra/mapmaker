@@ -45,6 +45,15 @@
   >
     Fade ends
   </button>
+  <button
+    class="toggle"
+    class:on={settings.blocksLight}
+    aria-pressed={settings.blocksLight}
+    title="Paths drawn cast shadows from local lights, like a wall along them"
+    onclick={() => (settings.blocksLight = !settings.blocksLight)}
+  >
+    Blocks light
+  </button>
 </div>
 
 <style>

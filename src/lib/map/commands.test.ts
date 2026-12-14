@@ -163,7 +163,7 @@ describe("commands", () => {
     map.layers.push(roads);
     const editor = new Editor(map);
     const points = [{ x: 0, y: 0 }, { x: 256, y: 0 }];
-    const path = { id: newId(), asset: "road.png", points, width: 64, smooth: true, closed: false, fadeEnds: true };
+    const path = { id: newId(), asset: "road.png", points, width: 64, smooth: true, closed: false, fadeEnds: true, blocksLight: false };
 
     editor.run(setPaths(roads.id, [path]));
     expect(pathLayer(editor.map, roads.id).paths).toEqual([path]);

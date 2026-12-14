@@ -3,6 +3,7 @@ import {
   createFloorLayer,
   createMap,
   createPaintLayer,
+  createPathLayer,
   createStampLayer,
   createStructureLayer,
   newId,
@@ -10,7 +11,7 @@ import {
 } from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createStamp } from "$lib/stamps/stamp";
-import { isSeen } from "./seen";
+import { isSeen, pathSolids } from "./seen";
 
 // A 100 px square crate at (500, 500), on a stamp layer with the given layers drawn over it.
 function crateUnder(...above: Layer[]) {
@@ -101,5 +102,56 @@ describe("isSeen", () => {
     crate.opacity = 0.6;
 
     expect(isSeen(map, crate, outline)).toBe(false);
+  });
+});
+
+// A light-blocking wall of a path across the middle of the map, under the layers given.
+function wallUnder(...above: Layer[]) {
+  const map = createMap("Test", 10, 10, 100);
+  const walls = createPathLayer("Walls");
+  walls.paths.push({
+    id: newId(),
+    asset: "wall.png",
+    points: [
+      { x: 100, y: 500 },
+      { x: 900, y: 500 },
+    ],
+    width: 50,
+    smooth: false,
+    closed: false,
+    fadeEnds: false,
+    blocksLight: true,
+  });
+  map.layers = [walls, ...above];
+  return { map, walls };
+}
+
+describe("pathSolids", () => {
+  it("blocks light along a path that blocks it", () => {
+    const { map } = wallUnder();
+
+    expect(pathSolids(map).length).toBeGreaterThan(0);
+  });
+
+  it("lets light through a path that does not block it", () => {
+    const { map, walls } = wallUnder();
+    walls.paths[0].blocksLight = false;
+
+    expect(pathSolids(map)).toEqual([]);
+  });
+
+  it("blocks light only where the path comes out from under a floor", () => {
+    const all = pathSolids(wallUnder().map).length;
+    const covered = pathSolids(wallUnder(paint(0, 600)).map).length;
+
+    expect(covered).toBeGreaterThan(0);
+    expect(covered).toBeLessThan(all);
+  });
+
+  it("lets light through a hidden path layer", () => {
+    const { map, walls } = wallUnder();
+    walls.visible = false;
+
+    expect(pathSolids(map)).toEqual([]);
   });
 });

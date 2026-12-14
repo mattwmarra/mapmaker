@@ -1,5 +1,6 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { Layer, MapDocument, Shape, Stamp } from "$lib/map/document";
+import { pathPieces } from "$lib/paths/path";
 import { shapeBounds, shapeContains } from "$lib/shapes/shapes";
 
 // The same bar a pixel clears to count as solid in an image's outline.
@@ -43,9 +44,26 @@ function cover(layer: Layer, point: Point) {
 // Whether the builder can see enough of a stamp for it to cast a shadow: some part of it shows at least half through its
 // own opacity and whatever is drawn over it. A stamp buried under a floor, or faded almost away, blocks no light.
 export function isSeen(map: MapDocument, stamp: Stamp, outline: Point[]) {
-  const index = map.layers.findIndex((l) => l.kind === "stamps" && l.stamps.includes(stamp));
-  const layer = map.layers[index];
-  const above = map.layers.slice(index + 1);
+  const layer = map.layers.find((l) => l.kind === "stamps" && l.stamps.includes(stamp))!;
+  return outlineShows(map, layer, stamp.opacity, outline);
+}
+
+// The pieces of light-blocking paths the builder can see, so a path running under a floor blocks light only where it
+// comes out.
+export function pathSolids(map: MapDocument) {
+  return map.layers.flatMap((layer) =>
+    layer.kind === "paths" && layer.visible
+      ? layer.paths
+          .filter((p) => p.blocksLight)
+          .flatMap((p) => pathPieces(p))
+          .filter((outline) => outlineShows(map, layer, 1, outline))
+      : [],
+  );
+}
+
+// The same for any outline drawn on a layer at the opacity given.
+function outlineShows(map: MapDocument, layer: Layer, opacity: number, outline: Point[]) {
+  const above = map.layers.slice(map.layers.indexOf(layer) + 1);
   const center = {
     x: outline.reduce((sum, p) => sum + p.x, 0) / outline.length,
     y: outline.reduce((sum, p) => sum + p.y, 0) / outline.length,
@@ -59,6 +77,6 @@ export function isSeen(map: MapDocument, stamp: Stamp, outline: Point[]) {
     }),
   ];
   return samples.some(
-    (point) => above.reduce((shows, l) => shows * (1 - cover(l, point)), stamp.opacity * layer.opacity) >= SEEN,
+    (point) => above.reduce((shows, l) => shows * (1 - cover(l, point)), opacity * layer.opacity) >= SEEN,
   );
 }

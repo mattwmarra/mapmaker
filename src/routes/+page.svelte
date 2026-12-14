@@ -37,6 +37,7 @@
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
+  import PathPanel from "$lib/paths/PathPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
   import { visionHeld } from "$lib/lighting/vision.svelte";
@@ -490,6 +491,8 @@
         <SelectionPanel {editor} {selection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "labels"}
         <LabelPanel {editor} selection={editSelection} {layerId} />
+      {:else if editing && layerId && layerUsable && layerKind === "paths"}
+        <PathPanel {editor} selection={editSelection} {layerId} />
       {/if}
       <GroupPanel
         library={groups}
