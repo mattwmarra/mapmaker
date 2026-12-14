@@ -1,15 +1,23 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { Rect } from "$lib/edit/box";
-import type { MapDocument } from "$lib/map/document";
+import type { Door, MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
 import { wallEdges, type Segment } from "$lib/walls/walls";
+
+// A structure's doors are bare openings until it has door art, so they stand open whatever their setting.
+export function structureDoors(map: MapDocument): Door[] {
+  const doorways = new Set(
+    map.layers.flatMap((l) => (l.kind === "structure" ? l.structures.flatMap((s) => (s.door ? [] : s.doors.map((d) => d.id))) : [])),
+  );
+  return structureSight(map).doors.map((door) => ({ ...door, open: door.open || doorways.has(door.id) }));
+}
 
 // The edges that stop local light: walls that block light, less the openings doors sit in, the walls of structures,
 // and the doors that block light while closed.
 export function lightBlockers(map: MapDocument): Segment[] {
   const structures = structureSight(map);
   const walls = wallEdges(map.walls.filter((w) => w.blocksLight), map.doors);
-  const doors = [...map.doors, ...structures.doors]
+  const doors = [...map.doors, ...structureDoors(map)]
     .filter((d) => d.blocksLight && !d.open)
     .map(({ x1, y1, x2, y2 }) => ({ x1, y1, x2, y2 }));
   return [...walls, ...structures.edges, ...doors];
