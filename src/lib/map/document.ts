@@ -1,4 +1,6 @@
-export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "add" | "darken" | "lighten";
+import type { Trace } from "$lib/trace/trace";
+
+export type BlendMode ="normal" | "multiply" | "screen" | "overlay" | "add" | "darken" | "lighten";
 
 export interface Stamp {
   id: string;
@@ -206,6 +208,7 @@ export interface MapDocument {
   layers: Layer[];
   walls: Wall[];
   doors: Door[];
+  trace: Trace | null;
 }
 
 export function defaultGrid(): Grid {
@@ -283,6 +286,7 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     layers: [createStampLayer("Ground", cellSize)],
     walls: [],
     doors: [],
+    trace: null,
   };
 }
 
@@ -366,5 +370,7 @@ export function parseMap(json: string): MapDocument {
       structure.windows ??= [];
     }
   }
+  // And maps from before trace images.
+  map.trace ??= null;
   return map;
 }

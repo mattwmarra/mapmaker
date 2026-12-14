@@ -400,6 +400,7 @@
     <div class="workspace">
       <MapCanvas bind:this={mapCanvas} {editor} {tool} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
+        {editor}
         mode={activeMode}
         {snapping}
         onmode={chooseMode}
