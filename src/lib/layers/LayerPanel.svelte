@@ -1,17 +1,19 @@
 <script lang="ts">
-  import { addLayer, moveLayer, removeLayer, setAmbient, updateLayer, type LayerProps } from "$lib/map/commands";
+  import { addLayer, moveLayer, removeLayer, updateLayer, type LayerProps } from "$lib/map/commands";
   import {
     createFloorLayer,
     createLightingLayer,
     createPaintLayer,
     createStampLayer,
     createStructureLayer,
-    type BlendMode,
     type Layer,
   } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
-  import NumberField from "$lib/ui/NumberField.svelte";
+  import ContextMenu from "$lib/ui/ContextMenu.svelte";
+  import type { MenuEntry } from "$lib/ui/menu";
+  import LayerControls from "./LayerControls.svelte";
   import LayerIcon from "./LayerIcon.svelte";
+  import LockIcon from "./LockIcon.svelte";
 
   interface Props {
     editor: Editor;
@@ -22,7 +24,6 @@
 
   let { editor, thumbnails, activeLayerId, onactivate }: Props = $props();
 
-  const blendModes: BlendMode[] = ["normal", "multiply", "screen", "overlay", "add", "darken", "lighten"];
   const kindNames: Record<Layer["kind"], string> = {
     stamps: "Stamp layer",
     floor: "Pattern layer",
@@ -34,6 +35,7 @@
   const DRAG_THRESHOLD = 4;
 
   let renamingId = $state<string | null>(null);
+  let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
   let dragFrom = $state<number | null>(null);
   let dropAt = $state<number | null>(null);
   let press: { index: number; startY: number } | null = null;
@@ -59,10 +61,6 @@
     onactivate(layer.id);
   }
 
-  function previewAmbient(color: string) {
-    if (active) editor.preview(setAmbient(active.id, color));
-  }
-
   function remove() {
     const index = activeIndex;
     editor.run(removeLayer(index));
@@ -75,13 +73,18 @@
     if (trimmed && trimmed !== editor.map.layers.find((l) => l.id === id)?.name) update(id, { name: trimmed });
   }
 
-  function previewOpacity(value: number) {
-    if (active) editor.preview(updateLayer(active.id, { opacity: value / 100 }));
-  }
-
-  function commitOpacity(value: number) {
-    previewOpacity(value);
-    editor.commitPreview();
+  // Like Photoshop, right-clicking a layer makes it the active one, so the menu and the controls above act on the same layer.
+  function openMenu(event: MouseEvent, layer: Layer) {
+    event.preventDefault();
+    onactivate(layer.id);
+    const entries: MenuEntry[] = [
+      { label: "Rename", action: () => (renamingId = layer.id) },
+      { label: layer.visible ? "Hide Layer" : "Show Layer", action: () => update(layer.id, { visible: !layer.visible }) },
+      { label: layer.locked ? "Unlock Layer" : "Lock Layer", action: () => update(layer.id, { locked: !layer.locked }) },
+      "separator",
+      { label: "Delete Layer", disabled: editor.map.layers.length <= 1, action: remove },
+    ];
+    menu = { x: event.clientX, y: event.clientY, entries };
   }
 
   // Past the ends of the list, the pointer still targets the nearest end.
@@ -119,57 +122,10 @@
   }
 </script>
 
-{#snippet lockIcon()}
-  <svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1" /><path d="M5 7V5a3 3 0 0 1 6 0v2" /></svg>
-{/snippet}
-
 <section>
   <header>Layers</header>
 
-  <div class="controls">
-    <select
-      value={active?.blendMode ?? "normal"}
-      disabled={!active}
-      onchange={(e) => active && update(active.id, { blendMode: e.currentTarget.value as BlendMode })}
-    >
-      {#each blendModes as mode (mode)}
-        <option value={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>
-      {/each}
-    </select>
-    <span class="label">Opacity:</span>
-    <NumberField
-      value={Math.round((active?.opacity ?? 1) * 100)}
-      min={0}
-      max={100}
-      oninput={previewOpacity}
-      onchange={commitOpacity}
-    />
-  </div>
-
-  <div class="controls">
-    <span class="label">Lock:</span>
-    <button
-      class="icon toggle"
-      class:on={active?.locked}
-      disabled={!active}
-      title={active?.locked ? "Unlock layer" : "Lock layer"}
-      onclick={() => active && update(active.id, { locked: !active.locked })}
-    >
-      {@render lockIcon()}
-    </button>
-    {#if active?.kind === "lighting"}
-      <span class="label ambient" title="The light map's color where no light reaches">Ambient:</span>
-      <input
-        type="color"
-        value={active.ambient}
-        oninput={(e) => previewAmbient(e.currentTarget.value)}
-        onchange={(e) => {
-          previewAmbient(e.currentTarget.value);
-          editor.commitPreview();
-        }}
-      />
-    {/if}
-  </div>
+  <LayerControls {editor} {active} />
 
   <ul>
     {#each rows as { layer, index } (layer.id)}
@@ -179,6 +135,7 @@
         class:dragging={dragFrom === index}
         class:drop-above={dropAt === index && dragFrom !== null && dragFrom < index}
         class:drop-below={dropAt === index && dragFrom !== null && dragFrom > index}
+        oncontextmenu={(e) => openMenu(e, layer)}
       >
         <button
           class="eye"
@@ -221,11 +178,14 @@
           {/if}
           <span class="kind" title={kindNames[layer.kind]}><LayerIcon kind={layer.kind} /></span>
         </button>
-        {#if layer.locked}
-          <button class="icon" title="Unlock layer" onclick={() => update(layer.id, { locked: false })}>
-            {@render lockIcon()}
-          </button>
-        {/if}
+        <button
+          class="icon lock"
+          class:on={layer.locked}
+          title={layer.locked ? "Unlock layer" : "Lock layer"}
+          onclick={() => update(layer.id, { locked: !layer.locked })}
+        >
+          <LockIcon />
+        </button>
       </li>
     {/each}
   </ul>
@@ -252,6 +212,10 @@
   </footer>
 </section>
 
+{#if menu}
+  <ContextMenu {...menu} onclose={() => (menu = null)} />
+{/if}
+
 <style>
   section {
     display: flex;
@@ -266,45 +230,6 @@
     padding: 7px 10px;
     font-weight: 600;
     border-bottom: 1px solid #33363e;
-  }
-
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px 0;
-  }
-
-  .controls:last-of-type {
-    padding-bottom: 6px;
-  }
-
-  .label {
-    opacity: 0.6;
-  }
-
-  .ambient {
-    margin-left: auto;
-  }
-
-  input[type="color"] {
-    width: 40px;
-    height: 24px;
-    padding: 0 2px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
-  }
-
-  select {
-    flex: 1;
-    min-width: 0;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
-    color: inherit;
-    font: inherit;
-    padding: 4px 6px;
   }
 
   button {
@@ -331,9 +256,14 @@
     background: #33363e;
   }
 
-  .toggle.on {
-    background: #3a3e47;
-    color: #d9a441;
+  /* Faint until hovered, so every row offers a lock without the unlocked ones looking locked. */
+  .lock {
+    opacity: 0.25;
+  }
+
+  li:hover .lock,
+  .lock.on {
+    opacity: 1;
   }
 
   svg {
