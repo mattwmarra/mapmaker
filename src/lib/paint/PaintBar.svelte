@@ -19,7 +19,7 @@
 </script>
 
 <div class="paint-bar">
-  <FloorBar bind:settings={paint.settings} tab={texturesTab} patternName={paint.pattern.name} onpattern={(asset) => paint.pattern.pick(asset)} />
+  <FloorBar bind:settings={paint.settings} tab={texturesTab} pattern={paint.pattern} />
   {#if paint.settings.drawing === "brush"}
     <BrushBar {brush} />
   {/if}
