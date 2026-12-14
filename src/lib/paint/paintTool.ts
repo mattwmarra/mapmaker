@@ -7,7 +7,6 @@ import { setPaintMarks } from "$lib/map/commands";
 import { newId, paintLayer, type Look, type PaintMark, type Shape } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
-import { withinMap } from "$lib/shapes/shapes";
 
 export interface PaintSettings extends FloorSettings {
   // In squares.
@@ -37,13 +36,11 @@ export function createPaintTool(
     const painter = createShapePainter(editor, () => {
       const before = marks();
       const id = newId();
-      // A stroke that starts off the map covers nothing until it reaches it.
-      return (stroke) => setPaintMarks(layerId, stroke.length > 0 ? [...before, mark(id, stroke)] : before);
+      return (stroke) => setPaintMarks(layerId, [...before, mark(id, stroke)]);
     });
     return createBrushTool(editor, brush, painter);
   }
-  return createShapeTool(editor, settings.drawing, snapToGrid, (shape) => {
-    const covered = withinMap(shape, editor.map);
-    if (covered.length > 0) editor.run(setPaintMarks(layerId, [...marks(), mark(newId(), covered)]));
-  });
+  return createShapeTool(editor, settings.drawing, snapToGrid, (shape) =>
+    editor.run(setPaintMarks(layerId, [...marks(), mark(newId(), shape)])),
+  );
 }

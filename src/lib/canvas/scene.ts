@@ -41,6 +41,16 @@ interface LayerView {
   filter: AlphaFilter;
   // Lighting layers only: the light map's base color, under every light.
   ambient?: Graphics;
+  // Paint layers only: the map's outline, which the layer shows through.
+  frame?: Graphics;
+}
+
+// Marks keep their whole shape, since blurring a shape cut at the map's edge would fade it along the frame. The layer is
+// cut at the frame instead, crisply.
+function clipToMap(view: LayerView, map: MapDocument) {
+  view.frame ??= view.container.addChild(new Graphics());
+  view.frame.clear().rect(0, 0, map.width, map.height).fill(0xffffff);
+  view.container.mask = view.frame;
 }
 
 function applyStamp(sprite: Sprite, stamp: Stamp) {
@@ -104,7 +114,10 @@ export class MapScene {
       applyLayer(view, layer);
       if (layer.kind === "stamps") this.syncStamps(view.container, layer, liveItems);
       else if (layer.kind === "floor") this.syncFloors(view.container, layer, liveItems);
-      else if (layer.kind === "paint") this.syncPaint(view.container, layer, liveItems, map.cellSize);
+      else if (layer.kind === "paint") {
+        this.syncPaint(view.container, layer, liveItems, map.cellSize);
+        clipToMap(view, map);
+      }
       else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
       else this.syncLights(view, layer, liveItems);
     });

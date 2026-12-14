@@ -45,7 +45,7 @@ export function createFloorTool(
   if (settings.drawing === "brush") {
     const painter = createShapePainter(editor, () => {
       const before = floorLayer(editor.map, layerId).areas;
-      return (stroke) => setFloorAreas(layerId, change(before, stroke));
+      return (stroke) => setFloorAreas(layerId, change(before, withinMap(stroke, editor.map)));
     });
     return createBrushTool(editor, brush, painter);
   }

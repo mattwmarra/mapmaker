@@ -3,7 +3,7 @@ import type { Point } from "$lib/canvas/viewport";
 import type { Command } from "$lib/map/commands";
 import type { Shape } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { capsuleShape, withinMap } from "$lib/shapes/shapes";
+import { capsuleShape } from "$lib/shapes/shapes";
 import type { BrushPainter } from "./brushTool";
 
 // Paints the ground a stroke covers as one shape. start runs as the stroke begins and returns what the stroke so far
@@ -24,7 +24,7 @@ export function createShapePainter(editor: Editor, start: () => (stroke: Shape) 
       const reach = capsuleShape(lastDab ?? at, at, radius);
       lastDab = at;
       stroke = stroke.length > 0 ? clipping.union(stroke, reach) : reach;
-      editor.preview(change(withinMap(stroke, editor.map)));
+      editor.preview(change(stroke));
     },
     end() {
       editor.commitPreview();
