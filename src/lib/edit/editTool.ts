@@ -166,7 +166,10 @@ export function createEditTool(
       context.overlay.addChild(outlines, gizmo, label);
       unsubscribe = [
         editor.subscribe(() => {
-          selection.retain(new Set(layer().stamps.map((s) => s.id)));
+          // Opening another map tells this tool before the page swaps it for one on the new map's layers.
+          const current = editor.map.layers.find((l) => l.id === layerId);
+          if (current?.kind !== "stamps") return;
+          selection.retain(new Set(current.stamps.map((s) => s.id)));
           draw();
         }),
         selection.subscribe(draw),
