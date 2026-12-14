@@ -2,7 +2,10 @@ import {
   AlphaFilter,
   Assets,
   Container,
+  DarkenBlend,
   Graphics,
+  LightenBlend,
+  OverlayBlend,
   Rectangle,
   Sprite,
   Texture,
@@ -38,6 +41,10 @@ import type { Point } from "./viewport";
 // Pixi draws these through a back-buffer shader that already blends the layer's stamps as one group.
 const ADVANCED_BLEND_MODES = new Set<BlendMode>(["overlay", "darken", "lighten"]);
 
+// A lighting layer's lights carry their own add and multiply blends, which would split Pixi's grouping, so its light map
+// is flattened first and blended against the map below by one of these.
+const blendFilters = { overlay: new OverlayBlend(), darken: new DarkenBlend(), lighten: new LightenBlend() };
+
 interface LayerView {
   container: Container;
   filter: AlphaFilter;
@@ -67,7 +74,13 @@ function applyStamp(sprite: Sprite, stamp: Stamp) {
 // so overlapping stamps on a faded or multiplied layer do not show through or darken each other.
 function applyLayer({ container, filter }: LayerView, layer: Layer) {
   container.visible = layer.visible;
-  if (ADVANCED_BLEND_MODES.has(layer.blendMode)) {
+  if (layer.kind === "lighting" && ADVANCED_BLEND_MODES.has(layer.blendMode)) {
+    filter.alpha = layer.opacity;
+    filter.blendMode = "normal";
+    container.filters = [filter, blendFilters[layer.blendMode as keyof typeof blendFilters]];
+    container.blendMode = "normal";
+    container.alpha = 1;
+  } else if (ADVANCED_BLEND_MODES.has(layer.blendMode)) {
     container.filters = [];
     container.blendMode = layer.blendMode;
     container.alpha = layer.opacity;
