@@ -1,4 +1,4 @@
-import { message } from "@tauri-apps/plugin-dialog";
+import { message } from "$lib/ui/dialogs";
 import { findLibraryAssets, type AssetKind, type Category, type LibraryAsset } from "./library";
 import { addRecent, loadRecent, recentFirst, saveRecent, type AssetSort, type Recent } from "./recent";
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { message, save } from "@tauri-apps/plugin-dialog";
+  import { message, save } from "$lib/ui/dialogs";
   import { onMount } from "svelte";
   import type { MapDocument } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";

@@ -1,4 +1,4 @@
-import { message } from "@tauri-apps/plugin-dialog";
+import { message } from "$lib/ui/dialogs";
 import { Assets, type Texture } from "pixi.js";
 import { assetUrl, importAsset } from "./library";
 import type { Pick } from "./pick";

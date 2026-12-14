@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "$lib/ui/dialogs";
 import { parseMap } from "./document";
 import type { Editor } from "./editor";
 import { confirmDiscard } from "./file";

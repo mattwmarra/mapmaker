@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { open } from "@tauri-apps/plugin-dialog";
+  import { open } from "$lib/ui/dialogs";
   import { onMount } from "svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { addLibrarySource, librarySources, removeLibrarySource, type Source } from "./library";

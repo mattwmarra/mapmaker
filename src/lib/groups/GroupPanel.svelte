@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ask } from "@tauri-apps/plugin-dialog";
+  import { ask } from "$lib/ui/dialogs";
   import { SvelteSet } from "svelte/reactivity";
   import { librarySources, thumbnailUrl } from "$lib/assets/library";
   import { selectAssets } from "$lib/assets/multiSelect";

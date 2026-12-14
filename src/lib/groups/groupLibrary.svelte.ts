@@ -1,4 +1,4 @@
-import { message } from "@tauri-apps/plugin-dialog";
+import { message } from "$lib/ui/dialogs";
 import { createGroup, loadGroups, moveGroup, saveGroups, subtree, type AssetGroup, type DropPlace } from "./groups";
 
 export class GroupLibrary {

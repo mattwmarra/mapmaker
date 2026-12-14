@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
+import { ask, message, open, save } from "$lib/ui/dialogs";
 import { parseMap, usedAssets } from "./document";
 import type { Editor } from "./editor";
 import { recentMaps } from "./recentMaps.svelte";
