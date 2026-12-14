@@ -44,6 +44,8 @@ export class StructureMode {
   // Why the last room drawn came out other than asked, such as a wall too short for its door.
   notice = $state<string | null>(null);
   readonly floor = new ArtPick();
+  // The Floor tool's own pattern, so painting a grass yard leaves the next room's floor alone.
+  readonly ground = new ArtPick();
   readonly wall = new ArtPick();
   readonly door = new ArtPick();
   readonly window = new ArtPick();
@@ -95,7 +97,8 @@ export class StructureMode {
   art(kind: AssetKind) {
     if (kind === "walls") return this.wall;
     if (kind === "windows") return this.window;
-    return kind === "doors" ? this.door : this.floor;
+    if (kind === "doors") return this.door;
+    return this.tool === "floor" ? this.ground : this.floor;
   }
 
   // Sight walls belong to the map, so they are the one tool that works with no layer.
@@ -111,7 +114,7 @@ export class StructureMode {
     const onmenu = (point: Point, reach: number) => this.menu(layerId, point, reach, art);
     switch (this.tool) {
       case "floor":
-        return createFloorTool(editor, layerId, brush, this.floorSettings, this.floor.look(cellSize, scale), snapToGrid);
+        return createFloorTool(editor, layerId, brush, this.floorSettings, this.ground.look(cellSize, scale), snapToGrid);
       case "room": {
         const floor = this.floor.look(cellSize, scale);
         const looks = { floor, wall: this.wall.look(cellSize, scale), door, window, doorSpan };
@@ -222,7 +225,7 @@ export class StructureMode {
   }
 
   // A pick sets what the next room or structure gets, and changes whatever is selected that it applies to: a picked
-  // room's floor, or the picked structure's wall or door art.
+  // room's floor, every room's floor when the whole structure is picked, or the picked structure's wall or door art.
   async choose(kind: AssetKind, asset: PickedAsset, layerId: string | null, cellSize: number, scale: number) {
     const art = this.art(kind);
     await art.pick(asset);
@@ -230,13 +233,13 @@ export class StructureMode {
     const picked = this.selection.picked;
     const layer = this.editor.map.layers.find((l) => l.id === layerId);
     if (!look || !picked || layer?.kind !== "structure") return;
+    const floored = (roomId: string) => (picked.roomId ? roomId === picked.roomId : !picked.openingId);
     const change = (s: Structure): Structure => {
       if (kind === "walls") return { ...s, wall: look };
       if (kind === "doors") return { ...s, door: look };
       if (kind === "windows") return { ...s, window: look };
-      return { ...s, rooms: s.rooms.map((r) => (r.id === picked.roomId ? { ...r, floor: look } : r)) };
+      return { ...s, rooms: s.rooms.map((r) => (floored(r.id) ? { ...r, floor: look } : r)) };
     };
-    if (kind === "patterns" && !picked.roomId) return;
     const structures = layer.structures.map((s) => (s.id === picked.structureId ? change(s) : s));
     this.editor.run(setStructures(layer.id, structures));
   }

@@ -23,6 +23,12 @@
     return layer?.kind === "structure" && picked ? layer.structures.find((s) => s.id === picked.structureId) : undefined;
   });
 
+  const pickedFloor = $derived(structure?.rooms.find((r) => r.id === $selection.picked?.roomId)?.floor ?? null);
+
+  function floorAll(floor: Look) {
+    if (structure) change({ ...structure, rooms: structure.rooms.map((r) => ({ ...r, floor })) });
+  }
+
   function change(next: Structure) {
     const layer = editor.map.layers.find((l) => l.id === layerId);
     if (layer?.kind !== "structure") return;
@@ -98,6 +104,11 @@
         </li>
       {/each}
     </ul>
+    {#if pickedFloor && structure.rooms.length > 1}
+      <button class="wide" title="Give every room the picked room's floor" onclick={() => floorAll(pickedFloor)}>
+        Apply floor to all rooms
+      </button>
+    {/if}
 
     {#if structure.doors.length > 0}
       <h3>Doors</h3>
@@ -280,6 +291,10 @@
 
   footer {
     margin-top: 4px;
+  }
+
+  .wide {
+    align-self: stretch;
   }
 
   footer button {
