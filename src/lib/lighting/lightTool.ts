@@ -12,7 +12,7 @@ import { visionCheck, VisionView } from "./vision.svelte";
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
 const HANDLE_SIZE = 8;
-const HANDLE_REACH = 10;
+export const HANDLE_REACH = 10;
 // A press that moves less than this, in screen pixels, places a light of the default size.
 const CLICK_SLOP = 6;
 const DEFAULT_REACH_SQUARES = 3;
