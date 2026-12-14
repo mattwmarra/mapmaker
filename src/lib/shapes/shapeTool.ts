@@ -1,14 +1,15 @@
-import { Graphics } from "pixi.js";
+import { Graphics, Text } from "pixi.js";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import type { Shape } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { ellipseShape, polygonShape, rectangleShape, squared, type ShapeKind } from "./shapes";
+import { ellipseShape, polygonShape, rectangleShape, sizeLabel, squared, type ShapeKind } from "./shapes";
 
 const ACCENT = 0xd9a441;
-// Screen pixels, converted to map pixels at draw time so the outline stays the same size at any zoom.
+// Screen pixels, converted to map pixels at draw time so the outline and size stay the same size at any zoom.
 const LINE_WIDTH = 2;
 const HANDLE_SIZE = 8;
+const READOUT_OFFSET = 14;
 const REACH = 10;
 const DOUBLE_CLICK_MS = 400;
 // Screen pixels between lasso points, so a slow drag doesn't pile up thousands of them.
@@ -25,6 +26,10 @@ export function createShapeTool(
   onshape: (shape: Shape) => void,
 ): CanvasTool {
   const outline = new Graphics();
+  const readout = new Text({
+    text: "",
+    style: { fill: 0xffffff, fontFamily: "system-ui, sans-serif", fontSize: 12, stroke: { color: 0x1b1d22, width: 3 } },
+  });
   let context: CanvasContext;
   let drag: { from: Point; to: Point; square: boolean } | null = null;
   let draft: Point[] | null = null;
@@ -47,6 +52,17 @@ export function createShapeTool(
     return kind === "ellipse" ? ellipseShape(drag.from, to) : rectangleShape(drag.from, to);
   }
 
+  // A dragged shape is measured across and down, and a polygon along the side being drawn.
+  function measure() {
+    const cell = editor.map.cellSize;
+    if (drag && dragged()) {
+      const to = drag.square ? squared(drag.from, drag.to) : drag.to;
+      return { at: to, text: sizeLabel([Math.abs(to.x - drag.from.x), Math.abs(to.y - drag.from.y)], cell) };
+    }
+    if (draft && cursor) return { at: cursor, text: sizeLabel([distance(draft[draft.length - 1], cursor)], cell) };
+    return null;
+  }
+
   function draw() {
     outline.clear();
     const shape = dragged() ?? (draft && cursor ? polygonShape([...draft, cursor]) : lasso && polygonShape(lasso));
@@ -61,6 +77,12 @@ export function createShapeTool(
       outline.rect(draft[0].x - size / 2, draft[0].y - size / 2, size, size);
       outline.fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
     }
+    const size = measure();
+    readout.visible = size !== null;
+    if (!size) return;
+    readout.text = size.text;
+    readout.scale.set(px());
+    readout.position.set(size.at.x + READOUT_OFFSET * px(), size.at.y + READOUT_OFFSET * px());
   }
 
   function finishPolygon(points: Point[]) {
@@ -103,7 +125,7 @@ export function createShapeTool(
   return {
     attach(canvas) {
       context = canvas;
-      context.overlay.addChild(outline);
+      context.overlay.addChild(outline, readout);
       context.setCursor("crosshair");
       window.addEventListener("keydown", onKeyDown, true);
     },
@@ -111,6 +133,7 @@ export function createShapeTool(
       window.removeEventListener("keydown", onKeyDown, true);
       context.setCursor("");
       outline.destroy();
+      readout.destroy();
     },
     down(point, event) {
       if (kind === "polygon") return addPoint(point);

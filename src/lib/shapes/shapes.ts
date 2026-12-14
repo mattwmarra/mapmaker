@@ -6,6 +6,7 @@ export type ShapeKind = "rectangle" | "ellipse" | "polygon" | "lasso";
 
 // Enough points that the flat edges of a curve stay under a map pixel deep at brush and room sizes.
 const CURVE_POINTS = 96;
+const FEET_PER_SQUARE = 5;
 
 const pair = (p: Point): [number, number] => [p.x, p.y];
 
@@ -67,6 +68,13 @@ export function shapeContains(shape: Shape, point: Point) {
     }
   }
   return crossings % 2 === 1;
+}
+
+// Sizes in map pixels, read out in squares and in feet at the usual five feet a square, such as "6 × 4 sq (30 × 20 ft)".
+export function sizeLabel(sizes: number[], cellSize: number) {
+  const tenths = (n: number) => Math.round(n * 10) / 10;
+  const squares = sizes.map((size) => tenths(size / cellSize));
+  return `${squares.join(" × ")} sq (${squares.map((n) => tenths(n * FEET_PER_SQUARE)).join(" × ")} ft)`;
 }
 
 // Squares and circles come from the same drag, with the shorter side stretched to match the longer.

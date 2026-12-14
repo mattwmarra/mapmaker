@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMap } from "$lib/map/document";
-import { capsuleShape, ellipseShape, rectangleShape, shapeBounds, squared, withinMap } from "./shapes";
+import { capsuleShape, ellipseShape, rectangleShape, shapeBounds, sizeLabel, squared, withinMap } from "./shapes";
 
 describe("withinMap", () => {
   it("trims a shape at the map's edge", () => {
@@ -51,5 +51,15 @@ describe("capsuleShape", () => {
 describe("squared", () => {
   it("stretches the shorter side of the drag to match the longer one", () => {
     expect(squared({ x: 10, y: 10 }, { x: -30, y: 20 })).toEqual({ x: -30, y: 50 });
+  });
+});
+
+describe("sizeLabel", () => {
+  it("reads a size out in squares and feet", () => {
+    expect(sizeLabel([600, 400], 100)).toBe("6 × 4 sq (30 × 20 ft)");
+  });
+
+  it("rounds a length off the grid to a tenth of a square", () => {
+    expect(sizeLabel([141.42], 100)).toBe("1.4 sq (7 ft)");
   });
 });
