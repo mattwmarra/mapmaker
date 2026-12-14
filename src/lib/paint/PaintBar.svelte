@@ -3,6 +3,7 @@
   import type { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import FloorBar from "$lib/floors/FloorBar.svelte";
+  import PathBar from "$lib/paths/PathBar.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { PaintMode } from "./paintMode.svelte";
 
@@ -11,17 +12,42 @@
     brush: Brush;
     // Softness and opacity only mean something on a paint layer; floor layers fill crisply.
     soft: boolean;
+    // Paths go on a path layer of their own, so choosing between paths and textures moves to a layer of that kind.
+    drawingPaths: boolean;
+    ondrawpaths: (paths: boolean) => void;
   }
 
-  let { paint, brush, soft }: Props = $props();
+  let { paint, brush, soft, drawingPaths, ondrawpaths }: Props = $props();
 
   const setOpacity = (percent: number) => (paint.settings.opacity = percent / 100);
 </script>
 
 <div class="paint-bar">
-  <FloorBar bind:settings={paint.settings} tab={texturesTab} pattern={paint.pattern} />
-  {#if paint.settings.drawing === "brush"}
-    <BrushBar {brush} />
+  <div class="group">
+    <button
+      class:on={!drawingPaths}
+      aria-pressed={!drawingPaths}
+      title="Paint textures across areas of a texture or paint layer"
+      onclick={() => ondrawpaths(false)}
+    >
+      Texture
+    </button>
+    <button
+      class:on={drawingPaths}
+      aria-pressed={drawingPaths}
+      title="Draw roads, rivers, fences and the like along a curve on a path layer"
+      onclick={() => ondrawpaths(true)}
+    >
+      Path
+    </button>
+  </div>
+  {#if drawingPaths}
+    <PathBar bind:settings={paint.pathSettings} art={paint.pathArt} />
+  {:else}
+    <FloorBar bind:settings={paint.settings} tab={texturesTab} pattern={paint.pattern} />
+    {#if paint.settings.drawing === "brush"}
+      <BrushBar {brush} />
+    {/if}
   {/if}
   {#if soft}
     <div class="field" title="How far edges fade out">
@@ -49,6 +75,31 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+
+  .group {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    box-sizing: border-box;
+  }
+
+  .group button {
+    height: 100%;
+    padding: 0 8px;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .group button.on {
+    background: #d9a441;
+    color: #1b1d22;
   }
 
   .field {

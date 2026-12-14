@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Category, LibraryAsset } from "./library";
-import { assetTabs, floorsTab, inTab, objectsTab, texturesTab } from "./tabs";
+import { assetTabs, floorsTab, inTab, objectsTab, pathsTab, texturesTab } from "./tabs";
 
 const labels = (tabs: { label: string }[]) => tabs.map((t) => t.label);
 
@@ -13,6 +13,10 @@ describe("assetTabs", () => {
 
   it("offers textures, terrain included, while painting", () => {
     expect(assetTabs("paint", "room", "patterns")).toEqual([texturesTab]);
+  });
+
+  it("offers path art while drawing paths", () => {
+    expect(assetTabs("paint", "room", "patterns", true)).toEqual([pathsTab]);
   });
 
   it("offers the art each structure tool uses", () => {
