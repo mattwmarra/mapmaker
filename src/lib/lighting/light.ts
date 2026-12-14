@@ -39,10 +39,30 @@ export function lightBounds(light: Light, area: Rect): Rect {
   return { x: light.x1 - reach, y: light.y1 - reach, width: reach * 2, height: reach * 2 };
 }
 
-// Whether a click lands on a light's source, or anywhere along a line or gradient, so a click elsewhere inside a light
-// adds another, the way torches overlap. Reach is in map pixels.
-export function lightNear(light: Light, point: Point, reach: number) {
+// How far a point is from where a light shines from: its source, or the nearest point along a line or gradient.
+export function distanceFromSource(light: Light, point: Point) {
   const start = lightStart(light);
-  if (light.shape === "line" || light.shape === "gradient") return distanceToSegment(point, start, lightEnd(light)) <= reach;
-  return Math.hypot(point.x - start.x, point.y - start.y) <= reach;
+  if (light.shape === "line" || light.shape === "gradient") return distanceToSegment(point, start, lightEnd(light));
+  return Math.hypot(point.x - start.x, point.y - start.y);
+}
+
+// Whether a click lands in a light: anywhere it shines, or within reach of its source, so a light too small to hit stays
+// clickable. A gradient lights the whole map, so only its line counts. Reach is in map pixels.
+export function lightCovers(light: Light, point: Point, reach: number) {
+  const distance = distanceFromSource(light, point);
+  if (distance <= reach) return true;
+  switch (light.shape) {
+    case "gradient":
+      return false;
+    case "line":
+      return distance <= light.width;
+    case "circle":
+      return distance <= lightReach(light);
+    case "cone": {
+      if (distance > lightReach(light)) return false;
+      const facing = Math.atan2(light.y2 - light.y1, light.x2 - light.x1);
+      const turn = Math.atan2(point.y - light.y1, point.x - light.x1) - facing;
+      return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= ((light.spread / 2) * Math.PI) / 180;
+    }
+  }
 }

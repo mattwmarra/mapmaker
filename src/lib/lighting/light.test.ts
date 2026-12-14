@@ -3,7 +3,7 @@ import {
   createLight,
   defaultLightSettings,
   lightBounds,
-  lightNear,
+  lightCovers,
   shadowChange,
   type LightSettings,
 } from "./light";
@@ -11,21 +11,34 @@ import {
 const lightFrom = (changes: Partial<LightSettings>, to = { x: 200, y: 100 }) =>
   createLight({ ...defaultLightSettings(), ...changes }, { x: 100, y: 100 }, to);
 
-describe("lightNear", () => {
-  it("picks a circle or cone at its source, not out in its light", () => {
-    for (const shape of ["circle", "cone"] as const) {
-      const light = lightFrom({ shape });
-      expect(lightNear(light, { x: 105, y: 95 }, 10)).toBe(true);
-      expect(lightNear(light, { x: 150, y: 100 }, 10)).toBe(false);
-    }
+describe("lightCovers", () => {
+  it("picks a circle anywhere within its reach", () => {
+    const light = lightFrom({ shape: "circle" });
+    expect(lightCovers(light, { x: 60, y: 140 }, 10)).toBe(true);
+    expect(lightCovers(light, { x: 220, y: 100 }, 10)).toBe(false);
   });
 
-  it("picks a line or gradient anywhere along it", () => {
-    for (const shape of ["line", "gradient"] as const) {
-      const light = lightFrom({ shape, width: 50 });
-      expect(lightNear(light, { x: 150, y: 108 }, 10)).toBe(true);
-      expect(lightNear(light, { x: 150, y: 130 }, 10)).toBe(false);
-    }
+  it("picks a cone only inside its spread", () => {
+    const light = lightFrom({ shape: "cone", spread: 45 });
+    expect(lightCovers(light, { x: 180, y: 110 }, 10)).toBe(true);
+    expect(lightCovers(light, { x: 60, y: 100 }, 10)).toBe(false);
+  });
+
+  it("picks a light at its source even when it reaches no further", () => {
+    const light = lightFrom({ shape: "circle" }, { x: 100, y: 100 });
+    expect(lightCovers(light, { x: 105, y: 95 }, 10)).toBe(true);
+  });
+
+  it("picks a line across its width", () => {
+    const light = lightFrom({ shape: "line", width: 50 });
+    expect(lightCovers(light, { x: 150, y: 140 }, 10)).toBe(true);
+    expect(lightCovers(light, { x: 150, y: 160 }, 10)).toBe(false);
+  });
+
+  it("picks a gradient only along its line, since it lights everything", () => {
+    const light = lightFrom({ shape: "gradient", width: 50 });
+    expect(lightCovers(light, { x: 150, y: 108 }, 10)).toBe(true);
+    expect(lightCovers(light, { x: 150, y: 130 }, 10)).toBe(false);
   });
 });
 

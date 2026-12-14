@@ -6,7 +6,7 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
-import { createLight, lightEnd, lightNear, lightReach, lightStart, type LightSettings } from "./light";
+import { createLight, distanceFromSource, lightCovers, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
 import { visionCheck, VisionView } from "./vision.svelte";
 
 const ACCENT = 0xd9a441;
@@ -101,8 +101,13 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
   }
 
   // Searches from the top, so the light drawn last is the one you get.
+  // Where lights overlap, the click goes to the one shining from nearest it, so each torch in a row can still be picked.
   function lightAt(point: Point) {
-    return layer().lights.findLast((l) => lightNear(l, point, HANDLE_REACH * px())) ?? null;
+    const covering = layer().lights.filter((l) => lightCovers(l, point, HANDLE_REACH * px()));
+    return covering.reduce<Light | null>(
+      (nearest, l) => (!nearest || distanceFromSource(l, point) <= distanceFromSource(nearest, point) ? l : nearest),
+      null,
+    );
   }
 
   function draw() {
@@ -195,14 +200,15 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       outlines.destroy();
       vision.destroy();
     },
-    down(point) {
+    down(point, event) {
       const handle = handleAt(point);
       const light = selected();
       if (handle && light) {
         gesture = { kind: "handle", handle, original: { ...light } };
         return;
       }
-      const hit = lightAt(point);
+      // Alt draws a new light even inside another.
+      const hit = event.altKey ? null : lightAt(point);
       if (hit) {
         selection.set([hit.id]);
         gesture = { kind: "move", from: point, original: { ...hit } };
@@ -212,11 +218,11 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       selection.set([]);
       gesture = { kind: "create", from: point, light: created };
     },
-    move(point) {
+    move(point, event) {
       pointer = point;
       showVision();
       if (!gesture) {
-        context.setCursor(handleAt(point) ? "pointer" : lightAt(point) ? "move" : "crosshair");
+        context.setCursor(handleAt(point) ? "pointer" : !event.altKey && lightAt(point) ? "move" : "crosshair");
         return;
       }
       switch (gesture.kind) {
