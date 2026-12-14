@@ -8,7 +8,7 @@
   let root: HTMLElement;
 
   const entries = $derived(
-    modes.map((m) => ({ label: m.label, shortcutId: `mode.${m.id}`, checked: m.id === mode, action: () => onmode(m.id) })),
+    modes.map((m) => ({ label: `${m.label} Mode`, shortcutId: `mode.${m.id}`, checked: m.id === mode, action: () => onmode(m.id) })),
   );
 
   function onWindowPointerDown(event: PointerEvent) {
@@ -20,7 +20,7 @@
 
 <div class="mode-selector" bind:this={root}>
   <Menu
-    label={modes.find((m) => m.id === mode)?.label ?? ""}
+    label={`${modes.find((m) => m.id === mode)?.label} Mode`}
     {entries}
     {open}
     dropdown

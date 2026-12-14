@@ -212,13 +212,17 @@
       ...Object.values(map),
       ...Object.values(selectionKeys),
       groupAssets,
-      ...modeActions({
-        mode: () => mode,
-        previous: () => previousMode,
-        choose: chooseMode,
-        borrow: borrowMode,
-        giveBack: giveBackMode,
-      }),
+      ...modeActions(
+        {
+          mode: () => mode,
+          active: () => activeMode,
+          previous: () => previousMode,
+          choose: chooseMode,
+          borrow: borrowMode,
+          giveBack: giveBackMode,
+        },
+        {},
+      ),
       ...gridActions(() => snapping, (on) => (snapping = on)),
       ...brushActions(brush),
       ...editActions({
