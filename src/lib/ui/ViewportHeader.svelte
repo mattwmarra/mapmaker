@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { Editor } from "$lib/map/editor";
+  import TraceMenu from "$lib/trace/TraceMenu.svelte";
   import { sightLines } from "$lib/walls/sightLines.svelte";
   import ModeSelector from "./ModeSelector.svelte";
   import type { Mode } from "./modes";
 
   interface Props {
+    editor: Editor;
     mode: Mode;
     snapping: boolean;
     onmode: (mode: Mode) => void;
@@ -13,7 +16,7 @@
     children?: Snippet;
   }
 
-  let { mode, snapping, onmode, onsnapping, children }: Props = $props();
+  let { editor, mode, snapping, onmode, onsnapping, children }: Props = $props();
 </script>
 
 <!-- Floats over the canvas like Blender's viewport header. -->
@@ -46,6 +49,7 @@
       <path d="M6 3 8.5 1" />
     </svg>
   </button>
+  <TraceMenu {editor} />
   {@render children?.()}
 </div>
 
