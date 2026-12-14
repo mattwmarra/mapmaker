@@ -19,7 +19,7 @@
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
   import { Clipboard } from "$lib/edit/clipboard.svelte";
   import { Selection } from "$lib/edit/selection";
-  import { selectionActions } from "$lib/edit/editActions";
+  import { editActions, selectionActions } from "$lib/edit/editActions";
   import { clipboardMenu, flipItems } from "$lib/edit/edits";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
   import { groupAssetsAction } from "$lib/groups/groupActions";
@@ -49,6 +49,7 @@
   import { Orientation } from "$lib/stamps/orientation";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
   import PlaceHint from "$lib/stamps/PlaceHint.svelte";
+  import { stampActions } from "$lib/stamps/stampActions";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
@@ -56,7 +57,6 @@
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { pickedFrom } from "$lib/structures/structureSelection";
   import type { MenuEntry } from "$lib/ui/menu";
-  import { editKey, placeStampKey } from "$lib/ui/editKeys";
   import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
@@ -204,6 +204,15 @@
       ...modeActions(() => mode === "edit", toggleEdit),
       ...gridActions(() => snapping, (on) => (snapping = on)),
       ...brushActions(brush),
+      ...editActions({
+        editor,
+        clipboard,
+        layer: () => editable,
+        selection: () => editingSelection,
+        snap: () => snapping,
+        cursor: () => mapCanvas?.cursor() ?? null,
+      }),
+      ...stampActions(orientation),
     ]);
   });
 
@@ -380,22 +389,8 @@
     }
   }
 
-  function isTyping(event: KeyboardEvent) {
-    return event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-  }
-
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
-    if (!creatingMap && !exporting && !isTyping(event)) {
-      const cursor = mapCanvas?.cursor() ?? null;
-      const used = editable
-        ? editKey(event, { editor, layer: editable, selection: editingSelection, clipboard, snap: snapping, cursor })
-        : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
-      if (used) {
-        event.preventDefault();
-        return;
-      }
-    }
     hotkeys.keydown(event, scopes);
   }
 
