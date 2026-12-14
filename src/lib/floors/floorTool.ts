@@ -6,9 +6,10 @@ import { floorLayer, type FloorArea, type Look, type Shape } from "$lib/map/docu
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
 import { withinMap, type ShapeKind } from "$lib/shapes/shapes";
-import { eraseFloor, paintFloor } from "./paint";
+import { createFillTool } from "./fillTool";
+import { eraseFloor, fillRegion, paintFloor } from "./paint";
 
-export type FloorDrawing = "brush" | ShapeKind;
+export type FloorDrawing = "brush" | ShapeKind | "fill";
 
 export const floorDrawings: { id: FloorDrawing; label: string; title: string }[] = [
   { id: "brush", label: "Brush", title: "Paint freehand. [ and ] shrink and grow the brush." },
@@ -20,6 +21,7 @@ export const floorDrawings: { id: FloorDrawing; label: string; title: string }[]
     title: "Click to add points. Double-click, Enter or clicking the first point finishes, Esc cancels.",
   },
   { id: "lasso", label: "Lasso", title: "Drag around the area to fill. Letting go closes it." },
+  { id: "fill", label: "Fill", title: "Click to fill the patch of floor, or the bare ground, under the cursor." },
 ];
 
 // What the next stroke or shape does to the floor.
@@ -48,6 +50,12 @@ export function createFloorTool(
       return (stroke) => setFloorAreas(layerId, change(before, withinMap(stroke, editor.map)));
     });
     return createBrushTool(editor, brush, painter);
+  }
+  if (settings.drawing === "fill") {
+    return createFillTool((point) => {
+      const areas = floorLayer(editor.map, layerId).areas;
+      editor.run(setFloorAreas(layerId, change(areas, fillRegion(areas, editor.map, point))));
+    });
   }
   return createShapeTool(editor, settings.drawing, snapToGrid, (shape) => {
     const areas = change(floorLayer(editor.map, layerId).areas, withinMap(shape, editor.map));

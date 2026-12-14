@@ -49,18 +49,24 @@ export function shapeBounds(shape: Shape) {
   return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
 }
 
+export const mapShape = (map: MapDocument) => rectangleShape({ x: 0, y: 0 }, { x: map.width, y: map.height });
+
 // Paint past the map's edge would never show in an export.
 export function withinMap(shape: Shape, map: MapDocument): Shape {
-  const { width: w, height: h } = map;
-  return clipping.intersection(shape, [
-    [
-      [0, 0],
-      [w, 0],
-      [w, h],
-      [0, h],
-      [0, 0],
-    ],
-  ]);
+  return clipping.intersection(shape, mapShape(map));
+}
+
+// Even-odd over every ring, so a point in a shape's hole is outside it.
+export function shapeContains(shape: Shape, point: Point) {
+  let crossings = 0;
+  for (const ring of shape.flat()) {
+    for (let i = 1; i < ring.length; i++) {
+      const [x1, y1] = ring[i - 1];
+      const [x2, y2] = ring[i];
+      if (y1 > point.y !== y2 > point.y && point.x < x1 + ((point.y - y1) / (y2 - y1)) * (x2 - x1)) crossings++;
+    }
+  }
+  return crossings % 2 === 1;
 }
 
 // Squares and circles come from the same drag, with the shorter side stretched to match the longer.

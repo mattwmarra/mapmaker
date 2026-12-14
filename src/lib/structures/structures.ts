@@ -12,6 +12,7 @@ import {
   type StructureDoor,
   type StructureWindow,
 } from "$lib/map/document";
+import { shapeContains } from "$lib/shapes/shapes";
 import { cutOpenings, type Segment } from "$lib/walls/walls";
 
 // How far, in map pixels, a point may sit off a line and still count as on it.
@@ -168,22 +169,9 @@ export function openingUnder(structures: Structure[], point: Point, reach: numbe
   return null;
 }
 
-// Even-odd over every ring, so a point in a room's hole is outside it.
-function inside(shape: Shape, point: Point) {
-  let crossings = 0;
-  for (const ring of shape.flat()) {
-    for (let i = 1; i < ring.length; i++) {
-      const [x1, y1] = ring[i - 1];
-      const [x2, y2] = ring[i];
-      if (y1 > point.y !== y2 > point.y && point.x < x1 + ((point.y - y1) / (y2 - y1)) * (x2 - x1)) crossings++;
-    }
-  }
-  return crossings % 2 === 1;
-}
-
 export function roomAt(structures: Structure[], point: Point) {
   for (const structure of structures) {
-    const room = structure.rooms.find((r) => inside(r.shape, point));
+    const room = structure.rooms.find((r) => shapeContains(r.shape, point));
     if (room) return { structure, room };
   }
   return null;

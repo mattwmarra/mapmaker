@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMap, type FloorArea, type Shape } from "$lib/map/document";
-import { polygonShape, rectangleShape, withinMap } from "$lib/shapes/shapes";
-import { eraseFloor, paintFloor } from "./paint";
+import { polygonShape, rectangleShape, shapeBounds, withinMap } from "$lib/shapes/shapes";
+import { eraseFloor, fillRegion, paintFloor } from "./paint";
 
 const wood = { asset: "wood", scale: 1 };
 const stone = { asset: "stone", scale: 1 };
@@ -85,5 +85,28 @@ describe("eraseFloor", () => {
     const areas: FloorArea[] = paintFloor([], square(0, 0, 100), wood);
 
     expect(eraseFloor(areas, square(-10, -10, 200))).toEqual([]);
+  });
+});
+
+describe("fillRegion", () => {
+  const map = createMap("Test", 10, 10, 100);
+
+  it("fills the bare ground around the floor up to its edges", () => {
+    const areas = paintFloor([], square(200, 200, 300), wood);
+
+    expect(area(fillRegion(areas, map, { x: 50, y: 50 }))).toBe(1_000_000 - 90_000);
+  });
+
+  it("fills only the side of a split floor that was clicked", () => {
+    const band = rectangleShape({ x: 0, y: 400 }, { x: 1000, y: 500 });
+    const areas = paintFloor([], band, wood);
+
+    expect(shapeBounds(fillRegion(areas, map, { x: 50, y: 50 }))).toEqual({ minX: 0, minY: 0, maxX: 1000, maxY: 400 });
+  });
+
+  it("takes the patch of floor under the click", () => {
+    const areas = paintFloor(paintFloor([], square(0, 0, 100), wood), square(500, 500, 100), wood);
+
+    expect(area(fillRegion(areas, map, { x: 550, y: 550 }))).toBe(10_000);
   });
 });
