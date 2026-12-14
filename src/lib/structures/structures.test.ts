@@ -14,6 +14,7 @@ import {
   touching,
   wallLines,
   wallSegments,
+  withRooms,
 } from "./structures";
 
 const box = (x: number, y: number, width: number, height: number) =>
@@ -112,6 +113,26 @@ describe("joinRooms", () => {
     const joined = joinRooms([left, right], [left.id, right.id], createRoom(box(100, 0, 100, 100), null), null);
 
     expect(joined[0].windows.map((w) => w.id)).toEqual(["west", "east"]);
+  });
+});
+
+describe("withRooms", () => {
+  it("drops the doors and windows of a room that is gone", () => {
+    const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
+    structure.doors = [{ id: "east", x1: 200, y1: 25, x2: 200, y2: 75, open: false }];
+    structure.windows = [{ id: "north", x1: 125, y1: 0, x2: 175, y2: 0 }];
+
+    const changed = withRooms(structure, [structure.rooms[0]]);
+
+    expect(changed.doors).toEqual([]);
+    expect(changed.windows).toEqual([]);
+  });
+
+  it("keeps a door in a wall the remaining room still has", () => {
+    const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
+    structure.doors = [{ id: "between", x1: 100, y1: 25, x2: 100, y2: 75, open: false }];
+
+    expect(withRooms(structure, [structure.rooms[0]]).doors).toHaveLength(1);
   });
 });
 

@@ -93,6 +93,21 @@ export function sharedWalls(structure: Structure): Segment[] {
   );
 }
 
+// A door or window still sits in a wall when both its ends are on one and its middle runs along it.
+function inWall(opening: Segment, walls: Segment[]) {
+  const near = (p: Point, reach: number) => walls.some((w) => distanceToSegment(p, start(w), end(w)) <= reach);
+  const middle = start(piece(opening, 0.5, 0.5));
+  return [start(opening), middle, end(opening)].every((p) => near(p, ON_LINE));
+}
+
+// Changing the rooms can take away the walls doors and windows sat in, and a door left standing alone would still block
+// light and export as a portal.
+export function withRooms(structure: Structure, rooms: Room[]): Structure {
+  const walls = wallLines({ ...structure, rooms });
+  const kept = <T extends Segment>(openings: T[]) => openings.filter((o) => inWall(o, walls));
+  return { ...structure, rooms, doors: kept(structure.doors), windows: kept(structure.windows) };
+}
+
 export function sharedEdges(shape: Shape, structure: Structure): Segment[] {
   const walls = wallLines(structure);
   return edges(shape).flatMap((edge) => walls.flatMap((wall) => overlap(edge, wall) ?? []));

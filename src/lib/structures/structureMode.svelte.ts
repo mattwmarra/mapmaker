@@ -14,7 +14,7 @@ import type { MenuEntry } from "$lib/ui/menu";
 import type { WallSettings } from "$lib/walls/walls";
 import { createWallTool } from "$lib/walls/wallTool";
 import { StructureSelection } from "./structureSelection";
-import { joinRooms, longest, midpoint, openingAt, openingUnder, roomAt, sharedWallAt, wallAt } from "./structures";
+import { joinRooms, longest, midpoint, openingAt, openingUnder, roomAt, sharedWallAt, wallAt, withRooms } from "./structures";
 import {
   createCalloutTool,
   createOpeningTool,
@@ -239,7 +239,7 @@ export class StructureMode {
         return [{ ...s, doors: s.doors.filter(kept), windows: s.windows.filter(kept) }];
       }
       const rooms = s.rooms.filter((r) => r.id !== picked.roomId);
-      return picked.roomId && rooms.length > 0 ? [{ ...s, rooms }] : [];
+      return picked.roomId && rooms.length > 0 ? [withRooms(s, rooms)] : [];
     };
     this.editor.run(setStructures(layerId, structures.flatMap((s) => (s.id === picked.structureId ? change(s) : [s]))));
     this.selection.set(picked.openingId || picked.roomId ? { structureId: picked.structureId, roomId: null, openingId: null } : null);
