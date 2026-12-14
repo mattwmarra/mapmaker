@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { updateStamps, type StampProps } from "$lib/map/commands";
+  import { loadOutlines } from "$lib/lighting/outlines";
+  import { addWalls, updateStamps, type StampProps } from "$lib/map/commands";
   import type { Editor } from "$lib/map/editor";
   import NumberField from "$lib/ui/NumberField.svelte";
+  import { outlineWalls } from "$lib/walls/walls";
   import { selectedStamps, type Selection } from "./selection";
   import { mirrored } from "./transform";
 
@@ -28,6 +30,10 @@
   function commit(change: Partial<StampProps>) {
     editor.preview(changesFor(change));
     editor.commitPreview();
+  }
+
+  async function traceSightWalls() {
+    editor.run(addWalls(outlineWalls(await loadOutlines(stamps.filter((s) => s.blocksLight)))));
   }
 
   const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
@@ -85,6 +91,16 @@
       <input type="checkbox" checked={stamps.every((s) => s.blocksLight)} onchange={(e) => commit({ blocksLight: e.currentTarget.checked })} />
       <span>Blocks light</span>
     </label>
+    <div class="row">
+      <button
+        class="wide"
+        onclick={traceSightWalls}
+        disabled={!stamps.some((s) => s.blocksLight)}
+        title="Adds a wall around the outline of each stamp that blocks light, to edit in Structure mode"
+      >
+        Trace sight wall
+      </button>
+    </div>
   </section>
 {/if}
 

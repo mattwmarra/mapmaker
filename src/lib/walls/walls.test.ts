@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMap, newId } from "$lib/map/document";
-import { cleanWallPoints, isClosed, snapWallPoint, wallEdges, wallOrDoorAt } from "./walls";
+import { cleanWallPoints, isClosed, outlineWalls, snapWallPoint, wallEdges, wallOrDoorAt } from "./walls";
 
 function mapWithWalls() {
   const map = createMap("Test", 10, 10, 100);
@@ -83,5 +83,17 @@ describe("isClosed", () => {
     const open = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
     expect(isClosed({ id: "a", points: open, blocksLight: true })).toBe(false);
     expect(isClosed({ id: "a", points: [...open, { x: 0, y: 0 }], blocksLight: true })).toBe(true);
+  });
+});
+
+describe("outlineWalls", () => {
+  it("closes a wall around each outline that has an area, letting light through", () => {
+    const triangle = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }];
+
+    const walls = outlineWalls([triangle, []]);
+
+    expect(walls).toHaveLength(1);
+    expect(isClosed(walls[0])).toBe(true);
+    expect(walls[0].blocksLight).toBe(false);
   });
 });
