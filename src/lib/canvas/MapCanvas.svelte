@@ -65,7 +65,7 @@
   $effect(() => {
     if (!ready || !tool) return;
     const active = tool;
-    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor) });
+    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor), toScreen });
     return () => {
       active.detach();
       host.style.cursor = "";
@@ -101,6 +101,12 @@
     return screenToWorld(view, { x: hover.x - rect.left, y: hover.y - rect.top });
   }
 
+  function toScreen(point: Point): Point {
+    const rect = host.getBoundingClientRect();
+    const zoom = world.scale.x;
+    return { x: rect.left + world.position.x + point.x * zoom, y: rect.top + world.position.y + point.y * zoom };
+  }
+
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view, the tool overlay
   // and the trace image are set aside for the render, so the image holds only what the map itself shows. Lights hold
   // steady unless the render is a moment in an animation.
@@ -109,6 +115,7 @@
     scale: number,
     withGrid: boolean,
     withLighting: boolean,
+    withGmOnly: boolean,
     moment: LoopMoment | null = null,
   ) {
     await scene.texturesLoaded();
@@ -124,6 +131,7 @@
     trace.sprite.visible = false;
     grid.mesh.visible = withGrid && gridShown;
     scene.showLighting(withLighting);
+    scene.showGmOnly(withGmOnly);
     const texture = app.renderer.generateTexture({
       target: world,
       frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),
@@ -137,6 +145,7 @@
     trace.sprite.visible = traceShown;
     scene.showLighting(true);
     scene.animateLights(null);
+    scene.showGmOnly(true);
     const { pixels, width } = app.renderer.extract.pixels(texture);
     texture.destroy(true);
     return { pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength), width };
@@ -195,7 +204,7 @@
       requestFrame();
     }
 
-    function mapPoint(event: PointerEvent | WheelEvent): Point {
+    function mapPoint(event: MouseEvent): Point {
       const rect = host.getBoundingClientRect();
       return screenToWorld(view, { x: event.clientX - rect.left, y: event.clientY - rect.top });
     }
@@ -325,6 +334,7 @@
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
+    host.addEventListener("dblclick", (event) => tool?.doubleClick?.(mapPoint(event)));
     host.addEventListener("pointerleave", () => {
       hover = null;
       tool?.leave();

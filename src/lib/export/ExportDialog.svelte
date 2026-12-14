@@ -43,6 +43,7 @@
   const animated = $derived(settings.format === "webm");
   const tooLarge = $derived((settings.format === "webp" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT);
   const notes = $derived(exportNotes(map, settings));
+  const hasGmOnly = $derived(map.layers.some((l) => l.kind === "labels" && l.gmOnly));
 
   // A video starts at a size that plays smoothly; a larger one can still be chosen, with a warning.
   function chooseFormat(format: ExportFormat) {
@@ -155,6 +156,12 @@
       <label class="row" title="Lets a virtual tabletop with dynamic lighting cast the lights itself">
         <span>Include lights in file</span>
         <input type="checkbox" bind:checked={settings.includeLights} disabled={progress !== null} />
+      </label>
+    {/if}
+    {#if hasGmOnly}
+      <label class="row" title="GM-only layers hold notes for the game master, so they are usually left out">
+        <span>Include GM-only layers</span>
+        <input type="checkbox" bind:checked={settings.gmOnlyLayers} disabled={progress !== null} />
       </label>
     {/if}
     {#if notes.length > 0}

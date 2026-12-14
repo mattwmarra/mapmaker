@@ -204,7 +204,34 @@ export interface PathLayer extends LayerBase {
   paths: Path[];
 }
 
-export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | PathLayer | StructureLayer;
+
+export type LabelFont = "serif" | "fantasy" | "handwritten" | "plain";
+
+// Text on the map, such as a room number or a place name. Its point is the middle of its left edge, center or right
+// edge, by how it is aligned, and its size is the font size in map pixels.
+export interface Label {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  rotation: number;
+  font: LabelFont;
+  color: string;
+  // Traced around every letter, in map pixels, so the text reads over any part of the map. A width of 0 leaves none.
+  outline: { color: string; width: number };
+  align: "left" | "center" | "right";
+}
+
+// A GM-only layer holds notes for the game master, which an image export leaves out unless asked to keep them.
+export interface LabelLayer extends LayerBase {
+  kind: "labels";
+  gmOnly: boolean;
+  labels: Label[];
+}
+
+
+export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | PathLayer | StructureLayer | LabelLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -300,6 +327,20 @@ export function createStructureLayer(name: string): StructureLayer {
   };
 }
 
+export function createLabelLayer(name: string): LabelLayer {
+  return {
+    id: newId(),
+    kind: "labels",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    gmOnly: false,
+    labels: [],
+  };
+}
+
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
   return {
     version: 1,
@@ -352,6 +393,12 @@ export function structureLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function labelLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "labels") throw new Error(`No label layer with id ${id}`);
+  return layer;
+}
+
 function layerAssets(layer: Layer): string[] {
   switch (layer.kind) {
     case "stamps":
@@ -367,6 +414,7 @@ function layerAssets(layer: Layer): string[] {
         .flatMap((s) => [s.wall, s.door, s.window, ...s.rooms.map((room) => room.floor)])
         .flatMap((look) => (look ? [look.asset] : []));
     case "lighting":
+    case "labels":
       return [];
   }
 }

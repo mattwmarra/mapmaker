@@ -21,6 +21,7 @@
     paths: "path",
     structure: "structure",
     lighting: "lighting",
+    labels: "label",
   };
 
   // Clicks on the map do nothing while the tool is off, so this says why and offers the one click that turns it back on.

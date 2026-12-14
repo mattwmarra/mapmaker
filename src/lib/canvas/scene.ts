@@ -13,6 +13,7 @@ import {
 } from "pixi.js";
 import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
+import { LabelView } from "$lib/labels/labelView";
 import { lightBrightness, type LoopMoment } from "$lib/lighting/animation";
 import { lightBlockers } from "$lib/lighting/blockers";
 import { assetHull, blockingStamps } from "$lib/lighting/outlines";
@@ -29,6 +30,7 @@ import type {
   BlendMode,
   FloorArea,
   FloorLayer,
+  LabelLayer,
   Layer,
   LightingLayer,
   Look,
@@ -114,6 +116,7 @@ export class MapScene {
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
   private paths = new Map<string, PathView>();
+  private labels = new Map<string, LabelView>();
   // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
   private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
@@ -147,6 +150,7 @@ export class MapScene {
       }
       else if (layer.kind === "paths") this.syncPaths(view.container, layer, liveItems);
       else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
+      else if (layer.kind === "labels") this.syncLabels(view.container, layer, liveItems);
       else this.syncLights(view, layer, liveItems);
     });
     this.fitLightMaps(map);
@@ -180,6 +184,11 @@ export class MapScene {
       if (liveItems.has(id)) continue;
       structure.destroy();
       this.structures.delete(id);
+    }
+    for (const [id, label] of this.labels) {
+      if (liveItems.has(id)) continue;
+      label.destroy();
+      this.labels.delete(id);
     }
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
@@ -306,6 +315,25 @@ export class MapScene {
     });
   }
 
+  private syncLabels(container: Container, layer: LabelLayer, live: Set<string>) {
+    layer.labels.forEach((label, index) => {
+      live.add(label.id);
+      let view = this.labels.get(label.id);
+      if (!view) {
+        view = new LabelView();
+        this.labels.set(label.id, view);
+      }
+      if (view.text.parent !== container) container.addChild(view.text);
+      view.text.zIndex = index;
+      view.draw(label);
+    });
+  }
+
+  // The size of a label's text as drawn, which only the renderer can measure. Null for a label not drawn yet.
+  labelSize(id: string) {
+    return this.labels.get(id)?.size() ?? null;
+  }
+
   private syncLights(view: LayerView, layer: LightingLayer, live: Set<string>) {
     if (!view.ambient) {
       view.ambient = new Graphics({ zIndex: -1 });
@@ -366,6 +394,14 @@ export class MapScene {
     for (const layer of this.lastMap?.layers ?? []) {
       const view = this.layers.get(layer.id);
       if (layer.kind === "lighting" && view) view.container.visible = shown && layer.visible;
+    }
+  }
+
+  // And can leave out GM-only layers, which hold notes for the game master rather than the map the players see.
+  showGmOnly(shown: boolean) {
+    for (const layer of this.lastMap?.layers ?? []) {
+      const view = this.layers.get(layer.id);
+      if (layer.kind === "labels" && layer.gmOnly && view) view.container.visible = shown && layer.visible;
     }
   }
 

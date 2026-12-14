@@ -21,6 +21,8 @@
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
+  import LabelEditor from "$lib/labels/LabelEditor.svelte";
+  import LabelPanel from "$lib/labels/LabelPanel.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import { animationPreview } from "$lib/lighting/animationPreview.svelte";
@@ -246,7 +248,7 @@
     if (m === "light") return ["lighting"];
     if (m === "paint") return ["floor", "paint", "paths"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
-    if (m === "edit") return ["stamps", "floor", "paint", "paths", "structure", "lighting"];
+    if (m === "edit") return ["stamps", "floor", "paint", "paths", "structure", "lighting", "labels"];
     return ["stamps"];
   }
 
@@ -272,12 +274,15 @@
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
     const next = kind ? layerMode(kind, mode === "edit" ? modeBeforeEdit : mode) : mode;
     if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
-    if (mode === "edit") modeBeforeEdit = next;
+    if (next === "edit" && mode !== "edit") modeBeforeEdit = mode;
+    if (mode === "edit" && next !== "edit") modeBeforeEdit = next;
     else mode = next;
   }
 
   // Pattern, paint and path layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
+  // Labels have no mode of their own, so they open Edit mode.
   function layerMode(kind: Layer["kind"], current: Mode): Mode {
+    if (kind === "labels") return "edit";
     if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
     const paintingFloors = current === "structure" && structures.tool === "floor";
     if (kind === "paint" || kind === "paths" || (kind === "floor" && !paintingFloors)) return "paint";
@@ -460,6 +465,7 @@
       {#if building && structures.question}
         <DoorPrompt onanswer={(join) => structures.answer(join)} />
       {/if}
+      <LabelEditor />
       {#if activeMode === "scatter"}
         <ScatterPreview
           {editor}
@@ -478,6 +484,8 @@
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "stamps"}
         <SelectionPanel {editor} {selection} {layerId} />
+      {:else if editing && layerId && layerUsable && layerKind === "labels"}
+        <LabelPanel {editor} selection={editSelection} {layerId} />
       {/if}
       <GroupPanel
         library={groups}

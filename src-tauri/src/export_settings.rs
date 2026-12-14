@@ -26,6 +26,9 @@ pub struct ExportSettings {
     grid: bool,
     bake_lighting: bool,
     include_lights: bool,
+    // Settings saved before GM-only layers existed leave them out, like a first export does.
+    #[serde(default)]
+    gm_only_layers: bool,
     // Animated WebM only. Settings saved before it existed start from the dialog's defaults.
     #[serde(default = "default_loop_seconds")]
     loop_seconds: u32,
@@ -95,6 +98,7 @@ mod tests {
             include_lights: true,
             loop_seconds: 6,
             fps: 30,
+            gm_only_layers: true,
         };
         LastExport::load(path.clone()).replace(settings).unwrap();
 
@@ -102,6 +106,7 @@ mod tests {
         assert!(matches!(loaded.format, ExportFormat::Uvtt));
         assert_eq!(loaded.pixels_per_square, 100);
         assert!(!loaded.bake_lighting);
+        assert!(loaded.gm_only_layers);
     }
 
     #[test]
@@ -138,5 +143,14 @@ mod tests {
 
         assert!(matches!(settings.format, ExportFormat::Webm));
         assert_eq!((settings.loop_seconds, settings.fps), (8, 15));
+    }
+
+    #[test]
+    fn settings_saved_before_gm_only_layers_leave_them_out() {
+        let json = r#"{"format":"png","pixelsPerSquare":140,"quality":90,"grid":false,"bakeLighting":true,"includeLights":true}"#;
+
+        let settings: ExportSettings = serde_json::from_str(json).unwrap();
+
+        assert!(!settings.gm_only_layers);
     }
 }

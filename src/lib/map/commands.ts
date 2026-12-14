@@ -191,14 +191,14 @@ export function updateDropShadow(layerId: string, changes: Partial<DropShadow>):
 }
 
 // Stamps and lights are both kept in stacking order on their layer, so the same edits work for either.
-function addItems<T>(list: (map: MapDocument) => T[], items: T[]): Command {
+export function addItems<T>(list: (map: MapDocument) => T[], items: T[]): Command {
   return {
     apply: (map) => list(map).push(...items),
     revert: (map) => list(map).splice(-items.length),
   };
 }
 
-function removeItems<T extends { id: string }>(list: (map: MapDocument) => T[], itemIds: string[]): Command {
+export function removeItems<T extends { id: string }>(list: (map: MapDocument) => T[], itemIds: string[]): Command {
   const ids = new Set(itemIds);
   let removed: { index: number; item: T }[];
   return {
@@ -238,7 +238,7 @@ function restackItems<T extends { id: string }>(list: (map: MapDocument) => T[],
   };
 }
 
-function updateItems<T extends { id: string }>(list: (map: MapDocument) => T[], changes: Map<string, Partial<T>>): Command {
+export function updateItems<T extends { id: string }>(list: (map: MapDocument) => T[], changes: Map<string, Partial<T>>): Command {
   let previous: Map<string, Partial<T>>;
   return {
     apply: (map) => {

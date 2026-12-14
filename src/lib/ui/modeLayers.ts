@@ -1,6 +1,7 @@
 import { addLayer } from "$lib/map/commands";
 import {
   createFloorLayer,
+  createLabelLayer,
   createLightingLayer,
   createPaintLayer,
   createPathLayer,
@@ -11,8 +12,9 @@ import {
 import type { Editor } from "$lib/map/editor";
 
 // How high each kind of layer sits in a map built from the ground up: textures, then the roads and rivers running over
-// them, then the walls standing on them, then the props standing in the rooms, then light over everything.
-const depth: Record<Layer["kind"], number> = { floor: 0, paint: 0, paths: 1, structure: 2, stamps: 3, lighting: 4 };
+// them, then the walls standing on them, then the props standing in the rooms, then light over everything, and labels
+// above the light so lighting never dims them.
+const depth: Record<Layer["kind"], number> = { floor: 0, paint: 0, paths: 1, structure: 2, stamps: 3, lighting: 4, labels: 5 };
 
 function newLayer(kind: Layer["kind"], cellSize: number): Layer {
   switch (kind) {
@@ -28,6 +30,8 @@ function newLayer(kind: Layer["kind"], cellSize: number): Layer {
       return createStampLayer("Objects", cellSize);
     case "lighting":
       return createLightingLayer("Lighting");
+    case "labels":
+      return createLabelLayer("Labels");
   }
 }
 

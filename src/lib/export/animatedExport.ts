@@ -30,7 +30,7 @@ export async function exportAnimation(
   try {
     for (let index = 0; index < frames; index++) {
       const moment = { time: index / settings.fps, loop: settings.loopSeconds };
-      for (const tile of tiles) await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, true, moment));
+      for (const tile of tiles) await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, true, settings.gmOnlyLayers, moment));
       await invoke("add_animation_frame");
       if (signal.aborted) {
         await invoke("cancel_animated_export");

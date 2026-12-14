@@ -2,6 +2,7 @@
   import { addLayer, moveLayer, removeLayer, updateLayer, type LayerProps } from "$lib/map/commands";
   import {
     createFloorLayer,
+    createLabelLayer,
     createLightingLayer,
     createPaintLayer,
     createPathLayer,
@@ -32,6 +33,7 @@
     paths: "Path layer",
     structure: "Structure layer",
     lighting: "Lighting layer",
+    labels: "Label layer",
   };
 
   const DRAG_THRESHOLD = 4;
@@ -193,6 +195,9 @@
           {:else}
             <span class="name">{layer.name}</span>
           {/if}
+          {#if layer.kind === "labels" && layer.gmOnly}
+            <span class="gm" title="Left out of exported images">GM</span>
+          {/if}
           <span class="kind" title={kindNames[layer.kind]}><LayerIcon kind={layer.kind} /></span>
         </button>
         <button
@@ -225,6 +230,9 @@
     </button>
     <button class="icon" onclick={() => add(createLightingLayer("Lighting"))} title="New lighting layer">
       <LayerIcon kind="lighting" />
+    </button>
+    <button class="icon" onclick={() => add(createLabelLayer("Labels"))} title="New label layer">
+      <LayerIcon kind="labels" />
     </button>
     <button class="icon" onclick={remove} disabled={$editor.map.layers.length <= 1 || !active} title="Delete layer">
       <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
@@ -383,6 +391,16 @@
     display: grid;
     flex: none;
     opacity: 0.55;
+  }
+
+  .gm {
+    flex: none;
+    padding: 0 3px;
+    border: 1px solid #d9a441;
+    border-radius: 3px;
+    color: #d9a441;
+    font-size: 10px;
+    font-weight: 600;
   }
 
   .name {
