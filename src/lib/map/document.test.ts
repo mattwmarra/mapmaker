@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createLight, defaultLightSettings } from "$lib/lighting/light";
 import { createStamp } from "$lib/stamps/stamp";
 import {
   createLightingLayer,
@@ -7,6 +8,7 @@ import {
   createStampLayer,
   parseMap,
   usedAssets,
+  type Light,
   type LightingLayer,
   type Stamp,
   type StampLayer,
@@ -62,6 +64,18 @@ describe("parseMap", () => {
 
     expect((parsed.layers[1] as LightingLayer).lights[0].global).toBe(true);
     expect([parsed.walls[0].blocksLight, parsed.doors[0].blocksLight]).toEqual([true, true]);
+  });
+
+  it("holds lights from before flicker and pulse steady", () => {
+    const map = createMap("Crypt", 20, 15);
+    const older: Partial<Light> = createLight(defaultLightSettings(), { x: 0, y: 0 }, { x: 100, y: 0 });
+    delete older.flicker;
+    delete older.pulse;
+    map.layers.push({ ...createLightingLayer("Lighting"), lights: [older as Light] });
+
+    const light = (parseMap(JSON.stringify(map)).layers[1] as LightingLayer).lights[0];
+
+    expect([light.flicker, light.pulse]).toEqual([0, 0]);
   });
 
   it("rejects maps from an unknown format version", () => {

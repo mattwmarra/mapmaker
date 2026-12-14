@@ -119,6 +119,30 @@
     <span class="unit">%</span>
   </div>
 
+  <div class="field" title="How hard it flickers, like a torch. Shown in animated exports.">
+    <span>Flicker</span>
+    <NumberField
+      value={percent(light.flicker)}
+      min={0}
+      max={100}
+      oninput={(v) => onchange({ flicker: v / 100 }, false)}
+      onchange={(v) => onchange({ flicker: v / 100 }, true)}
+    />
+    <span class="unit">%</span>
+  </div>
+
+  <div class="field" title="How deeply it slowly brightens and dims, like magic. Shown in animated exports.">
+    <span>Pulse</span>
+    <NumberField
+      value={percent(light.pulse)}
+      min={0}
+      max={100}
+      oninput={(v) => onchange({ pulse: v / 100 }, false)}
+      onchange={(v) => onchange({ pulse: v / 100 }, true)}
+    />
+    <span class="unit">%</span>
+  </div>
+
   {#if light.shape === "cone"}
     <div class="field" title="The cone's full angle">
       <span>Spread</span>

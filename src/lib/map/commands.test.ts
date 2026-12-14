@@ -38,7 +38,7 @@ function stamp(x: number) {
 
 function light(x: number): Light {
   const fields = { shape: "circle", shadow: false, color: "#ffcc88", intensity: 1, softness: 0.5, width: 0, spread: 45, global: false } as const;
-  return { id: newId(), ...fields, x1: x, y1: 0, x2: x + 100, y2: 0 };
+  return { id: newId(), ...fields, flicker: 0, pulse: 0, x1: x, y1: 0, x2: x + 100, y2: 0 };
 }
 
 function mapWithStamps() {
@@ -80,6 +80,7 @@ describe("commands", () => {
     expectRevertRestores(map, addLights(lighting.id, [light(9)]));
     expectRevertRestores(map, removeLights(lighting.id, [firstLight.id]));
     expectRevertRestores(map, updateLights(lighting.id, new Map([[secondLight.id, { shape: "cone", x2: 400 }]])));
+    expectRevertRestores(map, updateLights(lighting.id, new Map([[firstLight.id, { flicker: 0.8, pulse: 0.3 }]])));
     const [wall] = map.walls;
     const [door] = map.doors;
     expectRevertRestores(map, addWalls([{ id: newId(), points: [{ x: 0, y: 0 }, { x: 0, y: 256 }], blocksLight: false }]));

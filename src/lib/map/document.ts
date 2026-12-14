@@ -37,6 +37,9 @@ export interface Light {
   spread: number;
   // Global light, like the sun, ignores walls; local light, like a fireplace, is stopped by walls that block light.
   global: boolean;
+  // From 0 for steady to 1: a torch's quick flicker, and a slow breathing like magic. Exported only in animations.
+  flicker: number;
+  pulse: number;
 }
 
 // Walls and doors only tell a virtual tabletop what blocks sight and movement; they are never drawn into the map image.
@@ -320,6 +323,14 @@ export function parseMap(json: string): MapDocument {
   map.doors ??= [];
   // Lights from before walls could block them keep lighting everything they reach.
   for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
+  // And lights from before they could flicker or pulse hold steady.
+  for (const layer of map.layers) {
+    if (layer.kind !== "lighting") continue;
+    for (const light of layer.lights) {
+      light.flicker ??= 0;
+      light.pulse ??= 0;
+    }
+  }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
   // Stamps from before they could block light let it through.
   for (const layer of map.layers) if (layer.kind === "stamps") for (const stamp of layer.stamps) stamp.blocksLight ??= false;
