@@ -19,6 +19,16 @@ export interface ExportSettings {
   includeLights: boolean;
 }
 
+// Tabletops expect 70 to 140 pixels per square, and WEBP comes out smaller than PNG without losing anything.
+export function defaultExportSettings(): ExportSettings {
+  return { format: "webp", pixelsPerSquare: 140, quality: 90, grid: false, bakeLighting: true, includeLights: true };
+}
+
+// Null until the first export.
+export const loadExportSettings = () => invoke<ExportSettings | null>("export_settings");
+
+export const saveExportSettings = (settings: ExportSettings) => invoke<void>("save_export_settings", { settings });
+
 export type RenderTile = (
   frame: Rect,
   scale: number,

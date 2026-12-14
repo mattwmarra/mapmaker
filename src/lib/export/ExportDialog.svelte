@@ -1,9 +1,17 @@
 <script lang="ts">
   import { message, save } from "@tauri-apps/plugin-dialog";
-  import { untrack } from "svelte";
+  import { onMount } from "svelte";
   import type { MapDocument } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";
-  import { exportMap, exportSize, type ExportFormat, type RenderTile } from "./exportMap";
+  import {
+    defaultExportSettings,
+    exportMap,
+    exportSize,
+    loadExportSettings,
+    saveExportSettings,
+    type ExportFormat,
+    type RenderTile,
+  } from "./exportMap";
   import { exportNotes } from "./exportNotes";
 
   interface Props {
@@ -23,28 +31,30 @@
   // The largest side a WEBP image can have.
   const WEBP_LIMIT = 16383;
 
-  let format = $state<ExportFormat>("png");
-  // Starts at the map's own detail; the dialog closes before the map can change.
-  let pixelsPerSquare = $state(untrack(() => map.cellSize));
-  let quality = $state(90);
-  let grid = $state(false);
-  let bakeLighting = $state(true);
-  let includeLights = $state(true);
+  let settings = $state(defaultExportSettings());
   let progress = $state<string | null>(null);
 
-  const size = $derived(exportSize(map, pixelsPerSquare));
-  const tooLarge = $derived(format === "webp" && Math.max(size.width, size.height) > WEBP_LIMIT);
-  const settings = $derived({ format, pixelsPerSquare, quality, grid, bakeLighting, includeLights });
+  const size = $derived(exportSize(map, settings.pixelsPerSquare));
+  const tooLarge = $derived(settings.format === "webp" && Math.max(size.width, size.height) > WEBP_LIMIT);
   const notes = $derived(exportNotes(map, settings));
+
+  // Each export starts from the choices of the last one, in this session or an earlier one.
+  onMount(() => {
+    loadExportSettings().then((last) => {
+      if (last) settings = last;
+    });
+  });
 
   async function start(event: SubmitEvent) {
     event.preventDefault();
-    const { label, extension } = formats.find((f) => f.id === format)!;
+    const { label, extension } = formats.find((f) => f.id === settings.format)!;
     const path = await save({ filters: [{ name: label, extensions: [extension] }], defaultPath: `${map.name}.${extension}` });
     if (!path) return;
+    const chosen = $state.snapshot(settings);
+    saveExportSettings(chosen).catch((e) => message(String(e), { title: "Could not save export settings", kind: "error" }));
     progress = "Rendering…";
     try {
-      await exportMap(map, settings, path, renderTile, (done, total) => {
+      await exportMap(map, chosen, path, renderTile, (done, total) => {
         progress = done < total ? `Rendering ${done + 1} of ${total}…` : "Saving…";
       });
       onclose();
@@ -62,7 +72,7 @@
     <h2>Export map</h2>
     <label class="row">
       <span>Format</span>
-      <select bind:value={format} disabled={progress !== null}>
+      <select bind:value={settings.format} disabled={progress !== null}>
         {#each formats as f (f.id)}
           <option value={f.id}>{f.label}</option>
         {/each}
@@ -70,26 +80,32 @@
     </label>
     <div class="row" title="Virtual tabletops usually expect 70 to 140">
       <span>Pixels per square</span>
-      <NumberField value={pixelsPerSquare} logarithmic min={16} max={1024} onchange={(v) => (pixelsPerSquare = v)} />
+      <NumberField
+        value={settings.pixelsPerSquare}
+        logarithmic
+        min={16}
+        max={1024}
+        onchange={(v) => (settings.pixelsPerSquare = v)}
+      />
     </div>
-    {#if format === "jpeg"}
+    {#if settings.format === "jpeg"}
       <div class="row">
         <span>Quality</span>
-        <NumberField value={quality} min={1} max={100} onchange={(v) => (quality = v)} />
+        <NumberField value={settings.quality} min={1} max={100} onchange={(v) => (settings.quality = v)} />
       </div>
     {/if}
     <label class="row" title="Virtual tabletops draw their own grid, so it is usually left out">
       <span>Include grid</span>
-      <input type="checkbox" bind:checked={grid} disabled={progress !== null} />
+      <input type="checkbox" bind:checked={settings.grid} disabled={progress !== null} />
     </label>
     <label class="row" title="Leave it out for a virtual tabletop that does its own lighting">
       <span>Bake lighting into image</span>
-      <input type="checkbox" bind:checked={bakeLighting} disabled={progress !== null} />
+      <input type="checkbox" bind:checked={settings.bakeLighting} disabled={progress !== null} />
     </label>
-    {#if format === "uvtt"}
+    {#if settings.format === "uvtt"}
       <label class="row" title="Lets a virtual tabletop with dynamic lighting cast the lights itself">
         <span>Include lights in file</span>
-        <input type="checkbox" bind:checked={includeLights} disabled={progress !== null} />
+        <input type="checkbox" bind:checked={settings.includeLights} disabled={progress !== null} />
       </label>
     {/if}
     {#if notes.length > 0}
