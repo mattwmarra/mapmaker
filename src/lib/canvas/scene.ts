@@ -63,6 +63,8 @@ interface LayerView {
   frame?: Graphics;
   // Stamp layers only: the shadow on the ground under their stamps.
   dropShadow?: DropShadowView;
+  // Structure layers only: their walls, doors and windows, which stand over the ground laid on their floors.
+  walls?: { container: Container; filter: AlphaFilter };
 }
 
 // Marks keep their whole shape, since blurring a shape cut at the map's edge would fade it along the frame. The layer is
@@ -71,6 +73,15 @@ function clipToMap(view: LayerView, map: MapDocument) {
   view.frame ??= view.container.addChild(new Graphics());
   view.frame.clear().rect(0, 0, map.width, map.height).fill(0xffffff);
   view.container.mask = view.frame;
+}
+
+// Paint, water and paths laid over a room's floor go under its walls, so a structure layer's walls stand over the ground
+// layers above it, up to the next layer of anything else.
+const GROUND_KINDS = new Set<Layer["kind"]>(["floor", "paint", "water", "paths"]);
+
+function wallsDepth(layers: Layer[], index: number) {
+  const above = layers.findIndex((l, i) => i > index && !GROUND_KINDS.has(l.kind));
+  return (above === -1 ? layers.length : above) - 0.5;
 }
 
 function applyStamp(sprite: Sprite, stamp: Stamp) {
@@ -157,7 +168,12 @@ export class MapScene {
         clipToMap(view, map);
       }
       else if (layer.kind === "paths") this.syncPaths(view.container, layer, liveItems);
-      else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
+      else if (layer.kind === "structure") {
+        view.walls ??= { container: this.root.addChild(new Container({ sortableChildren: true })), filter: new AlphaFilter() };
+        view.walls.container.zIndex = wallsDepth(map.layers, layerIndex);
+        applyLayer(view.walls, layer);
+        this.syncStructures(view.container, view.walls.container, layer, liveItems, map.cellSize);
+      }
       else if (layer.kind === "labels") this.syncLabels(view.container, layer, liveItems);
       else this.syncLights(view, layer, liveItems);
     });
@@ -206,6 +222,8 @@ export class MapScene {
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
       view.dropShadow?.destroy();
+      view.walls?.container.destroy();
+      view.walls?.filter.destroy();
       view.container.destroy();
       view.filter.destroy();
       this.layers.delete(id);
@@ -325,7 +343,7 @@ export class MapScene {
     });
   }
 
-  private syncStructures(container: Container, layer: StructureLayer, live: Set<string>, cellSize: number) {
+  private syncStructures(container: Container, walls: Container, layer: StructureLayer, live: Set<string>, cellSize: number) {
     layer.structures.forEach((structure, index) => {
       live.add(structure.id);
       let view = this.structures.get(structure.id);
@@ -337,8 +355,10 @@ export class MapScene {
         const load = (asset: string) => Assets.load<Texture>(assetUrl(asset));
         this.track(view.draw(structure, cellSize, load).then(() => this.onTextureLoad()));
       }
-      if (view.container.parent !== container) container.addChild(view.container);
-      view.container.zIndex = index;
+      if (view.floors.parent !== container) container.addChild(view.floors);
+      if (view.walls.parent !== walls) walls.addChild(view.walls);
+      view.floors.zIndex = index;
+      view.walls.zIndex = index;
     });
   }
 
@@ -445,16 +465,29 @@ export class MapScene {
   thumbnail(renderer: Renderer, layer: Layer, map: MapDocument, resolution: number) {
     const view = this.layers.get(layer.id);
     if (!view) throw new Error(`No layer view for ${layer.id}`);
-    const { container } = view;
-    container.visible = true;
-    container.filters = [];
-    container.blendMode = "normal";
-    container.alpha = 1;
+    const { container, walls } = view;
+    for (const part of walls ? [container, walls.container] : [container]) {
+      part.visible = true;
+      part.filters = [];
+      part.blendMode = "normal";
+      part.alpha = 1;
+    }
+    // A structure's walls stand apart from its floors on the map, so they join them, on top, for the picture.
+    const depth = walls?.container.zIndex ?? 0;
+    if (walls) {
+      container.addChild(walls.container);
+      walls.container.zIndex = Infinity;
+    }
     const texture = renderer.generateTexture({
       target: container,
       frame: new Rectangle(0, 0, map.width, map.height),
       resolution,
     });
+    if (walls) {
+      this.root.addChild(walls.container);
+      walls.container.zIndex = depth;
+      applyLayer(walls, layer);
+    }
     applyLayer(view, layer);
     return texture;
   }

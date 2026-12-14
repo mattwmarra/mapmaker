@@ -55,9 +55,11 @@ function plainWindows(windows: StructureWindow[], cellSize: number) {
   return panes.stroke({ color: PLAIN_WINDOW, width: cellSize / 12 });
 }
 
-// Draws one structure:room floors, then walls, then door and window art over the openings.
+// Draws one structure: its room floors, and apart from them its walls with door and window art over the openings, since
+// the scene stands walls over whatever is laid on the floors.
 export class StructureView {
-  readonly container = new Container();
+  readonly floors = new Container();
+  readonly walls = new Container();
   drawn: Structure | null = null;
 
   async draw(structure: Structure, cellSize: number, load: (asset: string) => Promise<Texture>) {
@@ -70,15 +72,15 @@ export class StructureView {
       loadLook(structure.window),
     ]);
     // A later edit may have replaced the structure while its art was loading.
-    if (this.drawn !== structure || this.container.destroyed) return;
-    for (const child of this.container.removeChildren()) child.destroy();
+    if (this.drawn !== structure || this.floors.destroyed) return;
+    for (const child of [...this.floors.removeChildren(), ...this.walls.removeChildren()]) child.destroy();
 
     structure.rooms.forEach((room, i) => {
       const texture = floors[i];
       if (!texture || !room.floor) return;
       const graphics = new Graphics();
       fillShape(graphics, room.shape, texture, room.floor.scale);
-      this.container.addChild(graphics);
+      this.floors.addChild(graphics);
     });
 
     const walls = new Graphics();
@@ -87,15 +89,16 @@ export class StructureView {
       else walls.moveTo(segment.x1, segment.y1).lineTo(segment.x2, segment.y2);
     }
     if (!wall) walls.stroke({ color: PLAIN_WALL, width: cellSize / 4, cap: "square" });
-    this.container.addChild(walls);
+    this.walls.addChild(walls);
 
-    if (door) for (const opening of structure.doors) drawOpening(this.container, opening, door);
-    else if (structure.doors.length > 0) this.container.addChild(plainDoors(structure.doors, cellSize));
-    if (window) for (const opening of structure.windows) drawOpening(this.container, opening, window);
-    else if (structure.windows.length > 0) this.container.addChild(plainWindows(structure.windows, cellSize));
+    if (door) for (const opening of structure.doors) drawOpening(this.walls, opening, door);
+    else if (structure.doors.length > 0) this.walls.addChild(plainDoors(structure.doors, cellSize));
+    if (window) for (const opening of structure.windows) drawOpening(this.walls, opening, window);
+    else if (structure.windows.length > 0) this.walls.addChild(plainWindows(structure.windows, cellSize));
   }
 
   destroy() {
-    this.container.destroy({ children: true });
+    this.floors.destroy({ children: true });
+    this.walls.destroy({ children: true });
   }
 }

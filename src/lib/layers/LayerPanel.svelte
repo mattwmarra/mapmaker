@@ -221,6 +221,9 @@
     <button class="icon" onclick={() => add(createFloorLayer("Textures"))} title="New texture layer">
       <LayerIcon kind="floor" />
     </button>
+    <button class="icon" onclick={() => add(createStructureLayer("Structures"))} title="New structure layer">
+      <LayerIcon kind="structure" />
+    </button>
     <button class="icon" onclick={() => add(createPaintLayer("Paint"))} title="New paint layer">
       <LayerIcon kind="paint" />
     </button>
@@ -229,9 +232,6 @@
     </button>
     <button class="icon" onclick={() => add(createPathLayer("Paths"))} title="New path layer">
       <LayerIcon kind="paths" />
-    </button>
-    <button class="icon" onclick={() => add(createStructureLayer("Structures"))} title="New structure layer">
-      <LayerIcon kind="structure" />
     </button>
     <button class="icon" onclick={() => add(createLightingLayer("Lighting"))} title="New lighting layer">
       <LayerIcon kind="lighting" />

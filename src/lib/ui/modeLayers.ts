@@ -12,18 +12,18 @@ import {
 } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 
-// How high each kind of layer sits in a map built from the ground up: textures, then the water lying on them, then the
-// roads and bridges running over both, then the walls standing on them, then the props standing in the rooms, then
+// How high each kind of layer sits in a map built from the ground up: the ground's textures, then the rooms built on
+// them, then the paint, water and paths laid over both, which the rooms' walls still stand over, then the props, then
 // light over everything, and labels above the light so lighting never dims them.
 const depth: Record<Layer["kind"], number> = {
   floor: 0,
-  paint: 0,
-  water: 1,
-  paths: 2,
-  structure: 3,
-  stamps: 4,
-  lighting: 5,
-  labels: 6,
+  structure: 1,
+  paint: 2,
+  water: 3,
+  paths: 4,
+  stamps: 5,
+  lighting: 6,
+  labels: 7,
 };
 
 function newLayer(kind: Layer["kind"], cellSize: number): Layer {

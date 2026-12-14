@@ -31,13 +31,31 @@ describe("layerFor", () => {
     expect(kinds(editor)).toEqual(["floor", "structure", "stamps", "lighting"]);
   });
 
-  it("puts new paths over the textures and under the structures", () => {
+  it("puts new paths over the structures, so they show on room floors", () => {
     const editor = crypt();
     editor.map.layers.unshift(createFloorLayer("Textures"), createStructureLayer("Structures"));
 
     layerFor(editor, ["paths"]);
 
-    expect(kinds(editor)).toEqual(["floor", "paths", "structure", "stamps", "lighting"]);
+    expect(kinds(editor)).toEqual(["floor", "structure", "paths", "stamps", "lighting"]);
+  });
+
+  it("puts new structures under the paths already laid", () => {
+    const editor = crypt();
+    editor.map.layers.unshift(createFloorLayer("Textures"), createPathLayer("Roads"));
+
+    layerFor(editor, ["structure"]);
+
+    expect(kinds(editor)).toEqual(["floor", "structure", "paths", "stamps", "lighting"]);
+  });
+
+  it("puts new water over the structures, so it can flood a room", () => {
+    const editor = crypt();
+    editor.map.layers.unshift(createFloorLayer("Textures"), createStructureLayer("Structures"));
+
+    layerFor(editor, ["water"]);
+
+    expect(kinds(editor)).toEqual(["floor", "structure", "water", "stamps", "lighting"]);
   });
 
   it("puts new water over the textures and under the paths", () => {
