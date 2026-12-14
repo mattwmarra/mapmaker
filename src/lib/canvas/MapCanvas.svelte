@@ -5,6 +5,9 @@
   import type { Rect } from "$lib/edit/box";
   import type { MapDocument } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
+  import { createAlignTool, createMatchGridTool } from "$lib/trace/traceTool";
+  import { traceStatus } from "$lib/trace/traceStatus.svelte";
+  import { TraceView } from "$lib/trace/traceView";
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { drawSightLines, sightLines } from "$lib/walls/sightLines.svelte";
@@ -18,7 +21,19 @@
     onthumbnails: (thumbnails: Map<string, string>) => void;
   }
 
-  let { editor, tool, onthumbnails }: Props = $props();
+  let { editor, tool: modeTool, onthumbnails }: Props = $props();
+
+  const tool = $derived.by(() => {
+    if (traceStatus.tool === "align") return createAlignTool(editor);
+    if (traceStatus.tool === "match") return createMatchGridTool(editor);
+    return modeTool;
+  });
+
+  // Picking another mode or tool means the builder is done lining up the trace image.
+  $effect(() => {
+    void modeTool;
+    traceStatus.tool = null;
+  });
 
   const THUMBNAIL_PIXELS = 96;
   const THUMBNAIL_DELAY_MS = 300;
@@ -31,6 +46,7 @@
   let canvas: HTMLCanvasElement;
   const overlay = new Container();
   const scene = new MapScene();
+  const trace = new TraceView();
   const app = new Application();
   const world = new Container();
   const grid = new GridOverlay();
@@ -65,17 +81,19 @@
     return screenToWorld(view, { x: hover.x - rect.left, y: hover.y - rect.top });
   }
 
-  // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
-  // are set aside for the render, so the image holds only what the map itself shows.
+  // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view, the tool overlay
+  // and the trace image are set aside for the render, so the image holds only what the map itself shows.
   export async function renderMapTile(frame: Rect, scale: number, withGrid: boolean, withLighting: boolean) {
     await scene.texturesLoaded();
     const { x, y } = world.position;
     const zoom = world.scale.x;
     const gridShown = grid.mesh.visible;
+    const traceShown = trace.sprite.visible;
     world.position.set(0, 0);
     world.scale.set(1);
     overlay.visible = false;
     walls.visible = false;
+    trace.sprite.visible = false;
     grid.mesh.visible = withGrid && gridShown;
     scene.showLighting(withLighting);
     const texture = app.renderer.generateTexture({
@@ -88,6 +106,7 @@
     overlay.visible = true;
     walls.visible = sightLines.shown;
     grid.mesh.visible = gridShown;
+    trace.sprite.visible = traceShown;
     scene.showLighting(true);
     const { pixels, width } = app.renderer.extract.pixels(texture);
     texture.destroy(true);
@@ -155,6 +174,7 @@
     function drawMap() {
       const { map } = editor;
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
+      trace.sync(map.trace);
       scene.sync(map);
       grid.update(map);
       drawSightLines(walls, map);
@@ -261,12 +281,13 @@
         app.destroy();
         return;
       }
-      world.addChild(background, scene.root, grid.mesh, walls, overlay);
+      world.addChild(background, trace.sprite, scene.root, grid.mesh, walls, overlay);
       app.stage.addChild(world);
       scene.onTextureLoad = () => {
         scheduleThumbnails();
         requestFrame();
       };
+      trace.onTextureLoad = requestFrame;
       unsubscribe = editor.subscribe(drawMap);
       ready = true;
     });
