@@ -245,7 +245,7 @@
     if (m === "light") return ["lighting"];
     if (m === "paint") return ["floor", "paint", "paths"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
-    if (m === "edit") return ["stamps", "floor", "paint", "paths", "structure", "lighting"];
+    if (m === "edit") return ["stamps", "floor", "paint", "water", "paths", "structure", "lighting"];
     return ["stamps"];
   }
 

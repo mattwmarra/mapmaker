@@ -23,6 +23,7 @@ import { marksOverlap } from "$lib/paint/softMask";
 import { PathView } from "$lib/paths/pathView";
 import { DropShadowView } from "$lib/shadows/dropShadowView";
 import { StructureView } from "$lib/structures/structureView";
+import { WaterView } from "$lib/water/waterView";
 import type { Rect } from "$lib/edit/box";
 import type {
   BlendMode,
@@ -38,6 +39,7 @@ import type {
   Stamp,
   StampLayer,
   StructureLayer,
+  WaterLayer,
 } from "$lib/map/document";
 import { fillShape } from "./patternFill";
 import type { Point } from "./viewport";
@@ -113,6 +115,7 @@ export class MapScene {
   private floors = new Map<string, { graphics: Graphics; area: FloorArea }>();
   private structures = new Map<string, StructureView>();
   private paths = new Map<string, PathView>();
+  private water = new Map<string, WaterView>();
   // Like floors, plus the erasers painted over each mark, since a new or changed eraser cuts into the marks under it.
   private paintMarks = new Map<string, { view: PaintMarkView; mark: PaintMark | null; erasers: PaintMark[] }>();
   private lastMap: MapDocument | null = null;
@@ -144,6 +147,11 @@ export class MapScene {
         this.syncPaint(view.container, layer, liveItems, map.cellSize);
         clipToMap(view, map);
       }
+      // Water keeps the part of a body dragged off the map, so it comes back whole, and the layer is cut at the frame.
+      else if (layer.kind === "water") {
+        this.syncWater(view.container, layer, liveItems, map);
+        clipToMap(view, map);
+      }
       else if (layer.kind === "paths") this.syncPaths(view.container, layer, liveItems);
       else if (layer.kind === "structure") this.syncStructures(view.container, layer, liveItems, map.cellSize);
       else this.syncLights(view, layer, liveItems);
@@ -169,6 +177,11 @@ export class MapScene {
       if (liveItems.has(id)) continue;
       paint.view.destroy();
       this.paintMarks.delete(id);
+    }
+    for (const [id, body] of this.water) {
+      if (liveItems.has(id)) continue;
+      body.destroy();
+      this.water.delete(id);
     }
     for (const [id, path] of this.paths) {
       if (liveItems.has(id)) continue;
@@ -269,6 +282,20 @@ export class MapScene {
         this.onTextureLoad();
       }),
     );
+  }
+
+  private syncWater(container: Container, layer: WaterLayer, live: Set<string>, map: MapDocument) {
+    layer.bodies.forEach((body, index) => {
+      live.add(body.id);
+      let view = this.water.get(body.id);
+      if (!view) {
+        view = new WaterView();
+        this.water.set(body.id, view);
+      }
+      if (view.drawn !== body) view.draw(body, map);
+      if (view.container.parent !== container) container.addChild(view.container);
+      view.container.zIndex = index;
+    });
   }
 
   private syncPaths(container: Container, layer: PathLayer, live: Set<string>) {

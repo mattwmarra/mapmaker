@@ -201,7 +201,29 @@ export interface PathLayer extends LayerBase {
   paths: Path[];
 }
 
-export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | PathLayer | StructureLayer;
+// How a body of water looks: shallow at its shore, deepening toward the middle over the shore's width, in map pixels.
+export interface WaterLook {
+  deep: string;
+  shallow: string;
+  shore: number;
+  // A soft light line along the shore.
+  foam: boolean;
+  // Light rippling over the bed, brightest in the shallows.
+  ripples: boolean;
+}
+
+// One unbroken stretch of water. Water drawn onto a body it touches joins it.
+export interface WaterBody extends WaterLook {
+  id: string;
+  shape: Shape;
+}
+
+export interface WaterLayer extends LayerBase {
+  kind: "water";
+  bodies: WaterBody[];
+}
+
+export type Layer = StampLayer | LightingLayer | FloorLayer | PaintLayer | WaterLayer | PathLayer | StructureLayer;
 
 export type GridStyle = "solid" | "dashed" | "dotted";
 
@@ -284,6 +306,10 @@ export function createPathLayer(name: string): PathLayer {
   return { id: newId(), kind: "paths", name, blendMode: "normal", opacity: 1, visible: true, locked: false, paths: [] };
 }
 
+export function createWaterLayer(name: string): WaterLayer {
+  return { id: newId(), kind: "water", name, blendMode: "normal", opacity: 1, visible: true, locked: false, bodies: [] };
+}
+
 export function createStructureLayer(name: string): StructureLayer {
   return {
     id: newId(),
@@ -343,6 +369,12 @@ export function pathLayer(map: MapDocument, id: string) {
   return layer;
 }
 
+export function waterLayer(map: MapDocument, id: string) {
+  const layer = map.layers.find((l) => l.id === id);
+  if (layer?.kind !== "water") throw new Error(`No water layer with id ${id}`);
+  return layer;
+}
+
 export function structureLayer(map: MapDocument, id: string) {
   const layer = map.layers.find((l) => l.id === id);
   if (layer?.kind !== "structure") throw new Error(`No structure layer with id ${id}`);
@@ -363,6 +395,7 @@ function layerAssets(layer: Layer): string[] {
       return layer.structures
         .flatMap((s) => [s.wall, s.door, s.window, ...s.rooms.map((room) => room.floor)])
         .flatMap((look) => (look ? [look.asset] : []));
+    case "water":
     case "lighting":
       return [];
   }

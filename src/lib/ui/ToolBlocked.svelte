@@ -18,6 +18,7 @@
     stamps: "stamp",
     floor: "texture",
     paint: "paint",
+    water: "water",
     paths: "path",
     structure: "structure",
     lighting: "lighting",
