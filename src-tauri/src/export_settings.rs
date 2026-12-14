@@ -13,6 +13,7 @@ pub enum ExportFormat {
     Jpeg,
     Webp,
     Uvtt,
+    Webm,
 }
 
 // The export dialog's choices, as last used.
@@ -25,6 +26,19 @@ pub struct ExportSettings {
     grid: bool,
     bake_lighting: bool,
     include_lights: bool,
+    // Animated WebM only. Settings saved before it existed start from the dialog's defaults.
+    #[serde(default = "default_loop_seconds")]
+    loop_seconds: u32,
+    #[serde(default = "default_fps")]
+    fps: u32,
+}
+
+const fn default_loop_seconds() -> u32 {
+    4
+}
+
+const fn default_fps() -> u32 {
+    24
 }
 
 // Kept for the app rather than a map, since a tabletop wants the same kind of export from every map.
@@ -79,6 +93,8 @@ mod tests {
             grid: false,
             bake_lighting: false,
             include_lights: true,
+            loop_seconds: 6,
+            fps: 30,
         };
         LastExport::load(path.clone()).replace(settings).unwrap();
 
@@ -103,5 +119,24 @@ mod tests {
 
         assert!(matches!(settings.format, ExportFormat::Webp));
         assert!(settings.grid && !settings.include_lights);
+    }
+
+    #[test]
+    fn settings_saved_before_animated_export_get_its_defaults() {
+        let json = r#"{"format":"webp","pixelsPerSquare":140,"quality":90,"grid":true,"bakeLighting":true,"includeLights":false}"#;
+
+        let settings: ExportSettings = serde_json::from_str(json).unwrap();
+
+        assert_eq!((settings.loop_seconds, settings.fps), (4, 24));
+    }
+
+    #[test]
+    fn reads_the_animation_settings_the_dialog_sends() {
+        let json = r#"{"format":"webm","pixelsPerSquare":70,"quality":90,"grid":false,"bakeLighting":true,"includeLights":true,"loopSeconds":8,"fps":15}"#;
+
+        let settings: ExportSettings = serde_json::from_str(json).unwrap();
+
+        assert!(matches!(settings.format, ExportFormat::Webm));
+        assert_eq!((settings.loop_seconds, settings.fps), (8, 15));
     }
 }

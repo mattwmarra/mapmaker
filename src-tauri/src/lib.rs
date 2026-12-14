@@ -1,3 +1,4 @@
+mod animated_export;
 mod asset_store;
 mod classify;
 mod export;
@@ -14,6 +15,7 @@ mod thumbnails;
 
 use tauri::Manager;
 
+use animated_export::AnimatedExport;
 use asset_store::AssetStore;
 use export::ExportImage;
 use export_settings::LastExport;
@@ -41,6 +43,7 @@ pub fn run() {
             app.manage(AssetStore::new(data_dir.join("assets")));
             app.manage(Thumbnails::new(cache_dir.join("thumbnails")));
             app.manage(ExportImage::default());
+            app.manage(AnimatedExport::default());
             app.manage(Packs::default());
             Ok(())
         })
@@ -73,6 +76,10 @@ pub fn run() {
             export::export_tile,
             export::finish_image_export,
             export::finish_vtt_export,
+            animated_export::begin_animated_export,
+            animated_export::add_animation_frame,
+            animated_export::finish_animated_export,
+            animated_export::cancel_animated_export,
             export_settings::export_settings,
             export_settings::save_export_settings,
         ])

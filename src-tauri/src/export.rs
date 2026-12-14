@@ -15,7 +15,7 @@ use tauri::ipc::{InvokeBody, Request};
 
 // The map image being put together tile by tile, since the GPU cannot render a large map in one piece.
 #[derive(Default)]
-pub struct ExportImage(Mutex<Option<RgbaImage>>);
+pub struct ExportImage(pub Mutex<Option<RgbaImage>>);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
