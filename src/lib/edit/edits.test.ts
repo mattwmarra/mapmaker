@@ -3,9 +3,10 @@ import type { Point } from "$lib/canvas/viewport";
 import { createMap, stampLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
 import { createStamp } from "$lib/stamps/stamp";
-import { StampClipboard } from "./clipboard.svelte";
+import { stampEditable } from "$lib/stamps/stampEditable";
+import { Clipboard } from "./clipboard.svelte";
+import { cutItems, duplicateItems, nudgeDistance, nudgeItems, pasteItems } from "./edits";
 import { Selection } from "./selection";
-import { cutStamps, duplicateStamps, nudgeDistance, nudgeStamps, pasteStamps } from "./stampEdits";
 
 // A map of 100 pixel squares with a selected stamp at each point.
 function selectedAt(...points: Point[]) {
@@ -17,14 +18,14 @@ function selectedAt(...points: Point[]) {
   selection.set(stamps.map((s) => s.id));
   const editor = new Editor(map);
   const positions = () => stampLayer(editor.map, layerId).stamps.map(({ x, y }) => ({ x, y }));
-  return { editor, layerId, selection, clipboard: new StampClipboard(), positions };
+  return { editor, layerId, layer: stampEditable(editor, layerId), selection, clipboard: new Clipboard(), positions };
 }
 
-describe("stamp edits", () => {
+describe("edits", () => {
   it("duplicates the selection one square over and selects the copies", () => {
-    const { editor, layerId, selection, positions } = selectedAt({ x: 150, y: 150 });
+    const { editor, layerId, layer, selection, positions } = selectedAt({ x: 150, y: 150 });
 
-    duplicateStamps(editor, layerId, selection);
+    duplicateItems(editor, layer, selection);
 
     expect(positions()).toEqual([
       { x: 150, y: 150 },
@@ -34,10 +35,10 @@ describe("stamp edits", () => {
   });
 
   it("adds no undo step when duplicating with nothing selected", () => {
-    const { editor, layerId, selection } = selectedAt({ x: 150, y: 150 });
+    const { editor, layer, selection } = selectedAt({ x: 150, y: 150 });
     selection.set([]);
 
-    duplicateStamps(editor, layerId, selection);
+    duplicateItems(editor, layer, selection);
 
     expect(editor.canUndo).toBe(false);
   });
@@ -50,31 +51,31 @@ describe("stamp edits", () => {
   });
 
   it("nudges the selection as one undo step per press", () => {
-    const { editor, layerId, selection, positions } = selectedAt({ x: 150, y: 150 });
+    const { editor, layer, selection, positions } = selectedAt({ x: 150, y: 150 });
 
-    nudgeStamps(editor, layerId, selection, { x: 100, y: 0 });
-    nudgeStamps(editor, layerId, selection, { x: 100, y: 0 });
+    nudgeItems(editor, layer, selection, { x: 100, y: 0 });
+    nudgeItems(editor, layer, selection, { x: 100, y: 0 });
     editor.undo();
 
     expect(positions()).toEqual([{ x: 250, y: 150 }]);
   });
 
   it("cuts the selection onto the clipboard and brings it back in one undo", () => {
-    const { editor, layerId, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 }, { x: 350, y: 150 });
+    const { editor, layer, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 }, { x: 350, y: 150 });
 
-    cutStamps(editor, layerId, selection, clipboard);
+    cutItems(editor, layer, selection, clipboard);
 
     expect(positions()).toEqual([]);
-    expect(clipboard.stamps).toHaveLength(2);
+    expect(clipboard.copied?.items).toHaveLength(2);
     editor.undo();
     expect(positions()).toHaveLength(2);
   });
 
   it("pastes centered on the cursor, a whole number of squares away when snapping", () => {
-    const { editor, layerId, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 }, { x: 350, y: 150 });
-    cutStamps(editor, layerId, selection, clipboard);
+    const { editor, layer, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 }, { x: 350, y: 150 });
+    cutItems(editor, layer, selection, clipboard);
 
-    pasteStamps(editor, layerId, selection, clipboard, { x: 640, y: 520 }, true);
+    pasteItems(editor, layer, selection, clipboard, { x: 640, y: 520 }, true);
 
     expect(positions()).toEqual([
       { x: 550, y: 550 },
@@ -84,20 +85,20 @@ describe("stamp edits", () => {
   });
 
   it("pastes exactly on the cursor without snapping", () => {
-    const { editor, layerId, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 });
-    cutStamps(editor, layerId, selection, clipboard);
+    const { editor, layer, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 });
+    cutItems(editor, layer, selection, clipboard);
 
-    pasteStamps(editor, layerId, selection, clipboard, { x: 640, y: 520 }, false);
+    pasteItems(editor, layer, selection, clipboard, { x: 640, y: 520 }, false);
 
     expect(positions()).toEqual([{ x: 640, y: 520 }]);
   });
 
   it("fans repeated pastes out a square at a time when the cursor is off the map", () => {
-    const { editor, layerId, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 });
-    cutStamps(editor, layerId, selection, clipboard);
+    const { editor, layer, selection, clipboard, positions } = selectedAt({ x: 150, y: 150 });
+    cutItems(editor, layer, selection, clipboard);
 
-    pasteStamps(editor, layerId, selection, clipboard, null, true);
-    pasteStamps(editor, layerId, selection, clipboard, null, true);
+    pasteItems(editor, layer, selection, clipboard, null, true);
+    pasteItems(editor, layer, selection, clipboard, null, true);
 
     expect(positions()).toEqual([
       { x: 250, y: 250 },

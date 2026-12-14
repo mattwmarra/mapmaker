@@ -13,9 +13,9 @@
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { createEditTool } from "$lib/edit/editTool";
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
-  import { StampClipboard } from "$lib/edit/clipboard.svelte";
+  import { Clipboard } from "$lib/edit/clipboard.svelte";
   import { Selection } from "$lib/edit/selection";
-  import { clipboardMenu, flipStamps } from "$lib/edit/stampEdits";
+  import { clipboardMenu, flipItems } from "$lib/edit/edits";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
@@ -40,13 +40,14 @@
   import { Orientation } from "$lib/stamps/orientation";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
   import PlaceHint from "$lib/stamps/PlaceHint.svelte";
+  import { stampEditable } from "$lib/stamps/stampEditable";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { shortcut, type MenuEntry } from "$lib/ui/menu";
-  import { editStampKey, placeStampKey } from "$lib/ui/stampKeys";
+  import { editKey, placeStampKey } from "$lib/ui/editKeys";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
@@ -57,7 +58,7 @@
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
   const lightSelection = new Selection();
-  const clipboard = new StampClipboard();
+  const clipboard = new Clipboard();
   const orientation = new Orientation();
   const groups = new GroupLibrary();
   const brush = new Brush();
@@ -107,8 +108,8 @@
   const painting = $derived(activeMode === "paint");
   const building = $derived(activeMode === "structure");
   const walling = $derived(building && structures.tool === "walls");
-  // Where the stamp edit keys and menu entries act: the active layer, when its stamps are being edited.
-  const editableLayerId = $derived(editing && layerKind === "stamps" && layerUsable ? layerId : null);
+  // What the edit keys and menu entries act on: the active layer, when its stamps are being edited.
+  const editable = $derived(editing && layerKind === "stamps" && layerUsable && layerId ? stampEditable(editor, layerId) : null);
   const hasSelection = $derived(
     editing
       ? $selection.ids.size > 0
@@ -140,7 +141,7 @@
       return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
     if (layerKind !== "stamps") return null;
-    if (editing) return createEditTool(editor, layerId, selection, clipboard, snapping, activateLayer);
+    if (editing) return createEditTool(editor, layerId, (id) => stampEditable(editor, id), selection, clipboard, snapping, activateLayer);
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
       if (!usablePick && !scatter.erase) return createPickPrompt((point, event) => (pickPrompt = { point, event }));
@@ -194,7 +195,7 @@
     { label: "Undo", shortcut: shortcut("Z"), disabled: !$editor.canUndo, action: () => editor.undo() },
     { label: "Redo", shortcut: shortcut("Z", true), disabled: !$editor.canRedo, action: () => editor.redo() },
     "separator",
-    ...clipboardMenu(editor, editableLayerId, $selection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
+    ...clipboardMenu(editor, editable, $selection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
     "separator",
     { label: "Select All", shortcut: shortcut("A"), disabled: !editing, action: selectAll },
     { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
@@ -308,7 +309,7 @@
   }
 
   function flipSelection() {
-    if (editableLayerId) flipStamps(editor, editableLayerId, selection);
+    if (editable) flipItems(editor, editable, selection);
   }
 
   function isTyping(event: KeyboardEvent) {
@@ -318,8 +319,8 @@
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
     if (creatingMap || exporting || isTyping(event)) return;
-    const usedByStamps = editableLayerId
-      ? editStampKey(event, { editor, layerId: editableLayerId, selection, clipboard, snap: snapping, cursor: mapCanvas?.cursor() ?? null })
+    const usedByStamps = editable
+      ? editKey(event, { editor, layer: editable, selection, clipboard, snap: snapping, cursor: mapCanvas?.cursor() ?? null })
       : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
     if (usedByStamps) {
       event.preventDefault();

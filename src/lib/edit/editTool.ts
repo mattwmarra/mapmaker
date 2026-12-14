@@ -3,55 +3,33 @@ import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
-import { removeStamps, restackStamps, updateStamps } from "$lib/map/commands";
-import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { shortcut, type MenuEntry } from "$lib/ui/menu";
-import { rectBetween, rectTouches, type Rect } from "./box";
-import type { StampClipboard } from "./clipboard.svelte";
-import { selectedStamps, type Selection } from "./selection";
-import { clipboardMenu, flipStamps } from "./stampEdits";
-import { moved, QUARTER_TURN, rotated, scaled, snapAngle, type StampChanges } from "./transform";
+import { rectBetween, rectTouches } from "./box";
+import type { Clipboard } from "./clipboard.svelte";
+import type { EditableLayer, Edit } from "./editable";
+import { clipboardMenu, flipItems } from "./edits";
+import { ACCENT, boundsOf, center, distance, drawGizmo, drawRubberBand, handleAt } from "./gizmo";
+import type { Selection } from "./selection";
+import { QUARTER_TURN, snapAngle, type Change } from "./transform";
 
-const ACCENT = 0xd9a441;
-// Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
-const HANDLE_SIZE = 8;
-const HANDLE_REACH = 10;
-const ROTATE_HANDLE_GAP = 28;
+type Grab = (change: Change) => Edit;
 
-type Handle = "scale" | "rotate";
-
-// A move snaps the stamp that was grabbed; the rest of the selection follows by the same offset.
+// A move snaps the item that was grabbed; the rest of the selection follows by the same offset.
 type Gesture =
-  | { kind: "move"; from: Point; originals: Stamp[]; anchor: Point; anchorSize: Size }
-  | { kind: "scale"; center: Point; startDistance: number; originals: Stamp[] }
-  | { kind: "rotate"; center: Point; startAngle: number; originals: Stamp[] }
+  | { kind: "move"; from: Point; grab: Grab; anchor: Point; anchorSize: Size }
+  | { kind: "scale"; center: Point; startDistance: number; grab: Grab }
+  | { kind: "rotate"; center: Point; startAngle: number; grab: Grab }
   | { kind: "box"; from: Point; to: Point; additive: boolean };
 
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
-const center = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-
-function boundsOf(corners: Point[]): Rect {
-  const xs = corners.map((c) => c.x);
-  const ys = corners.map((c) => c.y);
-  return rectBetween({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
-}
-
-function boxCorners(r: Rect): Point[] {
-  return [
-    { x: r.x, y: r.y },
-    { x: r.x + r.width, y: r.y },
-    { x: r.x + r.width, y: r.y + r.height },
-    { x: r.x, y: r.y + r.height },
-  ];
-}
 
 export function createEditTool(
   editor: Editor,
   activeLayerId: string,
+  editableFor: (layerId: string) => EditableLayer,
   selection: Selection,
-  clipboard: StampClipboard,
+  clipboard: Clipboard,
   snap: boolean,
   onactivate: (layerId: string) => void,
 ): CanvasTool {
@@ -61,84 +39,57 @@ export function createEditTool(
   let context: CanvasContext;
   let gesture: Gesture | null = null;
   let unsubscribe: (() => void)[] = [];
-  // Follows a click onto a stamp on another layer. The page only hears of it once the click is done, because making
-  // that layer active swaps in a new tool, which would drop the drag the click began or close its right-click menu.
+  // Follows a click onto an item on another layer of the same kind. The page only hears of it once the click is done,
+  // because making that layer active swaps in a new tool, which would drop the drag the click began or close its
+  // right-click menu.
   let layerId = activeLayerId;
+  let layer = editableFor(layerId);
 
-  const layer = () => stampLayer(editor.map, layerId);
+  function follow(id: string) {
+    layerId = id;
+    layer = editableFor(id);
+  }
 
   function activateLayer() {
     if (layerId !== activeLayerId) onactivate(layerId);
   }
 
-  // The topmost stamp under the point on any layer that can be seen and changed. A selected stamp on this layer comes
-  // first, so a stamp drawn under another layer's art can still be dragged once it is selected.
-  function stampUnder(point: Point) {
-    const own = context.scene.stampAt(layer(), point);
+  // The topmost item under the point on any layer of this kind that can be seen and changed. A selected item on this
+  // layer comes first, so an item drawn under another layer's can still be dragged once it is selected.
+  function itemUnder(point: Point) {
+    const own = layer.itemAt(point, context);
     if (own && selection.ids.has(own)) return { layerId, id: own };
     for (const candidate of editor.map.layers.toReversed()) {
-      if (candidate.kind !== "stamps" || !candidate.visible || candidate.locked) continue;
-      const id = context.scene.stampAt(candidate, point);
+      if (candidate.kind !== layer.kind || !candidate.visible || candidate.locked) continue;
+      const id = editableFor(candidate.id).itemAt(point, context);
       if (id) return { layerId: candidate.id, id };
     }
     return null;
   }
 
-  // Copies, because previews change the live stamps that every frame of the drag is measured from.
-  function selectionSnapshot() {
-    return selectedStamps(editor.map, layerId, selection.ids).map((s) => ({ ...s }));
-  }
-
-  function bounds(): Rect | null {
-    const corners = [...selection.ids].flatMap((id) => context.scene.stampCorners(id) ?? []);
-    return corners.length === 0 ? null : boundsOf(corners);
-  }
-
+  const outlinePoints = (id: string) => layer.outline(id, context).flat();
+  const grabSelection = () => layer.grab([...selection.ids]);
   const px = () => 1 / context.zoom();
-  const rotateHandle = (box: Rect) => ({ x: box.x + box.width / 2, y: box.y - ROTATE_HANDLE_GAP * px() });
 
-  function handleAt(point: Point): Handle | null {
-    const box = bounds();
-    if (!box) return null;
-    const reach = HANDLE_REACH * px();
-    if (distance(point, rotateHandle(box)) <= reach) return "rotate";
-    if (boxCorners(box).some((corner) => distance(point, corner) <= reach)) return "scale";
-    return null;
+  function bounds() {
+    const points = [...selection.ids].flatMap(outlinePoints);
+    return points.length === 0 ? null : boundsOf(points);
   }
 
   function draw() {
     outlines.clear();
     for (const id of selection.ids) {
-      const corners = context.scene.stampCorners(id);
-      if (corners) outlines.poly(corners).stroke({ color: ACCENT, width: 1, pixelLine: true });
+      for (const ring of layer.outline(id, context)) outlines.poly(ring).stroke({ color: ACCENT, width: 1, pixelLine: true });
     }
 
     gizmo.clear();
-    if (gesture?.kind === "box") {
-      const rect = rectBetween(gesture.from, gesture.to);
-      gizmo
-        .rect(rect.x, rect.y, rect.width, rect.height)
-        .fill({ color: ACCENT, alpha: 0.12 })
-        .stroke({ color: ACCENT, width: 1, pixelLine: true });
-      return;
-    }
+    if (gesture?.kind === "box") return drawRubberBand(gizmo, gesture.from, gesture.to);
     const box = bounds();
-    if (!box) return;
-    const size = HANDLE_SIZE * px();
-    const knob = rotateHandle(box);
-    gizmo
-      .rect(box.x, box.y, box.width, box.height)
-      .moveTo(box.x + box.width / 2, box.y)
-      .lineTo(knob.x, knob.y)
-      .stroke({ color: ACCENT, width: 1, alpha: 0.7, pixelLine: true });
-    for (const corner of boxCorners(box)) {
-      gizmo.rect(corner.x - size / 2, corner.y - size / 2, size, size);
-    }
-    gizmo.circle(knob.x, knob.y, size / 2 + px()).fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
+    if (box) drawGizmo(gizmo, box, px());
   }
 
-  function preview(changes: StampChanges) {
-    editor.preview(updateStamps(layerId, changes));
+  function preview(grab: Grab, change: Change) {
+    editor.preview(grab(change).command);
   }
 
   function moveOffset(move: Extract<Gesture, { kind: "move" }>, point: Point): Point {
@@ -151,12 +102,10 @@ export function createEditTool(
 
   function finishBox(from: Point, to: Point, additive: boolean) {
     const rect = rectBetween(from, to);
-    const boxed = layer()
-      .stamps.map((stamp) => stamp.id)
-      .filter((id) => {
-        const corners = context.scene.stampCorners(id);
-        return corners !== null && rectTouches(rect, corners);
-      });
+    const boxed = layer.ids().filter((id) => {
+      const points = outlinePoints(id);
+      return points.length > 0 && rectTouches(rect, points);
+    });
     selection.set(additive ? [...selection.ids, ...boxed] : boxed);
   }
 
@@ -167,9 +116,8 @@ export function createEditTool(
       unsubscribe = [
         editor.subscribe(() => {
           // Opening another map tells this tool before the page swaps it for one on the new map's layers.
-          const current = editor.map.layers.find((l) => l.id === layerId);
-          if (current?.kind !== "stamps") return;
-          selection.retain(new Set(current.stamps.map((s) => s.id)));
+          if (!editor.map.layers.some((l) => l.id === layerId)) return;
+          selection.retain(new Set(layer.ids()));
           draw();
         }),
         selection.subscribe(draw),
@@ -184,31 +132,28 @@ export function createEditTool(
       label.destroy();
     },
     down(point, event) {
-      const handle = handleAt(point);
       const box = bounds();
-      if (handle && box) {
+      const handle = box && handleAt(box, point, px());
+      if (box && handle) {
         const pivot = center(box);
-        const originals = selectionSnapshot();
+        const grab = grabSelection();
         gesture =
           handle === "rotate"
-            ? { kind: "rotate", center: pivot, startAngle: angle(pivot, point), originals }
-            : { kind: "scale", center: pivot, startDistance: distance(pivot, point), originals };
+            ? { kind: "rotate", center: pivot, startAngle: angle(pivot, point), grab }
+            : { kind: "scale", center: pivot, startDistance: distance(pivot, point), grab };
         return;
       }
 
-      const hit = stampUnder(point);
-      // A selection stays on one layer, so Shift only adds stamps from the layer it is on.
+      const hit = itemUnder(point);
+      // A selection stays on one layer, so Shift only adds items from the layer it is on.
       if (hit && event.shiftKey && hit.layerId === layerId) {
         selection.toggle(hit.id);
       } else if (hit) {
-        layerId = hit.layerId;
+        follow(hit.layerId);
         if (!selection.ids.has(hit.id)) selection.set([hit.id]);
-        const originals = selectionSnapshot();
-        const grabbed = originals.find((s) => s.id === hit.id);
-        const corners = context.scene.stampCorners(hit.id);
-        if (!grabbed || !corners) return;
-        const { width, height } = boundsOf(corners);
-        gesture = { kind: "move", from: point, originals, anchor: { x: grabbed.x, y: grabbed.y }, anchorSize: { width, height } };
+        const grabbed = boundsOf(outlinePoints(hit.id));
+        const anchorSize = { width: grabbed.width, height: grabbed.height };
+        gesture = { kind: "move", from: point, grab: grabSelection(), anchor: center(grabbed), anchorSize };
       } else {
         if (!event.shiftKey) selection.set([]);
         gesture = { kind: "box", from: point, to: point, additive: event.shiftKey };
@@ -216,7 +161,8 @@ export function createEditTool(
     },
     move(point, event) {
       if (!gesture) {
-        const handle = handleAt(point);
+        const box = bounds();
+        const handle = box && handleAt(box, point, px());
         context.setCursor(handle === "rotate" ? "grab" : handle === "scale" ? "nwse-resize" : "");
         // The canvas has no tooltips, so the knob says how to snap while the pointer is over it.
         if (handle === "rotate") showLabel(label, "Shift: 15° steps   Alt: 90°", point, context.zoom());
@@ -225,16 +171,18 @@ export function createEditTool(
       }
       switch (gesture.kind) {
         case "move":
-          preview(moved(gesture.originals, moveOffset(gesture, point)));
+          preview(gesture.grab, { kind: "move", offset: moveOffset(gesture, point) });
           break;
-        case "scale":
-          preview(scaled(gesture.originals, gesture.center, distance(gesture.center, point) / gesture.startDistance));
+        case "scale": {
+          const factor = distance(gesture.center, point) / gesture.startDistance;
+          preview(gesture.grab, { kind: "scale", center: gesture.center, factor });
           break;
+        }
         case "rotate": {
           // Alt rather than Ctrl, since Ctrl is held throughout the Edit mode it lends Place and Scatter.
           const free = angle(gesture.center, point) - gesture.startAngle;
           const turn = event.altKey ? snapAngle(free, QUARTER_TURN) : event.shiftKey ? snapAngle(free) : free;
-          preview(rotated(gesture.originals, gesture.center, turn));
+          preview(gesture.grab, { kind: "rotate", center: gesture.center, angle: turn });
           showLabel(label, `${Math.round((turn * 180) / Math.PI)}°`, point, context.zoom());
           break;
         }
@@ -257,35 +205,31 @@ export function createEditTool(
     },
     viewChanged: draw,
     menu(point): MenuEntry[] {
-      const hit = stampUnder(point);
+      const hit = itemUnder(point);
       if (hit) {
-        layerId = hit.layerId;
+        follow(hit.layerId);
         if (!selection.ids.has(hit.id)) selection.set([hit.id]);
       }
-      const [cut, copy, paste, duplicate] = clipboardMenu(editor, layerId, selection, clipboard, snap, () => point);
+      const [cut, copy, paste, duplicate] = clipboardMenu(editor, layer, selection, clipboard, snap, () => point);
       if (!hit) {
         return [
           paste,
           "separator",
-          { label: "Select All", shortcut: shortcut("A"), action: () => selection.set(layer().stamps.map((s) => s.id)) },
+          { label: "Select All", shortcut: shortcut("A"), action: () => selection.set(layer.ids()) },
           { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
         ];
       }
       const ids = [...selection.ids];
-      const blocking = selectedStamps(editor.map, layerId, selection.ids).every((s) => s.blocksLight);
-      const toggleBlocking = () => editor.run(updateStamps(layerId, new Map(ids.map((id) => [id, { blocksLight: !blocking }]))));
       const entries: MenuEntry[] = [
         cut,
         copy,
         paste,
         duplicate,
         "separator",
-        { label: "Flip", shortcut: "F", action: () => flipStamps(editor, layerId, selection) },
-        { label: "Bring to Front", action: () => editor.run(restackStamps(layerId, ids, true)) },
-        { label: "Send to Back", action: () => editor.run(restackStamps(layerId, ids, false)) },
-        { label: "Blocks Light", checked: blocking, action: toggleBlocking },
+        { label: "Flip", shortcut: "F", action: () => flipItems(editor, layer, selection) },
+        ...(layer.menu?.(ids) ?? []),
         "separator",
-        { label: "Delete", shortcut: "Del", action: () => editor.run(removeStamps(layerId, ids)) },
+        { label: "Delete", shortcut: "Del", action: () => editor.run(layer.remove(ids)) },
       ];
       return entries.map((entry) =>
         entry === "separator"

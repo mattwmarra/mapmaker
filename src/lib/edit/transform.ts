@@ -4,6 +4,13 @@ import { newId, type Stamp } from "$lib/map/document";
 
 export type StampChanges = Map<string, Partial<StampProps>>;
 
+// What a drag on the selection, or a key, does to it. A flip mirrors the selection across its own middle.
+export type Change =
+  | { kind: "move"; offset: Point }
+  | { kind: "scale"; center: Point; factor: number }
+  | { kind: "rotate"; center: Point; angle: number }
+  | { kind: "flip" };
+
 export const ROTATION_SNAP = Math.PI / 12;
 export const QUARTER_TURN = Math.PI / 2;
 const MIN_SCALE_FACTOR = 0.01;
