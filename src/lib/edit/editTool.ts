@@ -49,10 +49,11 @@ function boxCorners(r: Rect): Point[] {
 
 export function createEditTool(
   editor: Editor,
-  layerId: string,
+  activeLayerId: string,
   selection: Selection,
   clipboard: StampClipboard,
   snap: boolean,
+  onactivate: (layerId: string) => void,
 ): CanvasTool {
   const outlines = new Graphics();
   const gizmo = new Graphics();
@@ -60,8 +61,28 @@ export function createEditTool(
   let context: CanvasContext;
   let gesture: Gesture | null = null;
   let unsubscribe: (() => void)[] = [];
+  // Follows a click onto a stamp on another layer. The page only hears of it once the click is done, because making
+  // that layer active swaps in a new tool, which would drop the drag the click began or close its right-click menu.
+  let layerId = activeLayerId;
 
   const layer = () => stampLayer(editor.map, layerId);
+
+  function activateLayer() {
+    if (layerId !== activeLayerId) onactivate(layerId);
+  }
+
+  // The topmost stamp under the point on any layer that can be seen and changed. A selected stamp on this layer comes
+  // first, so a stamp drawn under another layer's art can still be dragged once it is selected.
+  function stampUnder(point: Point) {
+    const own = context.scene.stampAt(layer(), point);
+    if (own && selection.ids.has(own)) return { layerId, id: own };
+    for (const candidate of editor.map.layers.toReversed()) {
+      if (candidate.kind !== "stamps" || !candidate.visible || candidate.locked) continue;
+      const id = context.scene.stampAt(candidate, point);
+      if (id) return { layerId: candidate.id, id };
+    }
+    return null;
+  }
 
   // Copies, because previews change the live stamps that every frame of the drag is measured from.
   function selectionSnapshot() {
@@ -172,14 +193,16 @@ export function createEditTool(
         return;
       }
 
-      const hit = context.scene.stampAt(layer(), point);
-      if (hit && event.shiftKey) {
-        selection.toggle(hit);
+      const hit = stampUnder(point);
+      // A selection stays on one layer, so Shift only adds stamps from the layer it is on.
+      if (hit && event.shiftKey && hit.layerId === layerId) {
+        selection.toggle(hit.id);
       } else if (hit) {
-        if (!selection.ids.has(hit)) selection.set([hit]);
+        layerId = hit.layerId;
+        if (!selection.ids.has(hit.id)) selection.set([hit.id]);
         const originals = selectionSnapshot();
-        const grabbed = originals.find((s) => s.id === hit);
-        const corners = context.scene.stampCorners(hit);
+        const grabbed = originals.find((s) => s.id === hit.id);
+        const corners = context.scene.stampCorners(hit.id);
         if (!grabbed || !corners) return;
         const { width, height } = boundsOf(corners);
         gesture = { kind: "move", from: point, originals, anchor: { x: grabbed.x, y: grabbed.y }, anchorSize: { width, height } };
@@ -224,13 +247,18 @@ export function createEditTool(
       if (finished?.kind === "box") finishBox(finished.from, finished.to, finished.additive);
       else editor.commitPreview();
       draw();
+      activateLayer();
     },
     leave() {
       if (!gesture) label.visible = false;
     },
     viewChanged: draw,
     menu(point): MenuEntry[] {
-      const hit = context.scene.stampAt(layer(), point);
+      const hit = stampUnder(point);
+      if (hit) {
+        layerId = hit.layerId;
+        if (!selection.ids.has(hit.id)) selection.set([hit.id]);
+      }
       const [cut, copy, paste, duplicate] = clipboardMenu(editor, layerId, selection, clipboard, snap, () => point);
       if (!hit) {
         return [
@@ -240,11 +268,10 @@ export function createEditTool(
           { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
         ];
       }
-      if (!selection.ids.has(hit)) selection.set([hit]);
       const ids = [...selection.ids];
       const blocking = selectedStamps(editor.map, layerId, selection.ids).every((s) => s.blocksLight);
       const toggleBlocking = () => editor.run(updateStamps(layerId, new Map(ids.map((id) => [id, { blocksLight: !blocking }]))));
-      return [
+      const entries: MenuEntry[] = [
         cut,
         copy,
         paste,
@@ -257,6 +284,17 @@ export function createEditTool(
         "separator",
         { label: "Delete", shortcut: "Del", action: () => editor.run(removeStamps(layerId, ids)) },
       ];
+      return entries.map((entry) =>
+        entry === "separator"
+          ? entry
+          : {
+              ...entry,
+              action: () => {
+                entry.action();
+                activateLayer();
+              },
+            },
+      );
     },
   };
 }

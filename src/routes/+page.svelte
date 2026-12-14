@@ -126,7 +126,7 @@
       return tool ?? createPickPrompt((at) => (pickPrompt = at));
     }
     if (layerKind !== "stamps") return null;
-    if (editing) return createEditTool(editor, layerId, selection, clipboard, snapping);
+    if (editing) return createEditTool(editor, layerId, selection, clipboard, snapping, activateLayer);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
