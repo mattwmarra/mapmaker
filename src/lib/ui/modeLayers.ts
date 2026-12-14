@@ -49,9 +49,7 @@ function newLayer(kind: Layer["kind"], cellSize: number): Layer {
 
 // Hidden and locked layers are left out, since the builder put them away or made them safe from edits.
 export function topmostLayer(layers: Layer[], kinds: Layer["kind"][]) {
-  return layers.findLast(
-    (l) => kinds.includes(l.kind) && l.visible && !l.locked
-  );
+  return layers.findLast((l) => kinds.includes(l.kind) && l.visible && !l.locked);
 }
 
 // The topmost layer of the kinds a mode works on, or a new one of the first kind. A new layer goes above the layers
@@ -61,9 +59,7 @@ export function layerFor(editor: Editor, kinds: Layer["kind"][]) {
   const layer = topmostLayer(editor.map.layers, kinds);
   if (layer) return layer.id;
   const made = newLayer(kinds[0], editor.map.cellSize);
-  const under = editor.map.layers.findLastIndex(
-    (l) => depth[l.kind] <= depth[made.kind]
-  );
+  const under = editor.map.layers.findLastIndex((l) => depth[l.kind] <= depth[made.kind]);
   editor.run(addLayer(made, under + 1));
   return made.id;
 }
