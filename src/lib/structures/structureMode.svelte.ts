@@ -16,7 +16,8 @@ import { createWallTool } from "$lib/walls/wallTool";
 import { joinRoom, placeRoom, type Join, type JoinQuestion, type RoomLooks } from "./joining";
 import { StructureSelection } from "./structureSelection";
 import { createStructure, openingNear, openingUnder, roomAt, wallAt, withRooms } from "./structures";
-import { createCalloutTool, createOpeningTool, createRoomTool, createSelectTool, withOpening } from "./structureTools";
+import { createSelectTool } from "./selectTool";
+import { createCalloutTool, createOpeningTool, createRoomTool, withOpening } from "./structureTools";
 
 // The door and window art right-click places, with how long each is along its wall.
 interface OpeningArt {
@@ -129,7 +130,7 @@ export class StructureMode {
       case "window":
         return createOpeningTool(editor, layerId, selection, "window", window, art.windowSpan, onmenu);
       case "select":
-        return createSelectTool(editor, layerId, selection, onmenu);
+        return createSelectTool(editor, layerId, selection, snapToGrid, onmenu);
     }
   }
 

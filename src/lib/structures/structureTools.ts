@@ -9,11 +9,11 @@ import type { ShapeKind } from "$lib/shapes/shapes";
 import type { MenuEntry } from "$lib/ui/menu";
 import type { Segment } from "$lib/walls/walls";
 import type { StructureSelection } from "./structureSelection";
-import { openingNear, openingUnder, roomAt, wallLines } from "./structures";
+import { openingNear, openingUnder, wallLines } from "./structures";
 
 export const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so outlines stay the same size at any zoom.
-export const LINE_WIDTH = 2;
+const LINE_WIDTH = 2;
 export const REACH = 10;
 
 // Doors and windows are placed the same way, into a wall, sized from their art.
@@ -29,7 +29,7 @@ export function withOpening(structure: Structure, kind: OpeningKind, opening: St
     : { ...structure, window: structure.window ?? look, windows: [...structure.windows, opening] };
 }
 
-export function line(graphics: Graphics, s: Segment) {
+function line(graphics: Graphics, s: Segment) {
   graphics.moveTo(s.x1, s.y1).lineTo(s.x2, s.y2);
 }
 
@@ -100,7 +100,12 @@ export function pickingTool(
   editor: Editor,
   layerId: string,
   selection: StructureSelection,
-  handlers: (tool: { graphics: Graphics; px: () => number; structures: () => Structure[] }) => Partial<CanvasTool>,
+  handlers: (tool: {
+    graphics: Graphics;
+    px: () => number;
+    structures: () => Structure[];
+    setCursor: (cursor: string) => void;
+  }) => Partial<CanvasTool>,
 ): CanvasTool {
   const outline = new Graphics();
   const graphics = new Graphics();
@@ -108,7 +113,7 @@ export function pickingTool(
   let unsubscribe: (() => void)[] = [];
   const px = () => 1 / context.zoom();
   const structures = () => structureLayer(editor.map, layerId).structures;
-  const own = handlers({ graphics, px, structures });
+  const own = handlers({ graphics, px, structures, setCursor: (cursor) => context.setCursor(cursor) });
   const draw = () => {
     drawPicked(outline, structures(), selection, px());
     own.viewChanged?.();
@@ -129,11 +134,9 @@ export function pickingTool(
         }),
         selection.subscribe(draw),
       ];
-      own.attach?.(canvas);
     },
     detach() {
       for (const stop of unsubscribe) stop();
-      own.detach?.();
       outline.destroy();
       graphics.destroy();
     },
@@ -191,17 +194,4 @@ export function createOpeningTool(
       viewChanged: draw,
     };
   });
-}
-
-// Picks rooms, doors and windows.
-export function createSelectTool(editor: Editor, layerId: string, selection: StructureSelection, onmenu: MenuAt) {
-  return pickingTool(editor, layerId, selection, ({ px, structures }) => ({
-    down(point: Point) {
-      const hit = openingUnder(structures(), point, REACH * px());
-      if (hit) return selection.set({ structureId: hit.structure.id, roomId: null, openingId: hit.opening.id });
-      const room = roomAt(structures(), point);
-      selection.set(room && { structureId: room.structure.id, roomId: room.room.id, openingId: null });
-    },
-    menu: (point: Point) => onmenu(point, REACH * px()),
-  }));
 }

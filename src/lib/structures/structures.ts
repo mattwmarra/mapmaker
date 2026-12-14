@@ -12,7 +12,7 @@ import {
   type StructureDoor,
   type StructureWindow,
 } from "$lib/map/document";
-import { shapeContains } from "$lib/shapes/shapes";
+import { shapeContains, withinMap } from "$lib/shapes/shapes";
 import { cutOpenings, samePoint, type Segment } from "$lib/walls/walls";
 
 // How far, in map pixels, a point may sit off a line and still count as on it.
@@ -118,6 +118,40 @@ export function withRooms(structure: Structure, rooms: Room[]): Structure {
   const walls = wallLines({ ...structure, rooms });
   const kept = <T extends Segment>(openings: T[]) => openings.filter((o) => inWall(o, walls));
   return { ...structure, rooms, doors: kept(structure.doors), windows: kept(structure.windows) };
+}
+
+// A room moved or resized point by point. It gives way to the rooms around it, and the doors and windows in its walls
+// go with it, fitted back into its new walls or dropped where there is no longer space. Null when no space is left.
+export function reshapeRoom(
+  structures: Structure[],
+  structureId: string,
+  roomId: string,
+  reshape: (p: Point) => Point,
+  map: MapDocument,
+): Structure[] | null {
+  const structure = structures.find((s) => s.id === structureId)!;
+  const room = structure.rooms.find((r) => r.id === roomId)!;
+  const corner = ([x, y]: [number, number]): [number, number] => {
+    const p = reshape({ x, y });
+    return [p.x, p.y];
+  };
+  const moved = room.shape.map((polygon) => polygon.map((ring) => ring.map(corner)));
+  const others = structures.map((s) => ({ ...s, rooms: s.rooms.filter((r) => r !== room) }));
+  const shape = freeShape(others, withinMap(moved, map));
+  if (shape.length === 0) return null;
+  const rooms = structure.rooms.map((r) => (r === room ? { ...r, shape } : r));
+  const sides = edges(room.shape);
+  const walls = wallLines({ ...structure, rooms });
+  const fit = <T extends Segment>(opening: T): T[] => {
+    if (!inWall(opening, sides)) return [opening];
+    const at = reshape(midpoint(opening));
+    const away = (w: Segment) => distanceToSegment(at, start(w), end(w));
+    const wall = walls.reduce((best, w) => (away(w) < away(best) ? w : best));
+    const fitted = away(wall) <= length(opening) / 8 && openingAlong(walls, wall, at, length(opening), map.cellSize);
+    return fitted ? [{ ...opening, ...fitted }] : [];
+  };
+  const reshaped = { ...structure, doors: structure.doors.flatMap(fit), windows: structure.windows.flatMap(fit) };
+  return structures.map((s) => (s === structure ? withRooms(reshaped, rooms) : s));
 }
 
 // A new room gives way to the rooms already on the layer, so drawing over a structure extends it around its rooms.

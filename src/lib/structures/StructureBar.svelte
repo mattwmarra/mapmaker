@@ -20,7 +20,11 @@
   let { mode, editor, brush, ontool }: Props = $props();
 
   const tools: { id: StructureTool; label: string; title: string }[] = [
-    { id: "select", label: "Select", title: "Click a room, door or window to edit its structure." },
+    {
+      id: "select",
+      label: "Select",
+      title: "Click a room, door or window to edit its structure. Drag a room to move it, or its handles to resize it.",
+    },
     { id: "room", label: "Room", title: "Draw a room. One touching a structure joins it." },
     { id: "door", label: "Door", title: "Click a wall to put a door in it." },
     { id: "window", label: "Window", title: "Click a wall to put a window in it. Light and sight pass through it." },
