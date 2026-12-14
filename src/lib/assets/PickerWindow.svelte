@@ -29,7 +29,7 @@
   // Kept inside the window, the way a context menu is.
   const left = $derived(Math.max(0, Math.min(x, window.innerWidth - width)));
   const top = $derived(Math.max(0, Math.min(y, window.innerHeight - height)));
-  const shown = $derived(filterAssets(assets, "", query));
+  const shown = $derived(filterAssets(assets.filter((a) => a.category === kind), "", query));
   const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
   onMount(async () => {
@@ -44,7 +44,7 @@
     error = "";
     if (!path) return;
     let stale = false;
-    scanLibrarySource(path, kind)
+    scanLibrarySource(path)
       .then((found) => {
         if (!stale) assets = found;
       })

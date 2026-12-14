@@ -1,4 +1,5 @@
 mod asset_store;
+mod classify;
 mod export;
 mod groups;
 mod library;
@@ -39,7 +40,9 @@ pub fn run() {
             library::library_sources,
             library::add_library_source,
             library::remove_library_source,
+            library::set_folder_kind,
             library::scan_library_source,
+            library::find_library_assets,
             library::pack_tags,
             groups::asset_groups,
             groups::save_asset_groups,

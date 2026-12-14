@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { filterAssets, folderCounts, folderList, visibleFolders } from "./filter";
+import type { LibraryAsset } from "./library";
 
-function asset(folder: string, name: string) {
-  return { path: `/lib/${folder}/${name}.png`, name, folder };
+function asset(folder: string, name: string): LibraryAsset {
+  return { path: `/lib/${folder}/${name}.png`, name, folder, category: "objects" };
 }
 
 const assets = [

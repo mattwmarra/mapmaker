@@ -48,9 +48,10 @@
   let anchor: string | null = null;
 
   const source = $derived(sources.find((s) => s.path === sourcePath));
-  const folders = $derived(folderList(assets));
-  const counts = $derived(folderCounts(assets));
-  const shown = $derived(filterAssets(assets, folder, query));
+  const listed = $derived(assets.filter((a) => a.category === kind));
+  const folders = $derived(folderList(listed));
+  const counts = $derived(folderCounts(listed));
+  const shown = $derived(filterAssets(listed, folder, query));
   // The selection is whatever is being placed, unless that is a group.
   const selected = $derived(kind !== "objects" ? (choice ? [choice] : []) : picked && !picked.groupId ? picked.assets : []);
   const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
@@ -62,13 +63,12 @@
 
   $effect(() => {
     const path = sourcePath;
-    const listing = kind;
     assets = [];
     folder = "";
     error = "";
     if (!path) return;
     let stale = false;
-    scanLibrarySource(path, listing)
+    scanLibrarySource(path)
       .then((found) => {
         if (!stale) assets = found;
       })
@@ -204,10 +204,10 @@
       <span class="unit">%</span>
     </div>
     {#key source.path}
-      <FolderTree {folders} {counts} total={assets.length} rootName={sourceName(source.path)} bind:folder />
+      <FolderTree {folders} {counts} total={listed.length} rootName={sourceName(source.path)} bind:folder />
     {/key}
     <input class="search" type="search" placeholder={`Search ${kinds.find((k) => k.kind === kind)?.label.toLowerCase() ?? "assets"}`} bind:value={query} />
-    <div class="count">{shown.length} of {assets.length}</div>
+    <div class="count">{shown.length} of {listed.length}</div>
   {/if}
 
   {#if error}
