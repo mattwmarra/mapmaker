@@ -18,11 +18,21 @@ export interface ExportSettings {
   bakeLighting: boolean;
   // UniversalVTT only.
   includeLights: boolean;
+  // Left out unless asked for, since GM-only layers hold notes for the game master rather than the players.
+  gmOnlyLayers: boolean;
 }
 
 // Tabletops expect 70 to 140 pixels per square, and WEBP comes out smaller than PNG without losing anything.
 export function defaultExportSettings(): ExportSettings {
-  return { format: "webp", pixelsPerSquare: 140, quality: 90, grid: false, bakeLighting: true, includeLights: true };
+  return {
+    format: "webp",
+    pixelsPerSquare: 140,
+    quality: 90,
+    grid: false,
+    bakeLighting: true,
+    includeLights: true,
+    gmOnlyLayers: false,
+  };
 }
 
 // Null until the first export.
@@ -35,6 +45,7 @@ export type RenderTile = (
   scale: number,
   withGrid: boolean,
   withLighting: boolean,
+  withGmOnly: boolean,
 ) => Promise<{ pixels: Uint8Array; width: number }>;
 
 // Small enough for any GPU's texture limit, and few enough tiles that sending them costs little.
@@ -68,7 +79,7 @@ export async function exportMap(
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
     const frame = { x: tile.x / scale, y: tile.y / scale, width: tile.width / scale, height: tile.height / scale };
-    const rendered = await renderTile(frame, scale, settings.grid, settings.bakeLighting);
+    const rendered = await renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.gmOnlyLayers);
     const headers = { x: String(tile.x), y: String(tile.y), width: String(rendered.width) };
     await invoke("export_tile", rendered.pixels, { headers });
     onprogress(index + 1, tiles.length);

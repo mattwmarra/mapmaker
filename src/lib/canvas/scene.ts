@@ -362,6 +362,14 @@ export class MapScene {
     }
   }
 
+  // And can leave out GM-only layers, which hold notes for the game master rather than the map the players see.
+  showGmOnly(shown: boolean) {
+    for (const layer of this.lastMap?.layers ?? []) {
+      const view = this.layers.get(layer.id);
+      if (layer.kind === "labels" && layer.gmOnly && view) view.container.visible = shown && layer.visible;
+    }
+  }
+
   // Thumbnails show a layer's contents plainly, like Photoshop's, whatever its visibility, opacity or blend mode.
   thumbnail(renderer: Renderer, layer: Layer, map: MapDocument, resolution: number) {
     const view = this.layers.get(layer.id);

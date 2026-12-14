@@ -25,6 +25,9 @@ pub struct ExportSettings {
     grid: bool,
     bake_lighting: bool,
     include_lights: bool,
+    // Settings saved before GM-only layers existed leave them out, like a first export does.
+    #[serde(default)]
+    gm_only_layers: bool,
 }
 
 // Kept for the app rather than a map, since a tabletop wants the same kind of export from every map.
@@ -79,6 +82,7 @@ mod tests {
             grid: false,
             bake_lighting: false,
             include_lights: true,
+            gm_only_layers: true,
         };
         LastExport::load(path.clone()).replace(settings).unwrap();
 
@@ -86,6 +90,7 @@ mod tests {
         assert!(matches!(loaded.format, ExportFormat::Uvtt));
         assert_eq!(loaded.pixels_per_square, 100);
         assert!(!loaded.bake_lighting);
+        assert!(loaded.gm_only_layers);
     }
 
     #[test]
@@ -103,5 +108,14 @@ mod tests {
 
         assert!(matches!(settings.format, ExportFormat::Webp));
         assert!(settings.grid && !settings.include_lights);
+    }
+
+    #[test]
+    fn settings_saved_before_gm_only_layers_leave_them_out() {
+        let json = r#"{"format":"png","pixelsPerSquare":140,"quality":90,"grid":false,"bakeLighting":true,"includeLights":true}"#;
+
+        let settings: ExportSettings = serde_json::from_str(json).unwrap();
+
+        assert!(!settings.gm_only_layers);
     }
 }

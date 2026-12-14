@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setGmOnly } from "$lib/labels/commands";
   import { setAmbient, updateLayer, type LayerProps } from "$lib/map/commands";
   import type { BlendMode, Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
@@ -61,6 +62,15 @@
   </div>
 {/if}
 
+{#if active?.kind === "labels"}
+  <div class="controls">
+    <label title="Left out of exported images unless the export asks for GM-only layers">
+      <input type="checkbox" checked={active.gmOnly} onchange={(e) => editor.run(setGmOnly(active.id, e.currentTarget.checked))} />
+      GM only
+    </label>
+  </div>
+{/if}
+
 <style>
   .controls {
     display: flex;
@@ -75,6 +85,12 @@
 
   .label {
     opacity: 0.6;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   input[type="color"] {

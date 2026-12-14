@@ -193,6 +193,9 @@
           {:else}
             <span class="name">{layer.name}</span>
           {/if}
+          {#if layer.kind === "labels" && layer.gmOnly}
+            <span class="gm" title="Left out of exported images">GM</span>
+          {/if}
           <span class="kind" title={kindNames[layer.kind]}><LayerIcon kind={layer.kind} /></span>
         </button>
         <button
@@ -383,6 +386,16 @@
     display: grid;
     flex: none;
     opacity: 0.55;
+  }
+
+  .gm {
+    flex: none;
+    padding: 0 3px;
+    border: 1px solid #d9a441;
+    border-radius: 3px;
+    color: #d9a441;
+    font-size: 10px;
+    font-weight: 600;
   }
 
   .name {

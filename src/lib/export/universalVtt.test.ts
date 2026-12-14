@@ -12,7 +12,8 @@ function light(fields: Partial<Light>): Light {
 }
 
 function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
-  return { format: "uvtt", pixelsPerSquare: 70, quality: 90, grid: false, bakeLighting: true, includeLights: true, ...fields };
+  const defaults = { format: "uvtt", pixelsPerSquare: 70, quality: 90, grid: false, bakeLighting: true, includeLights: true } as const;
+  return { ...defaults, gmOnlyLayers: false, ...fields };
 }
 
 function dungeon(lights = [light({}), light({ shadow: true }), light({ global: true, x1: 0 })]) {

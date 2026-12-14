@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createLabelLayer, createMap, labelLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
-import { addLabels, removeLabels, updateLabels } from "./commands";
+import { addLabels, removeLabels, setGmOnly, updateLabels } from "./commands";
 import { newLabel } from "./label";
 
 function crypt() {
@@ -45,5 +45,15 @@ describe("label commands", () => {
     editor.undo();
 
     expect(labels()[0]).toMatchObject({ text: "1", outline });
+  });
+
+  it("makes a layer GM-only and back on undo", () => {
+    const { editor, layerId } = crypt();
+
+    editor.run(setGmOnly(layerId, true));
+    expect(labelLayer(editor.map, layerId).gmOnly).toBe(true);
+    editor.undo();
+
+    expect(labelLayer(editor.map, layerId).gmOnly).toBe(false);
   });
 });
