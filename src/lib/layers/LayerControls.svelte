@@ -12,6 +12,12 @@
 
   let { editor, active }: Props = $props();
 
+  // A copy, since the layer changes in place and the same object would not redraw the fields.
+  const shadow = $derived.by(() => {
+    const layer = $editor.map.layers.find((l) => l.id === active?.id);
+    return layer?.kind === "stamps" ? { ...layer.dropShadow } : null;
+  });
+
   const blendModes: BlendMode[] = ["normal", "multiply", "screen", "overlay", "add", "darken", "lighten"];
 
   function update(changes: Partial<LayerProps>) {
@@ -70,8 +76,7 @@
   </div>
 {/if}
 
-{#if active?.kind === "stamps"}
-  {@const shadow = active.dropShadow}
+{#if shadow}
   <div class="controls">
     <label class="label" title="A soft shadow on the ground under every stamp on the layer">
       <input type="checkbox" checked={shadow.on} onchange={(e) => commitShadow({ on: e.currentTarget.checked })} />
