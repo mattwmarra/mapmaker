@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { MenuEntry } from "$lib/ui/menu";
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
   import { filterAssets, folderCounts, folderList, sortByName } from "./filter";
@@ -8,6 +9,7 @@
     addLibrarySource,
     isPack,
     scanLibrarySource,
+    setFolderKind,
     type AssetKind,
     type GroupMarks,
     type LibraryAsset,
@@ -101,6 +103,37 @@
     const assets = next.selected.map((path) => selected.find((a) => a.path === path) ?? { path, pixelsPerCell, weight: 1 });
     onpick({ groupId: null, assets });
   }
+
+  const folderKinds: { kind: AssetKind | null; label: string }[] = [
+    { kind: null, label: "Auto" },
+    { kind: "objects", label: "Objects" },
+    { kind: "patterns", label: "Patterns" },
+    { kind: "walls", label: "Walls" },
+    { kind: "doors", label: "Doors" },
+    { kind: "windows", label: "Windows" },
+  ];
+
+  function folderMenu(f: string): MenuEntry[] {
+    const current = source?.folderKinds[f] ?? null;
+    const choices = folderKinds.map(({ kind, label }) => ({
+      label,
+      checked: current === kind,
+      action: () => treatFolderAs(f, kind),
+    }));
+    return [{ label: "Treat Folder As", disabled: true, action: () => {} }, ...choices];
+  }
+
+  // Images are sorted by kind while scanning, so the source is scanned again to take the new kind in.
+  async function treatFolderAs(f: string, folderKind: AssetKind | null) {
+    const path = sourcePath;
+    try {
+      sources = await setFolderKind(path, f, folderKind);
+      const found = await scanLibrarySource(path);
+      if (sourcePath === path) assets = found;
+    } catch (e) {
+      error = String(e);
+    }
+  }
 </script>
 
 <aside>
@@ -138,12 +171,25 @@
       <span class="unit">%</span>
     </div>
     {#key source.path}
-      <FolderTree {folders} {counts} total={listed.length} rootName={sourceName(source.path)} bind:folder />
+      <FolderTree
+        {folders}
+        {counts}
+        total={listed.length}
+        rootName={sourceName(source.path)}
+        bind:folder
+        menu={isPack(source.path) ? null : folderMenu}
+      />
     {/key}
     <input class="search" type="search" placeholder={`Search ${tab.label.toLowerCase()}`} bind:value={query} />
     <div class="count">{shown.length} of {listed.length}</div>
     {#if !scanning && listed.length === 0}
-      <p class="hint">No {tab.label.toLowerCase()} in this {isPack(source.path) ? "pack" : "folder"}.</p>
+      <p class="hint">
+        {#if isPack(source.path)}
+          No {tab.label.toLowerCase()} in this pack.
+        {:else}
+          No {tab.label.toLowerCase()} in this folder. Right-click a folder above to choose what it holds.
+        {/if}
+      </p>
     {/if}
   {/if}
 
