@@ -1,13 +1,23 @@
 <script lang="ts">
+  import type { PickedAsset } from "$lib/assets/pick";
+  import PickerWindow from "$lib/assets/PickerWindow.svelte";
   import { floorDrawings, type FloorSettings } from "./floorTool";
 
   interface Props {
     settings: FloorSettings;
     // The picked pattern's file name, or null before one is picked.
     patternName: string | null;
+    onpattern: (asset: PickedAsset) => void;
   }
 
-  let { settings = $bindable(), patternName }: Props = $props();
+  let { settings = $bindable(), patternName, onpattern }: Props = $props();
+
+  let picker = $state<{ x: number; y: number } | null>(null);
+
+  function openPicker(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    const box = event.currentTarget.getBoundingClientRect();
+    picker = { x: box.left, y: box.bottom + 4 };
+  }
 </script>
 
 <div class="floor-bar">
@@ -30,9 +40,21 @@
   </div>
 
   {#if !settings.erase}
-    <span class="pattern" class:missing={!patternName}>{patternName ?? "Pick a pattern in Assets"}</span>
+    <button class="pattern" class:missing={!patternName} title="Change the pattern" onclick={openPicker}>
+      {patternName ?? "Pick a pattern"}
+    </button>
   {/if}
 </div>
+
+{#if picker}
+  <PickerWindow
+    {...picker}
+    kind="patterns"
+    message={patternName ? "Pick a texture to paint with." : "No texture selected. Pick one to paint with."}
+    onchoose={onpattern}
+    onclose={() => (picker = null)}
+  />
+{/if}
 
 <style>
   .floor-bar {
@@ -68,14 +90,20 @@
 
   .pattern {
     max-width: 220px;
+    height: 28px;
     overflow: hidden;
     padding: 0 8px;
-    line-height: 28px;
     background: #1b1d22;
     border: 1px solid #3a3e47;
     border-radius: 5px;
+    color: inherit;
+    font: inherit;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .pattern:hover {
+    border-color: #4a4e58;
   }
 
   .pattern.missing {

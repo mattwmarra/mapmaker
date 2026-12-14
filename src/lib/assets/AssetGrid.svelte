@@ -84,6 +84,7 @@
     background: #2b2e36;
     border: 2px solid transparent;
     border-radius: 6px;
+    box-sizing: border-box;
   }
 
   .thumb:hover {

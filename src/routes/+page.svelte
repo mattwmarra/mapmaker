@@ -3,6 +3,8 @@
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick } from "$lib/assets/pick";
+  import PickerWindow from "$lib/assets/PickerWindow.svelte";
+  import { createPickPrompt } from "$lib/assets/pickPrompt";
   import { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import { createBrushTool } from "$lib/brush/brushTool";
@@ -57,6 +59,8 @@
   const wallSelection = structures.wallSelection;
   const structureSelection = structures.selection;
   let picked = $state<Pick | null>(null);
+  // Where a click with nothing to paint or scatter with asked for an asset.
+  let pickPrompt = $state<{ x: number; y: number } | null>(null);
   let mode = $state<Mode>("place");
   // Tab leaves Edit mode for whichever mode it came from.
   let modeBeforeEdit: Mode = "place";
@@ -117,13 +121,15 @@
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
     if (painting) {
       if (layerKind !== "floor" && layerKind !== "paint") return null;
-      return paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
+      const tool = paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
+      return tool ?? createPickPrompt((at) => (pickPrompt = at));
     }
     if (layerKind !== "stamps") return null;
     if (editing) return createEditTool(editor, layerId, selection, snapping);
     const usablePick = picked && picked.assets.length > 0 ? picked : null;
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
+      if (!usablePick && !scatter.erase) return createPickPrompt((at) => (pickPrompt = at));
       const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
       return createBrushTool(editor, brush, painter, () => [
         { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
@@ -416,6 +422,16 @@
     </div>
   </div>
 </main>
+
+{#if pickPrompt}
+  <PickerWindow
+    {...pickPrompt}
+    kind={painting ? "patterns" : "objects"}
+    message={painting ? "No texture selected. Pick one to paint with." : "No asset selected. Pick one to scatter."}
+    onchoose={(asset) => (painting ? paint.pattern.pick(asset) : pick({ groupId: null, assets: [asset] }))}
+    onclose={() => (pickPrompt = null)}
+  />
+{/if}
 
 {#if exporting && mapCanvas}
   <ExportDialog map={editor.map} renderTile={mapCanvas.renderMapTile} onclose={() => (exporting = false)} />

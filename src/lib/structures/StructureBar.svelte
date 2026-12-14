@@ -66,7 +66,7 @@
   {:else if mode.tool === "window"}
     <span class="art" title="Window art for new windows. Pick it in Assets.">{mode.window.name ?? "Plain pane"}</span>
   {:else if mode.tool === "floor"}
-    <FloorBar bind:settings={mode.floorSettings} patternName={mode.floor.name} />
+    <FloorBar bind:settings={mode.floorSettings} patternName={mode.floor.name} onpattern={(asset) => mode.floor.pick(asset)} />
     {#if mode.floorSettings.drawing === "brush"}
       <BrushBar {brush} />
     {/if}

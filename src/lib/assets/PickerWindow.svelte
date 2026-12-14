@@ -1,0 +1,159 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import AssetGrid from "./AssetGrid.svelte";
+  import { filterAssets } from "./filter";
+  import { librarySources, scanLibrarySource, type AssetKind, type LibraryAsset, type Source } from "./library";
+  import type { PickedAsset } from "./pick";
+
+  interface Props {
+    x: number;
+    y: number;
+    kind: AssetKind;
+    message: string;
+    onchoose: (asset: PickedAsset) => void;
+    onclose: () => void;
+  }
+
+  let { x, y, kind, message, onchoose, onclose }: Props = $props();
+
+  let panel: HTMLDivElement;
+  let search: HTMLInputElement;
+  let width = $state(0);
+  let height = $state(0);
+  let sources = $state.raw<Source[]>([]);
+  let assets = $state.raw<LibraryAsset[]>([]);
+  let sourcePath = $state("");
+  let query = $state("");
+  let error = $state("");
+
+  // Kept inside the window, the way a context menu is.
+  const left = $derived(Math.max(0, Math.min(x, window.innerWidth - width)));
+  const top = $derived(Math.max(0, Math.min(y, window.innerHeight - height)));
+  const shown = $derived(filterAssets(assets, "", query));
+  const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
+
+  onMount(async () => {
+    search.focus();
+    sources = await librarySources();
+    sourcePath = sources[0]?.path ?? "";
+  });
+
+  $effect(() => {
+    const path = sourcePath;
+    assets = [];
+    error = "";
+    if (!path) return;
+    let stale = false;
+    scanLibrarySource(path, kind)
+      .then((found) => {
+        if (!stale) assets = found;
+      })
+      .catch((e) => (error = String(e)));
+    return () => {
+      stale = true;
+    };
+  });
+
+  function choose(asset: LibraryAsset) {
+    const source = sources.find((s) => s.path === sourcePath);
+    if (!source) return;
+    onclose();
+    onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    if (!panel.contains(event.target as Node)) onclose();
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    onclose();
+  }
+
+  // Caught on the way down, so Esc closes the window without the page also acting on it.
+  $effect(() => {
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  });
+</script>
+
+<svelte:window onblur={onclose} />
+
+<div
+  class="picker"
+  role="dialog"
+  aria-label={message}
+  bind:this={panel}
+  bind:clientWidth={width}
+  bind:clientHeight={height}
+  style:left="{left}px"
+  style:top="{top}px"
+>
+  <p class="message">{message}</p>
+  <div class="row">
+    <select bind:value={sourcePath} disabled={sources.length === 0}>
+      {#each sources as s (s.path)}
+        <option value={s.path}>{sourceName(s.path)}</option>
+      {:else}
+        <option value="">No asset folders</option>
+      {/each}
+    </select>
+    <input class="search" type="search" placeholder="Search" bind:this={search} bind:value={query} />
+  </div>
+  {#if error}
+    <p class="error">{error}</p>
+  {/if}
+  <AssetGrid assets={shown} selectedPaths={new Set()} onselect={choose} group={null} ontogglemember={() => {}} />
+</div>
+
+<style>
+  .picker {
+    position: fixed;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 360px;
+    height: 420px;
+    padding: 8px;
+    background: #24272e;
+    border: 1px solid #3a3e47;
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+    color: #d6d8dc;
+    font-size: 13px;
+    box-sizing: border-box;
+  }
+
+  .message {
+    margin: 0;
+    color: #d9a441;
+  }
+
+  .row {
+    display: flex;
+    gap: 6px;
+  }
+
+  select,
+  .search {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .error {
+    margin: 0;
+    color: #e06c6c;
+  }
+</style>
