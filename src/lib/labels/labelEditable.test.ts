@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { CanvasContext } from "$lib/canvas/tool";
+import type { Point } from "$lib/canvas/viewport";
 import { createLabelLayer, createMap, labelLayer, type Label } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
 import { newLabel } from "./label";
 import { labelEditable } from "./labelEditable";
+import { labelEditing } from "./labelEditing.svelte";
 
 // Every label's text draws 100 pixels wide and 20 high.
-const canvas = { zoom: () => 1, scene: { labelSize: () => ({ width: 100, height: 20 }) } } as unknown as CanvasContext;
+const canvas = {
+  zoom: () => 1,
+  toScreen: (point: Point) => point,
+  scene: { labelSize: () => ({ width: 100, height: 20 }) },
+} as unknown as CanvasContext;
 
 const labelAt = (x: number, y: number, changes: Partial<Label> = {}) => ({
   ...newLabel({ x, y }, 100, undefined),
@@ -105,5 +111,62 @@ describe("labelEditable", () => {
 
     expect(labels()[1]).toMatchObject({ id: pasted.ids[0], x: 200, text: "Crypt" });
     expect(pasted.ids[0]).not.toBe(label.id);
+  });
+});
+
+describe("typing a label", () => {
+  const typeInto = (text: string) => labelEditing.open!.finish(text);
+
+  it("adds a label where the empty canvas was double-clicked once its text is typed", () => {
+    const { editor, labeling, labels } = labeled();
+
+    labeling.doubleClick!({ x: 300, y: 200 }, null, canvas);
+    expect(labels()).toEqual([]);
+    typeInto("12");
+
+    expect(labels()).toMatchObject([{ text: "12", x: 300, y: 200 }]);
+    editor.undo();
+    expect(labels()).toEqual([]);
+  });
+
+  it("styles a new label like the last one on its layer", () => {
+    const last = labelAt(100, 100, { font: "handwritten", size: 70, rotation: 1 });
+    const { labeling, labels } = labeled(last);
+
+    labeling.doubleClick!({ x: 300, y: 200 }, null, canvas);
+    typeInto("13");
+
+    expect(labels()[1]).toMatchObject({ font: "handwritten", size: 70, rotation: 0 });
+  });
+
+  it("leaves nothing behind when no text is typed", () => {
+    const { labeling, labels } = labeled();
+
+    labeling.doubleClick!({ x: 300, y: 200 }, null, canvas);
+    typeInto("  ");
+
+    expect(labels()).toEqual([]);
+  });
+
+  it("retypes a double-clicked label as one undo step", () => {
+    const label = labelAt(100, 100);
+    const { editor, labeling, labels } = labeled(label);
+
+    labeling.doubleClick!({ x: 100, y: 100 }, label.id, canvas);
+    typeInto("Vault");
+
+    expect(labels()[0].text).toBe("Vault");
+    editor.undo();
+    expect(labels()[0].text).toBe("Crypt");
+  });
+
+  it("removes a label whose text is cleared", () => {
+    const label = labelAt(100, 100);
+    const { labeling, labels } = labeled(label);
+
+    labeling.doubleClick!({ x: 100, y: 100 }, label.id, canvas);
+    typeInto("");
+
+    expect(labels()).toEqual([]);
   });
 });

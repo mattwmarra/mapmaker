@@ -235,6 +235,12 @@ export function createEditTool(
       if (!gesture) label.visible = false;
     },
     viewChanged: draw,
+    doubleClick(point) {
+      const hit = itemUnder(point);
+      if (hit) follow(hit.layerId);
+      layer.doubleClick?.(point, hit?.id ?? null, context);
+      activateLayer();
+    },
     menu(point): MenuEntry[] {
       const hit = itemUnder(point);
       if (hit) {

@@ -38,4 +38,6 @@ export interface EditableLayer {
   paste(copied: Copied, offset: Point): Edit;
   // Entries for this kind of item in the right-click menu, such as Blocks Light.
   menu?(ids: string[]): MenuEntry[];
+  // Double-clicking the item, or empty canvas when there is none, such as to type a label's text.
+  doubleClick?(point: Point, id: string | null, canvas: CanvasContext): void;
 }

@@ -8,6 +8,8 @@ export interface CanvasContext {
   scene: MapScene;
   zoom(): number;
   setCursor(cursor: string): void;
+  // Where a map point is in the window, for HTML laid over the canvas.
+  toScreen(point: Point): Point;
 }
 
 // Points are in map pixels. The overlay sits above every layer and is for previews, never for map content.
@@ -21,4 +23,5 @@ export interface CanvasTool {
   viewChanged(): void;
   // What right-clicking the point offers. A tool may select what is there first, so the entries act on it.
   menu?(point: Point): MenuEntry[];
+  doubleClick?(point: Point): void;
 }

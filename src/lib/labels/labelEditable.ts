@@ -4,7 +4,8 @@ import { offsetBy, pointMap, sizeFactor } from "$lib/edit/transform";
 import { labelLayer, newId, type Label } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { addLabels, removeLabels, updateLabels, type LabelProps } from "./commands";
-import { labelAt, labelCorners } from "./label";
+import { labelAt, labelCorners, newLabel } from "./label";
+import { labelEditing } from "./labelEditing.svelte";
 
 function centerOf(labels: Label[]): Point {
   const xs = labels.map((l) => l.x);
@@ -54,6 +55,27 @@ export function labelEditable(editor: Editor, layerId: string): EditableLayer {
       const shift = offsetBy(offset);
       const pasted = (copied.items as Label[]).map((l) => ({ ...l, ...shift(l), id: newId() }));
       return { command: addLabels(layerId, pasted), ids: pasted.map((l) => l.id) };
+    },
+    // A new label only lands once it has text, so backing out of typing one leaves nothing behind, and clearing a
+    // label's text removes it.
+    doubleClick(point, id, canvas) {
+      const existing = labels().find((l) => l.id === id);
+      const label = existing ?? newLabel(point, editor.map.cellSize, labels().at(-1));
+      labelEditing.open = {
+        label,
+        at: canvas.toScreen(label),
+        zoom: canvas.zoom(),
+        finish(text) {
+          const typed = text.trim();
+          if (existing && !typed) {
+            editor.run(removeLabels(layerId, [existing.id]));
+          } else if (existing && typed !== existing.text) {
+            editor.run(updateLabels(layerId, new Map([[existing.id, { text: typed }]])));
+          } else if (!existing && typed) {
+            editor.run(addLabels(layerId, [{ ...label, text: typed }]));
+          }
+        },
+      };
     },
   };
 }

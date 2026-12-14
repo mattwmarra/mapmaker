@@ -44,7 +44,7 @@
   $effect(() => {
     if (!ready || !tool) return;
     const active = tool;
-    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor) });
+    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor), toScreen });
     return () => {
       active.detach();
       host.style.cursor = "";
@@ -63,6 +63,12 @@
     const rect = host.getBoundingClientRect();
     const view = { x: world.position.x, y: world.position.y, zoom: world.scale.x };
     return screenToWorld(view, { x: hover.x - rect.left, y: hover.y - rect.top });
+  }
+
+  function toScreen(point: Point): Point {
+    const rect = host.getBoundingClientRect();
+    const zoom = world.scale.x;
+    return { x: rect.left + world.position.x + point.x * zoom, y: rect.top + world.position.y + point.y * zoom };
   }
 
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view and the tool overlay
@@ -147,7 +153,7 @@
       requestFrame();
     }
 
-    function mapPoint(event: PointerEvent | WheelEvent): Point {
+    function mapPoint(event: MouseEvent): Point {
       const rect = host.getBoundingClientRect();
       return screenToWorld(view, { x: event.clientX - rect.left, y: event.clientY - rect.top });
     }
@@ -275,6 +281,7 @@
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
+    host.addEventListener("dblclick", (event) => tool?.doubleClick?.(mapPoint(event)));
     host.addEventListener("pointerleave", () => {
       hover = null;
       tool?.leave();

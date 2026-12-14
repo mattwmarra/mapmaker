@@ -21,6 +21,7 @@
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
+  import LabelEditor from "$lib/labels/LabelEditor.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import LightBar from "$lib/lighting/LightBar.svelte";
@@ -451,6 +452,7 @@
       {#if building && structures.question}
         <DoorPrompt onanswer={(join) => structures.answer(join)} />
       {/if}
+      <LabelEditor />
       {#if activeMode === "scatter"}
         <ScatterPreview
           {editor}
