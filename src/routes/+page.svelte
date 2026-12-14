@@ -242,7 +242,7 @@
     if (m === "light") return ["lighting"];
     if (m === "paint") return ["floor", "paint"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
-    if (m === "edit") return ["stamps", "floor", "paint", "structure", "lighting"];
+    if (m === "edit") return ["stamps", "floor", "paint", "structure", "lighting", "labels"];
     return ["stamps"];
   }
 
@@ -268,12 +268,15 @@
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
     const next = kind ? layerMode(kind, mode === "edit" ? modeBeforeEdit : mode) : mode;
     if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
-    if (mode === "edit") modeBeforeEdit = next;
+    if (next === "edit" && mode !== "edit") modeBeforeEdit = mode;
+    if (mode === "edit" && next !== "edit") modeBeforeEdit = next;
     else mode = next;
   }
 
-  // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
+  // Pattern and paint layers open Paint mode, unless Structure mode is already painting floors on a pattern layer. Labels
+  // have no mode of their own, so they open Edit mode.
   function layerMode(kind: Layer["kind"], current: Mode): Mode {
+    if (kind === "labels") return "edit";
     if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
     if (kind === "paint" || (kind === "floor" && !(current === "structure" && structures.tool === "floor"))) return "paint";
     return kind === "lighting" ? "light" : "structure";
