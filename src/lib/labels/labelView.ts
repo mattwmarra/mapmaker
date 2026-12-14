@@ -7,7 +7,8 @@ import { alignAnchor } from "./label";
 // One label's text. Edits change a label in place, so the view keeps a copy of what it drew to tell when to draw again,
 // since redrawing renders the text anew.
 export class LabelView {
-  readonly text = new Text();
+  // A label is drawn once at its full size and then shown far smaller when zoomed out, which breaks up without mipmaps.
+  readonly text = new Text({ autoGenerateMipmaps: true });
   private drawn: Label | null = null;
 
   draw(label: Label) {
