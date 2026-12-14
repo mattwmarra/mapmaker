@@ -3,6 +3,7 @@ mod classify;
 mod export;
 mod export_settings;
 mod groups;
+mod keymap;
 mod library;
 mod map_file;
 mod pack;
@@ -17,6 +18,7 @@ use asset_store::AssetStore;
 use export::ExportImage;
 use export_settings::LastExport;
 use groups::AssetGroups;
+use keymap::Keymap;
 use library::Library;
 use pack::Packs;
 use recent::RecentAssets;
@@ -33,6 +35,7 @@ pub fn run() {
             app.manage(Library::load(data_dir.join("library.json")));
             app.manage(AssetGroups::load(data_dir.join("groups.json")));
             app.manage(RecentAssets::load(data_dir.join("recent.json")));
+            app.manage(Keymap::load(data_dir.join("keymap.json")));
             app.manage(LastExport::load(data_dir.join("export.json")));
             app.manage(Session::load(&data_dir));
             app.manage(AssetStore::new(data_dir.join("assets")));
@@ -57,6 +60,8 @@ pub fn run() {
             groups::save_asset_groups,
             recent::recent_assets,
             recent::save_recent_assets,
+            keymap::keymap,
+            keymap::save_keymap,
             session::keep_recovery,
             session::recovered_map,
             session::forget_recovery,

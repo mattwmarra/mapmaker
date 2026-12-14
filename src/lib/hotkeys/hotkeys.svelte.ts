@@ -1,0 +1,84 @@
+import { actions } from "$lib/actions/actions.svelte";
+import { message } from "$lib/ui/dialogs";
+import { HeldKeys } from "./heldKeys";
+import { chordOf, isMac, isModifier, isTextEntry, keyLabel, readLayout, type Layout } from "./keys";
+import { actionFor, assign, effectiveKeys, loadKeymap, saveKeymap, type KeyChanges } from "./keymap";
+
+// Turns key presses into actions for the page, and keeps the keys the user changed.
+class Hotkeys {
+  changes = $state.raw<KeyChanges>({});
+  private layout = $state.raw<Layout | null>(null);
+  private bindings = $derived(effectiveKeys(actions.all, this.changes, this.layout));
+  private held = new HeldKeys();
+  private loading: Promise<void> | null = null;
+
+  load() {
+    this.loading ??= Promise.all([loadKeymap(), this.readLayout()]).then(([changes]) => {
+      this.changes = changes;
+      // The user can switch keyboard layouts while the app is in the background.
+      window.addEventListener("focus", () => this.readLayout());
+    });
+    return this.loading;
+  }
+
+  // The first key of an action as the user's keyboard shows it, or "" when it has none.
+  label(id: string) {
+    const chord = this.bindings.find((b) => b.action.id === id)?.chords[0];
+    return chord ? keyLabel(chord, this.layout, isMac) : "";
+  }
+
+  title(text: string, id: string) {
+    const label = this.label(id);
+    return label ? `${text} (${label})` : text;
+  }
+
+  // Runs even when the event is already defaultPrevented, because +layout.svelte stops the webview's own Ctrl+G and
+  // the like before they get here.
+  keydown(event: KeyboardEvent, scopes: string[]) {
+    if (event.isComposing) return;
+    const chord = chordOf(event, isMac);
+    // Modifiers are still tracked while typing or in a dialog, so a hold never misses its key-up.
+    const busy = isTextEntry(document.activeElement) || document.querySelector('[aria-modal="true"]') !== null;
+    if (busy && !isModifier(chord)) return;
+    const found = actionFor(this.bindings, chord, scopes);
+    const key = { chord, code: event.code, repeat: event.repeat, time: event.timeStamp };
+    if (this.held.press(key, found, actions.all)) event.preventDefault();
+  }
+
+  keyup(event: KeyboardEvent) {
+    this.held.release(event.code, event.timeStamp);
+  }
+
+  // Called on a pointer press, which makes any key held at the time a hold rather than a tap.
+  used() {
+    this.held.used();
+  }
+
+  releaseAll() {
+    this.held.releaseAll(performance.now());
+  }
+
+  bind(id: string, chord: string) {
+    const action = actions.get(id);
+    if (action) this.save(assign(actions.all, this.changes, action, chord));
+  }
+
+  reset(id: string) {
+    this.save(Object.fromEntries(Object.entries(this.changes).filter(([changed]) => changed !== id)));
+  }
+
+  resetAll() {
+    this.save({});
+  }
+
+  private async readLayout() {
+    this.layout = await readLayout();
+  }
+
+  private save(changes: KeyChanges) {
+    this.changes = changes;
+    saveKeymap(changes).catch((e) => message(String(e), { title: "Could not save shortcuts", kind: "error" }));
+  }
+}
+
+export const hotkeys = new Hotkeys();
