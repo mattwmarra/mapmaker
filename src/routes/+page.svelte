@@ -22,6 +22,7 @@
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
   import LabelEditor from "$lib/labels/LabelEditor.svelte";
+  import LabelPanel from "$lib/labels/LabelPanel.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import LightBar from "$lib/lighting/LightBar.svelte";
@@ -471,6 +472,8 @@
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "stamps"}
         <SelectionPanel {editor} {selection} {layerId} />
+      {:else if editing && layerId && layerUsable && layerKind === "labels"}
+        <LabelPanel {editor} selection={editSelection} {layerId} />
       {/if}
       <GroupPanel
         library={groups}
