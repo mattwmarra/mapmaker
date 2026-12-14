@@ -3,13 +3,15 @@ import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
-import { addStamps, removeStamps, restackStamps, updateStamps } from "$lib/map/commands";
+import { removeStamps, restackStamps, updateStamps } from "$lib/map/commands";
 import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { shortcut, type MenuEntry } from "$lib/ui/menu";
 import { rectBetween, rectTouches, type Rect } from "./box";
+import type { StampClipboard } from "./clipboard.svelte";
 import { selectedStamps, type Selection } from "./selection";
-import { duplicated, mirrored, moved, QUARTER_TURN, rotated, scaled, snapAngle, type StampChanges } from "./transform";
+import { clipboardMenu, flipStamps } from "./stampEdits";
+import { moved, QUARTER_TURN, rotated, scaled, snapAngle, type StampChanges } from "./transform";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
@@ -45,7 +47,13 @@ function boxCorners(r: Rect): Point[] {
   ];
 }
 
-export function createEditTool(editor: Editor, layerId: string, selection: Selection, snap: boolean): CanvasTool {
+export function createEditTool(
+  editor: Editor,
+  layerId: string,
+  selection: Selection,
+  clipboard: StampClipboard,
+  snap: boolean,
+): CanvasTool {
   const outlines = new Graphics();
   const gizmo = new Graphics();
   const label = createLabel();
@@ -223,26 +231,26 @@ export function createEditTool(editor: Editor, layerId: string, selection: Selec
     viewChanged: draw,
     menu(point): MenuEntry[] {
       const hit = context.scene.stampAt(layer(), point);
+      const [cut, copy, paste, duplicate] = clipboardMenu(editor, layerId, selection, clipboard, snap, () => point);
       if (!hit) {
         return [
+          paste,
+          "separator",
           { label: "Select All", shortcut: shortcut("A"), action: () => selection.set(layer().stamps.map((s) => s.id)) },
           { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
         ];
       }
       if (!selection.ids.has(hit)) selection.set([hit]);
       const ids = [...selection.ids];
-      const stamps = () => selectedStamps(editor.map, layerId, selection.ids);
-      const duplicate = () => {
-        const half = editor.map.cellSize / 2;
-        const copies = duplicated(stamps(), { x: half, y: half });
-        editor.run(addStamps(layerId, copies));
-        selection.set(copies.map((s) => s.id));
-      };
-      const blocking = stamps().every((s) => s.blocksLight);
+      const blocking = selectedStamps(editor.map, layerId, selection.ids).every((s) => s.blocksLight);
       const toggleBlocking = () => editor.run(updateStamps(layerId, new Map(ids.map((id) => [id, { blocksLight: !blocking }]))));
       return [
-        { label: "Duplicate", action: duplicate },
-        { label: "Flip", shortcut: "F", action: () => editor.run(updateStamps(layerId, mirrored(stamps()))) },
+        cut,
+        copy,
+        paste,
+        duplicate,
+        "separator",
+        { label: "Flip", shortcut: "F", action: () => flipStamps(editor, layerId, selection) },
         { label: "Bring to Front", action: () => editor.run(restackStamps(layerId, ids, true)) },
         { label: "Send to Back", action: () => editor.run(restackStamps(layerId, ids, false)) },
         { label: "Blocks Light", checked: blocking, action: toggleBlocking },
