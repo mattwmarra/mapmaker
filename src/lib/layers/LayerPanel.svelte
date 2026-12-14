@@ -206,7 +206,7 @@
   </ul>
 
   <footer>
-    <button class="icon" onclick={() => add(createStampLayer(`Layer ${editor.map.layers.length + 1}`))} title="New layer">
+    <button class="icon" onclick={() => add(createStampLayer(`Layer ${editor.map.layers.length + 1}`, editor.map.cellSize))} title="New layer">
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
     <button class="icon" onclick={() => add(createFloorLayer("Textures"))} title="New texture layer">

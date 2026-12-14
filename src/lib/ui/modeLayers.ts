@@ -13,7 +13,7 @@ import type { Editor } from "$lib/map/editor";
 // the props standing in the rooms, then light over everything.
 const depth: Record<Layer["kind"], number> = { floor: 0, paint: 0, structure: 1, stamps: 2, lighting: 3 };
 
-function newLayer(kind: Layer["kind"]): Layer {
+function newLayer(kind: Layer["kind"], cellSize: number): Layer {
   switch (kind) {
     case "floor":
       return createFloorLayer("Textures");
@@ -22,7 +22,7 @@ function newLayer(kind: Layer["kind"]): Layer {
     case "structure":
       return createStructureLayer("Structures");
     case "stamps":
-      return createStampLayer("Objects");
+      return createStampLayer("Objects", cellSize);
     case "lighting":
       return createLightingLayer("Lighting");
   }
@@ -39,7 +39,7 @@ export function topmostLayer(layers: Layer[], kinds: Layer["kind"][]) {
 export function layerFor(editor: Editor, kinds: Layer["kind"][]) {
   const layer = topmostLayer(editor.map.layers, kinds);
   if (layer) return layer.id;
-  const made = newLayer(kinds[0]);
+  const made = newLayer(kinds[0], editor.map.cellSize);
   const under = editor.map.layers.findLastIndex((l) => depth[l.kind] <= depth[made.kind]);
   editor.run(addLayer(made, under + 1));
   return made.id;

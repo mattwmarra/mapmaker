@@ -5,6 +5,7 @@ import {
   stampLayer,
   structureLayer,
   type Door,
+  type DropShadow,
   type FloorArea,
   type Grid,
   type Layer,
@@ -156,6 +157,18 @@ export function setAmbient(layerId: string, ambient: string): Command {
     revert: (map) => {
       lightingLayer(map, layerId).ambient = previous;
     },
+  };
+}
+
+export function updateDropShadow(layerId: string, changes: Partial<DropShadow>): Command {
+  let previous: Partial<DropShadow>;
+  return {
+    apply: (map) => {
+      const { dropShadow } = stampLayer(map, layerId);
+      previous = pick(dropShadow, Object.keys(changes) as (keyof DropShadow)[]);
+      Object.assign(dropShadow, changes);
+    },
+    revert: (map) => Object.assign(stampLayer(map, layerId).dropShadow, previous),
   };
 }
 
