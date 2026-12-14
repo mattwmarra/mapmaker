@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { texturesTab } from "$lib/assets/tabs";
   import type { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import FloorBar from "$lib/floors/FloorBar.svelte";
@@ -18,7 +19,7 @@
 </script>
 
 <div class="paint-bar">
-  <FloorBar bind:settings={paint.settings} patternName={paint.pattern.name} onpattern={(asset) => paint.pattern.pick(asset)} />
+  <FloorBar bind:settings={paint.settings} tab={texturesTab} patternName={paint.pattern.name} onpattern={(asset) => paint.pattern.pick(asset)} />
   {#if paint.settings.drawing === "brush"}
     <BrushBar {brush} />
   {/if}

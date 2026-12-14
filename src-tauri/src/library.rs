@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -7,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use walkdir::WalkDir;
 
-use crate::pack::{OBJECTS_DIR, PATTERNS_DIR, PORTALS_DIR, PackTags, Packs, WALLS_DIR, is_pack, split_pack_path};
+use crate::classify::{Category, classify};
+use crate::pack::{PackTags, Packs, TEXTURES_DIR, is_pack, split_pack_path};
 
 pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 
@@ -16,6 +18,10 @@ pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 pub struct Source {
     pub path: PathBuf,
     pub pixels_per_cell: u32,
+    // The kinds the user set on folders, keyed by the folder inside the source and "" for the source itself. Sources
+    // saved before kinds could be set have none.
+    #[serde(default)]
+    pub folder_kinds: BTreeMap<String, Category>,
 }
 
 #[derive(Serialize)]
@@ -24,39 +30,7 @@ pub struct LibraryAsset {
     path: PathBuf,
     name: String,
     folder: String,
-}
-
-// What the asset is used for: objects are placed as stamps, patterns tile across floors, walls repeat along a
-// structure's walls and doors and windows sit in them.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AssetKind {
-    Objects,
-    Patterns,
-    Walls,
-    Doors,
-    Windows,
-}
-
-impl AssetKind {
-    fn pack_dir(self) -> &'static str {
-        match self {
-            AssetKind::Objects => OBJECTS_DIR,
-            AssetKind::Patterns => PATTERNS_DIR,
-            AssetKind::Walls => WALLS_DIR,
-            AssetKind::Doors | AssetKind::Windows => PORTALS_DIR,
-        }
-    }
-
-    // Packs keep doors and windows together under portals, told apart only by their folder or file names.
-    fn includes(self, relative: &str) -> bool {
-        let window = relative.to_lowercase().contains("window");
-        match self {
-            AssetKind::Doors => !window,
-            AssetKind::Windows => window,
-            _ => true,
-        }
-    }
+    category: Category,
 }
 
 pub struct Library {
@@ -83,8 +57,23 @@ impl Library {
         let mut sources = self.sources.lock().unwrap();
         match sources.iter_mut().find(|s| s.path == path) {
             Some(source) => source.pixels_per_cell = pixels_per_cell,
-            None => sources.push(Source { path, pixels_per_cell }),
+            None => sources.push(Source { path, pixels_per_cell, folder_kinds: BTreeMap::new() }),
         }
+        self.save(&sources)?;
+        Ok(sources.clone())
+    }
+
+    // Without a kind the folder goes back to being sorted by its names.
+    pub fn set_folder_kind(&self, path: &Path, folder: String, kind: Option<Category>) -> io::Result<Vec<Source>> {
+        let mut sources = self.sources.lock().unwrap();
+        let source = sources
+            .iter_mut()
+            .find(|s| s.path == path)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{} is not a library folder", path.display())))?;
+        match kind {
+            Some(kind) => source.folder_kinds.insert(folder, kind),
+            None => source.folder_kinds.remove(&folder),
+        };
         self.save(&sources)?;
         Ok(sources.clone())
     }
@@ -123,41 +112,46 @@ pub fn is_image(path: &Path) -> bool {
         .is_some_and(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
-fn scan(root: &Path) -> Vec<LibraryAsset> {
-    WalkDir::new(root)
+fn folder_asset(source: &Source, path: &Path) -> LibraryAsset {
+    let relative = path.strip_prefix(&source.path).unwrap_or(path).to_string_lossy().replace('\\', "/");
+    let folder = relative.rsplit_once('/').map_or("", |(folder, _)| folder);
+    let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let category = classify(&relative, &source.folder_kinds);
+    LibraryAsset { path: path.to_path_buf(), name, folder: folder.to_string(), category }
+}
+
+// Folders inside a pack are shown from the objects or patterns folder down, as DungeonDraft shows them.
+fn pack_asset(source: &Source, inner: &str) -> LibraryAsset {
+    let below = inner.strip_prefix(TEXTURES_DIR).and_then(|rest| rest.split_once('/')).map_or(inner, |(_, below)| below);
+    let (folder, file) = below.rsplit_once('/').unwrap_or(("", below));
+    let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string();
+    let category = classify(inner, &source.folder_kinds);
+    LibraryAsset { path: source.path.join(inner), name, folder: folder.to_string(), category }
+}
+
+fn scan(source: &Source) -> Vec<LibraryAsset> {
+    WalkDir::new(&source.path)
         .sort_by_file_name()
         .into_iter()
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_file() && is_image(entry.path()))
-        .map(|entry| {
-            let path = entry.path();
-            let folder = path
-                .parent()
-                .and_then(|parent| parent.strip_prefix(root).ok())
-                .map(|relative| relative.to_string_lossy().replace('\\', "/"))
-                .unwrap_or_default();
-            let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-            LibraryAsset { path: path.to_path_buf(), name, folder }
-        })
+        .map(|entry| folder_asset(source, entry.path()))
         .collect()
 }
 
-// Folders inside a pack are shown from the objects or patterns folder down, as DungeonDraft shows them.
-fn scan_pack(packs: &Packs, path: &Path, kind: AssetKind) -> std::io::Result<Vec<LibraryAsset>> {
-    let pack = packs.get(path)?;
-    let dir = kind.pack_dir();
-    let assets = pack
-        .images(dir)
-        .into_iter()
-        .filter(|inner| kind.includes(&inner[dir.len()..]))
-        .map(|inner| {
-            let relative = &inner[dir.len()..];
-            let (folder, file) = relative.rsplit_once('/').unwrap_or(("", relative));
-            let name = file.rsplit_once('.').map_or(file, |(stem, _)| stem).to_string();
-            LibraryAsset { path: path.join(inner), name, folder: folder.to_string() }
-        })
-        .collect();
-    Ok(assets)
+fn scan_pack(packs: &Packs, source: &Source) -> io::Result<Vec<LibraryAsset>> {
+    let pack = packs.get(&source.path)?;
+    Ok(pack.images(TEXTURES_DIR).into_iter().map(|inner| pack_asset(source, inner)).collect())
+}
+
+// None once the asset is gone from its folder or pack, or its source from the library.
+fn find(packs: &Packs, sources: &[Source], path: &Path) -> Option<LibraryAsset> {
+    let source = sources.iter().find(|s| path.starts_with(&s.path))?;
+    if !is_pack(&source.path) {
+        return path.is_file().then(|| folder_asset(source, path));
+    }
+    let (_, inner) = split_pack_path(path)?;
+    packs.get(&source.path).ok()?.contains(&inner).then(|| pack_asset(source, &inner))
 }
 
 #[tauri::command]
@@ -185,20 +179,43 @@ pub fn remove_library_source(library: State<Library>, path: PathBuf) -> Result<V
 }
 
 #[tauri::command]
+pub fn set_folder_kind(
+    library: State<Library>,
+    path: PathBuf,
+    folder: String,
+    kind: Option<Category>,
+) -> Result<Vec<Source>, String> {
+    library.set_folder_kind(&path, folder, kind).map_err(|e| e.to_string())
+}
+
+// Every image comes back with its category, so the browser can switch between kinds without scanning again.
+#[tauri::command]
 pub async fn scan_library_source(
     library: State<'_, Library>,
     packs: State<'_, Packs>,
     path: PathBuf,
-    kind: AssetKind,
 ) -> Result<Vec<LibraryAsset>, String> {
-    if !library.sources().iter().any(|s| s.path == path) {
+    let Some(source) = library.sources().into_iter().find(|s| s.path == path) else {
         return Err(format!("{} is not a library folder", path.display()));
-    }
+    };
     let packs = packs.inner().clone();
-    // A plain folder has no set layout, so any of its images can be used either way.
-    tauri::async_runtime::spawn_blocking(move || if is_pack(&path) { scan_pack(&packs, &path, kind) } else { Ok(scan(&path)) })
+    tauri::async_runtime::spawn_blocking(move || if is_pack(&path) { scan_pack(&packs, &source) } else { Ok(scan(&source)) })
         .await
         .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+// Assets by path from any source, such as the recently used ones, in the order asked for.
+#[tauri::command]
+pub async fn find_library_assets(
+    library: State<'_, Library>,
+    packs: State<'_, Packs>,
+    paths: Vec<PathBuf>,
+) -> Result<Vec<LibraryAsset>, String> {
+    let sources = library.sources();
+    let packs = packs.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || paths.iter().filter_map(|path| find(&packs, &sources, path)).collect())
+        .await
         .map_err(|e| e.to_string())
 }
 
@@ -222,6 +239,14 @@ mod tests {
         Library::load(dir.join("library.json"))
     }
 
+    fn source(path: &Path) -> Source {
+        Source { path: path.to_path_buf(), pixels_per_cell: 256, folder_kinds: BTreeMap::new() }
+    }
+
+    fn listed(assets: &[LibraryAsset]) -> Vec<(&str, &str, Category)> {
+        assets.iter().map(|a| (a.folder.as_str(), a.name.as_str(), a.category)).collect()
+    }
+
     #[test]
     fn finds_images_in_nested_folders_and_skips_other_files() {
         let root = tempfile::tempdir().unwrap();
@@ -230,10 +255,72 @@ mod tests {
         fs::write(root.path().join("Barrel.WEBP"), b"").unwrap();
         fs::write(root.path().join("readme.txt"), b"").unwrap();
 
-        let assets = scan(root.path());
+        let assets = scan(&source(root.path()));
 
         let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
         assert_eq!(found, [("", "Barrel"), ("Clutter/Paper", "Ledger_1x1")]);
+    }
+
+    #[test]
+    fn sorts_a_folders_images_by_kind_with_the_kinds_set_on_its_folders() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("Walls")).unwrap();
+        fs::create_dir_all(root.path().join("Rugs")).unwrap();
+        fs::write(root.path().join("Walls/Stone.png"), b"").unwrap();
+        fs::write(root.path().join("Rugs/Red.png"), b"").unwrap();
+        let mut rugs = source(root.path());
+        rugs.folder_kinds.insert("Rugs".into(), Category::Patterns);
+
+        let assets = scan(&rugs);
+
+        assert_eq!(listed(&assets), [("Rugs", "Red", Category::Patterns), ("Walls", "Stone", Category::Walls)]);
+    }
+
+    #[test]
+    fn keeps_folder_kinds_across_restarts_and_clears_them_on_auto() {
+        let config = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let library = library_in(config.path());
+        let path = library.add(folder.path(), 256).unwrap()[0].path.clone();
+
+        library.set_folder_kind(&path, "Rugs".into(), Some(Category::Patterns)).unwrap();
+        assert_eq!(library_in(config.path()).sources()[0].folder_kinds.get("Rugs"), Some(&Category::Patterns));
+
+        let sources = library.set_folder_kind(&path, "Rugs".into(), None).unwrap();
+        assert!(sources[0].folder_kinds.is_empty());
+    }
+
+    #[test]
+    fn loads_sources_saved_before_folder_kinds() {
+        let config = tempfile::tempdir().unwrap();
+        fs::write(config.path().join("library.json"), r#"[{"path":"C:/assets","pixelsPerCell":200}]"#).unwrap();
+
+        let sources = library_in(config.path()).sources();
+
+        assert_eq!(sources[0].pixels_per_cell, 200);
+        assert!(sources[0].folder_kinds.is_empty());
+    }
+
+    #[test]
+    fn finds_recent_assets_in_any_source_and_skips_ones_that_are_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Loose");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("Oak.png"), b"").unwrap();
+        let pack = dir.path().join("Props.dungeondraft_pack");
+        crate::pack::tests::write_pack(&pack, &[("textures/objects/Crates/Crate_2x2.webp", b"")]);
+        let sources = [source(&folder), source(&pack)];
+
+        let paths = [
+            pack.join("textures/objects/Crates/Crate_2x2.webp"),
+            folder.join("Deleted.png"),
+            folder.join("Oak.png"),
+            pack.join("textures/objects/Gone.webp"),
+            dir.path().join("Elsewhere.png"),
+        ];
+        let found: Vec<_> = paths.iter().filter_map(|p| find(&Packs::default(), &sources, p)).collect();
+
+        assert_eq!(listed(&found), [("Crates", "Crate_2x2", Category::Objects), ("", "Oak", Category::Objects)]);
     }
 
     #[test]
@@ -272,48 +359,45 @@ mod tests {
             &[("textures/objects/Barrel.webp", b""), ("textures/objects/Crates/Crate_2x2.webp", b"")],
         );
 
-        let assets = scan_pack(&Packs::default(), &path, AssetKind::Objects).unwrap();
+        let assets = scan_pack(&Packs::default(), &source(&path)).unwrap();
 
-        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
-        assert_eq!(found, [("", "Barrel"), ("Crates", "Crate_2x2")]);
+        assert_eq!(listed(&assets), [("", "Barrel", Category::Objects), ("Crates", "Crate_2x2", Category::Objects)]);
         assert_eq!(assets[0].path, path.join("textures/objects/Barrel.webp"));
     }
 
     #[test]
-    fn lists_a_packs_patterns_apart_from_its_objects() {
+    fn lists_every_kind_in_a_pack_from_its_own_folder_down() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Floors.dungeondraft_pack");
-        crate::pack::tests::write_pack(
-            &path,
-            &[("textures/objects/Barrel.webp", b""), ("textures/patterns/normal/Wood/Planks_A.webp", b"")],
-        );
-
-        let assets = scan_pack(&Packs::default(), &path, AssetKind::Patterns).unwrap();
-
-        let found: Vec<_> = assets.iter().map(|a| (a.folder.as_str(), a.name.as_str())).collect();
-        assert_eq!(found, [("normal/Wood", "Planks_A")]);
-    }
-
-    #[test]
-    fn lists_a_packs_doors_apart_from_its_windows() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Doors.dungeondraft_pack");
+        let path = dir.path().join("Castle.dungeondraft_pack");
         crate::pack::tests::write_pack(
             &path,
             &[
+                ("data/default.dungeondraft_tags", b"{}"),
+                ("preview.png", b""),
+                ("textures/objects/Barrel.webp", b""),
+                ("textures/patterns/normal/Wood/Planks_A.webp", b""),
+                ("textures/terrain/Mud.png", b""),
                 ("textures/walls/Brick_A.png", b""),
                 ("textures/portals/Doors/Door_Wood_A_1x1.webp", b""),
                 ("textures/portals/Windows/Window_Glass_A_1x1.webp", b""),
+                ("textures/paths/Road.png", b""),
             ],
         );
 
-        let names = |kind| {
-            let assets = scan_pack(&Packs::default(), &path, kind).unwrap();
-            assets.into_iter().map(|a| (a.folder, a.name)).collect::<Vec<_>>()
-        };
+        let assets = scan_pack(&Packs::default(), &source(&path)).unwrap();
 
-        assert_eq!(names(AssetKind::Doors), [("Doors".to_string(), "Door_Wood_A_1x1".to_string())]);
-        assert_eq!(names(AssetKind::Windows), [("Windows".to_string(), "Window_Glass_A_1x1".to_string())]);
+        assert_eq!(
+            listed(&assets),
+            [
+                ("", "Barrel", Category::Objects),
+                ("", "Road", Category::Other),
+                ("normal/Wood", "Planks_A", Category::Patterns),
+                ("Doors", "Door_Wood_A_1x1", Category::Doors),
+                ("Windows", "Window_Glass_A_1x1", Category::Windows),
+                ("", "Mud", Category::Terrain),
+                ("", "Brick_A", Category::Walls),
+            ]
+        );
     }
 
     #[test]

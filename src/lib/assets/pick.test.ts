@@ -20,8 +20,8 @@ describe("drawAsset", () => {
 
 describe("sourceFor", () => {
   const sources = [
-    { path: "C:\\assets\\forest", pixelsPerCell: 256 },
-    { path: "C:\\assets\\forest-extra", pixelsPerCell: 128 },
+    { path: "C:\\assets\\forest", pixelsPerCell: 256, folderKinds: {} },
+    { path: "C:\\assets\\forest-extra", pixelsPerCell: 128, folderKinds: {} },
   ];
 
   it("finds the library folder an asset lives in", () => {
