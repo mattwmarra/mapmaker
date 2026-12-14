@@ -41,6 +41,12 @@ export function visibleFolders(folders: string[], expanded: Set<string>) {
   });
 }
 
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+// Natural order, so Barrel_2 comes before Barrel_10. Packs list their files in no useful order, so the scan's is not
+// relied on.
+export const sortByName = (assets: LibraryAsset[]) => [...assets].sort((a, b) => byName.compare(a.name, b.name));
+
 export function filterAssets(assets: LibraryAsset[], folder: string, query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return assets.filter((asset) => {

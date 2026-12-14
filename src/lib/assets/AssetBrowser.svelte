@@ -1,7 +1,7 @@
 <script lang="ts">
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
-  import { filterAssets, folderCounts, folderList } from "./filter";
+  import { filterAssets, folderCounts, folderList, sortByName } from "./filter";
   import FolderTree from "./FolderTree.svelte";
   import { selectAssets } from "./multiSelect";
   import {
@@ -47,7 +47,7 @@
 
   const source = $derived(sources.find((s) => s.path === sourcePath));
   const tab = $derived(tabs.find((t) => t.kind === kind));
-  const listed = $derived(tab ? inTab(assets, tab) : []);
+  const listed = $derived(tab ? sortByName(inTab(assets, tab)) : []);
   // Each kind in a pack starts its folders afresh, so only the current kind's belong together. A plain folder shows
   // all of its folders, so one sorted as the wrong kind can still be right-clicked.
   const folders = $derived(folderList(isPack(sourcePath) ? listed : assets));

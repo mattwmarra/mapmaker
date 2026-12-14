@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterAssets, folderCounts, folderList, visibleFolders } from "./filter";
+import { filterAssets, folderCounts, folderList, sortByName, visibleFolders } from "./filter";
 import type { LibraryAsset } from "./library";
 
 function asset(folder: string, name: string): LibraryAsset {
@@ -64,5 +64,12 @@ describe("filterAssets", () => {
 
   it("matches search words against the folder path too", () => {
     expect(names(filterAssets(assets, "", "glassware"))).toEqual(["Bottle_Green_A1_1x1"]);
+  });
+});
+
+describe("sortByName", () => {
+  it("sorts by name ignoring case, with numbers in numeric order", () => {
+    const barrels = [asset("b", "barrel_10"), asset("a", "Crate"), asset("c", "Barrel_2"), asset("a", "anvil")];
+    expect(sortByName(barrels).map((a) => a.name)).toEqual(["anvil", "Barrel_2", "barrel_10", "Crate"]);
   });
 });

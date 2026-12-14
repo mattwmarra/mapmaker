@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import AssetGrid from "./AssetGrid.svelte";
-  import { filterAssets } from "./filter";
+  import { filterAssets, sortByName } from "./filter";
   import { librarySources, scanLibrarySource, type LibraryAsset, type Source } from "./library";
   import type { PickedAsset } from "./pick";
   import { inTab, type AssetTab } from "./tabs";
@@ -30,7 +30,7 @@
   // Kept inside the window, the way a context menu is.
   const left = $derived(Math.max(0, Math.min(x, window.innerWidth - width)));
   const top = $derived(Math.max(0, Math.min(y, window.innerHeight - height)));
-  const listed = $derived(inTab(assets, tab));
+  const listed = $derived(sortByName(inTab(assets, tab)));
   const shown = $derived(filterAssets(listed, "", query));
   const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
