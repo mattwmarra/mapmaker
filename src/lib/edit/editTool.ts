@@ -7,10 +7,22 @@ import type { Editor } from "$lib/map/editor";
 import { shortcut, type MenuEntry } from "$lib/ui/menu";
 import { rectBetween, rectTouches, type Rect } from "./box";
 import type { Clipboard } from "./clipboard.svelte";
-import type { EditableLayer, Edit } from "./editable";
+import type { EditableLayer, Edit, ItemPoint } from "./editable";
 import { clipboardMenu, flipItems } from "./edits";
 import { cornerHandles, resizeCursor, resizing, type Handle } from "$lib/structures/roomHandles";
-import { ACCENT, boundsOf, center, distance, drawGizmo, drawRubberBand, edges, gripAt, type Grip } from "./gizmo";
+import {
+  ACCENT,
+  boundsOf,
+  center,
+  distance,
+  drawGizmo,
+  drawItemPoints,
+  drawRubberBand,
+  edges,
+  gripAt,
+  itemPointAt,
+  type Grip,
+} from "./gizmo";
 import type { Selection } from "./selection";
 import { QUARTER_TURN, snapAngle, type Change } from "./transform";
 
@@ -23,6 +35,7 @@ type Gesture =
   | { kind: "scale"; center: Point; startDistance: number; grab: Grab }
   | { kind: "rotate"; center: Point; startAngle: number; grab: Grab }
   | { kind: "stretch"; box: Rect; handle: Handle; even: boolean; grab: Grab }
+  | { kind: "point"; moveTo: ItemPoint["moveTo"] }
   | { kind: "box"; from: Point; to: Point; additive: boolean };
 
 const angle = (from: Point, to: Point) => Math.atan2(to.y - from.y, to.x - from.x);
@@ -76,6 +89,7 @@ export function createEditTool(
 
   const rotates = () => !layer.stretchHandles;
   const handles = () => layer.stretchHandles?.([...selection.ids]) ?? cornerHandles;
+  const itemPoints = () => layer.points?.([...selection.ids]) ?? [];
 
   function bounds() {
     const points = [...selection.ids].flatMap(outlinePoints);
@@ -97,6 +111,7 @@ export function createEditTool(
     if (gesture?.kind === "box") return drawRubberBand(gizmo, gesture.from, gesture.to);
     const box = bounds();
     if (box) drawGizmo(gizmo, box, px(), handles(), rotates());
+    drawItemPoints(gizmo, itemPoints(), px());
   }
 
   function preview(grab: Grab, change: Change) {
@@ -165,6 +180,11 @@ export function createEditTool(
       label.destroy();
     },
     down(point, event) {
+      const itemPoint = itemPointAt(itemPoints(), point, px());
+      if (itemPoint) {
+        gesture = { kind: "point", moveTo: itemPoint.moveTo };
+        return;
+      }
       const box = bounds();
       const grip = box && gripAt(box, point, px(), handles(), rotates());
       if (box && grip) {
@@ -191,7 +211,8 @@ export function createEditTool(
       if (!gesture) {
         const grip = gripUnder(point);
         const resize = (handle: Handle) => (layer.stretchHandles ? resizeCursor(handle) : "nwse-resize");
-        context.setCursor(grip === "rotate" ? "grab" : grip ? resize(grip) : "");
+        const onPoint = itemPointAt(itemPoints(), point, px()) !== null;
+        context.setCursor(onPoint ? "move" : grip === "rotate" ? "grab" : grip ? resize(grip) : "");
         // The canvas has no tooltips, so the knob says how to snap while the pointer is over it.
         if (grip === "rotate") showLabel(label, "Shift: 15° steps   Alt: 90°", point, context.zoom());
         else label.visible = false;
@@ -216,6 +237,9 @@ export function createEditTool(
         }
         case "stretch":
           preview(gesture.grab, stretch(gesture, point));
+          break;
+        case "point":
+          editor.preview(gesture.moveTo(point, snap).command);
           break;
         case "box":
           gesture.to = point;

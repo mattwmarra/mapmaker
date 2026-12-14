@@ -89,6 +89,44 @@ describe("pathEditable", () => {
     expect(paths().map((p) => p.id)).toEqual(["road", "river"]);
   });
 
+  it("drags one of a path's points and leaves the rest", () => {
+    const { editor, roads, paths } = laid(path("road", [[0, 0], [100, 0], [200, 0]]));
+    const bend = roads.points!(["road"]).find((p) => !p.between && p.at.x === 100)!;
+
+    editor.run(bend.moveTo({ x: 100, y: 80 }, false).command);
+
+    expect(paths()[0].points).toEqual([{ x: 0, y: 0 }, { x: 100, y: 80 }, { x: 200, y: 0 }]);
+  });
+
+  it("adds a point where the point between two others is dragged", () => {
+    const { editor, roads, paths } = laid(path("road", [[0, 0], [200, 0]]));
+    const between = roads.points!(["road"]).find((p) => p.between)!;
+
+    expect(between.at).toEqual({ x: 100, y: 0 });
+    editor.run(between.moveTo({ x: 100, y: 60 }, false).command);
+
+    expect(paths()[0].points).toEqual([{ x: 0, y: 0 }, { x: 100, y: 60 }, { x: 200, y: 0 }]);
+  });
+
+  it("adds a point between a closed path's last point and its first", () => {
+    const { editor, roads, paths } = laid({ ...path("road", [[0, 0], [100, 0], [100, 100]]), closed: true });
+    const betweens = roads.points!(["road"]).filter((p) => p.between);
+
+    expect(betweens).toHaveLength(3);
+    editor.run(betweens[2].moveTo({ x: 0, y: 100 }, false).command);
+
+    expect(paths()[0].points.at(-1)).toEqual({ x: 0, y: 100 });
+  });
+
+  it("snaps a dragged point so a path a square wide runs down the middle of the squares", () => {
+    const { editor, roads, paths } = laid({ ...path("road", [[50, 50], [250, 50]]), width: 100 });
+    const end = roads.points!(["road"])[1];
+
+    editor.run(end.moveTo({ x: 240, y: 170 }, true).command);
+
+    expect(paths()[0].points[1]).toEqual({ x: 250, y: 150 });
+  });
+
   it("closes a path from the menu, but not one of two points", () => {
     const { roads, paths } = laid(path("road", [[0, 0], [100, 0], [50, 80]]), path("lane", [[0, 0], [10, 0]]));
 

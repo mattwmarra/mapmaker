@@ -1,11 +1,12 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { EditableLayer } from "$lib/edit/editable";
 import { offsetBy, pointMap, sizeFactor } from "$lib/edit/transform";
+import { snapPoint } from "$lib/grid/snap";
 import { setPaths } from "$lib/map/commands";
 import { newId, pathLayer, type Path } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
-import { pathCovers, pathOutline } from "./path";
+import { pathCovers, pathOutline, spanCount, spanPoint } from "./path";
 
 function centerOf(paths: Path[]): Point {
   const points = paths.flatMap((p) => p.points);
@@ -42,6 +43,29 @@ export function pathEditable(editor: Editor, layerId: string): EditableLayer {
         );
         return { command: setPaths(layerId, changed), ids };
       };
+    },
+    // A point snaps the way the path's middle does when drawn, so its edges land on grid lines.
+    points(ids) {
+      const before = paths();
+      const cell = editor.map.cellSize;
+      return picked(ids).flatMap((path) => {
+        const placed = (to: Point, snap: boolean) => (snap ? snapPoint(to, { width: path.width, height: path.width }, cell) : to);
+        const edit = (points: Point[]) => ({
+          command: setPaths(layerId, before.map((p) => (p.id === path.id ? { ...p, points } : p))),
+          ids,
+        });
+        const bends = path.points.map((at, i) => ({
+          at,
+          between: false,
+          moveTo: (to: Point, snap: boolean) => edit(path.points.with(i, placed(to, snap))),
+        }));
+        const betweens = Array.from({ length: spanCount(path) }, (_, span) => ({
+          at: spanPoint(path, span, 0.5),
+          between: true,
+          moveTo: (to: Point, snap: boolean) => edit(path.points.toSpliced(span + 1, 0, placed(to, snap))),
+        }));
+        return [...bends, ...betweens];
+      });
     },
     remove: (ids) => setPaths(layerId, paths().filter((p) => !ids.includes(p.id))),
     copy(ids) {

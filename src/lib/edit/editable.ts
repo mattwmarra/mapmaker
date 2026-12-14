@@ -20,6 +20,15 @@ export interface Copied {
   center: Point;
 }
 
+// A point an item is drawn through, which drags on its own, such as a bend in a path. Dragging a point between two
+// others adds it to the item there.
+export interface ItemPoint {
+  at: Point;
+  between: boolean;
+  // Measures from the item as it was when its points were asked for, since every frame of a drag previews from there.
+  moveTo(to: Point, snap: boolean): Edit;
+}
+
 // What Edit mode needs to know about one kind of layer: what its items are, where they lie and how they change.
 export interface EditableLayer {
   kind: Layer["kind"];
@@ -33,6 +42,8 @@ export interface EditableLayer {
   grab(ids: string[]): (change: Change) => Edit | null;
   // Rooms stretch from these instead of scaling from the corners, and stay square to the grid, so they never turn.
   stretchHandles?(ids: string[]): Handle[];
+  // Handles on the selected items' own points, shown along with the selection's box.
+  points?(ids: string[]): ItemPoint[];
   remove(ids: string[]): Command;
   copy(ids: string[]): Copied;
   paste(copied: Copied, offset: Point): Edit;
