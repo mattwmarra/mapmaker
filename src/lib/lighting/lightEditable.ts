@@ -5,7 +5,7 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { capsuleShape, shapeRings } from "$lib/shapes/shapes";
-import { lightEnd, lightNear, lightReach, lightStart } from "./light";
+import { lightAt, lightEnd, lightReach, lightStart } from "./light";
 import { HANDLE_REACH } from "./lightTool";
 
 const ARC_POINTS = 24;
@@ -52,7 +52,7 @@ export function lightEditable(editor: Editor, layerId: string): EditableLayer {
   return {
     kind: "lighting",
     ids: () => lights().map((l) => l.id),
-    itemAt: (point, canvas) => lights().findLast((l) => lightNear(l, point, HANDLE_REACH / canvas.zoom()))?.id ?? null,
+    itemAt: (point, canvas) => lightAt(lights(), point, HANDLE_REACH / canvas.zoom())?.id ?? null,
     outline: (id) => lightOutline(lights().find((l) => l.id === id)!),
     grab(ids) {
       // Copies, because previews change the live lights.

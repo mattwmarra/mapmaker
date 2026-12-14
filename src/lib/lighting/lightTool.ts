@@ -6,7 +6,7 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
-import { createLight, distanceFromSource, lightCovers, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
+import { createLight, lightAt as lightUnder, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
 import { visionCheck, VisionView } from "./vision.svelte";
 
 const ACCENT = 0xd9a441;
@@ -101,13 +101,8 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
   }
 
   // Searches from the top, so the light drawn last is the one you get.
-  // Where lights overlap, the click goes to the one shining from nearest it, so each torch in a row can still be picked.
   function lightAt(point: Point) {
-    const covering = layer().lights.filter((l) => lightCovers(l, point, HANDLE_REACH * px()));
-    return covering.reduce<Light | null>(
-      (nearest, l) => (!nearest || distanceFromSource(l, point) <= distanceFromSource(nearest, point) ? l : nearest),
-      null,
-    );
+    return lightUnder(layer().lights, point, HANDLE_REACH * px());
   }
 
   function draw() {

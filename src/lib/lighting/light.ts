@@ -46,6 +46,16 @@ export function distanceFromSource(light: Light, point: Point) {
   return Math.hypot(point.x - start.x, point.y - start.y);
 }
 
+// Where lights overlap, a click goes to the one shining from nearest it, so each torch in a row can still be picked.
+export function lightAt(lights: Light[], point: Point, reach: number) {
+  return lights
+    .filter((l) => lightCovers(l, point, reach))
+    .reduce<Light | null>(
+      (nearest, l) => (!nearest || distanceFromSource(l, point) <= distanceFromSource(nearest, point) ? l : nearest),
+      null,
+    );
+}
+
 // Whether a click lands in a light: anywhere it shines, or within reach of its source, so a light too small to hit stays
 // clickable. A gradient lights the whole map, so only its line counts. Reach is in map pixels.
 export function lightCovers(light: Light, point: Point, reach: number) {
