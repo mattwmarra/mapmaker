@@ -37,6 +37,8 @@
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
+  import PathBar from "$lib/paths/PathBar.svelte";
+  import { PathMode } from "$lib/paths/pathMode.svelte";
   import PathPanel from "$lib/paths/PathPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
@@ -84,6 +86,7 @@
   const brush = new Brush();
   const structures = new StructureMode(editor);
   const paint = new PaintMode();
+  const paths = new PathMode();
   const wallSelection = structures.wallSelection;
   const structureSelection = structures.selection;
   let picked = $state<Pick | null>(null);
@@ -133,8 +136,9 @@
   const editing = $derived(activeMode === "edit" || (activeMode === "place" && !usablePick));
   const lighting = $derived(activeMode === "light");
   const painting = $derived(activeMode === "paint");
-  const drawingPaths = $derived(painting && layerKind === "paths");
-  const paintArt = $derived(drawingPaths ? paint.pathArt : paint.pattern);
+  const drawingPaths = $derived(activeMode === "path");
+  // The art Paint or Path mode lays down, which the asset browser picks while either is on.
+  const modeArt = $derived(drawingPaths ? paths.art : painting ? paint.pattern : null);
   const building = $derived(activeMode === "structure");
   const walling = $derived(building && structures.tool === "walls");
   // What the edit keys and menu entries act on: the active layer, when it is being edited.
@@ -167,8 +171,13 @@
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, (id) => editableFor(editor, id), editingSelection, clipboard, snapping, activateLayer);
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
+    if (drawingPaths) {
+      if (layerKind !== "paths") return null;
+      const tool = paths.createTool(editor, layerId, snapping, cellSize, placeScale);
+      return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
+    }
     if (painting) {
-      if (layerKind !== "floor" && layerKind !== "paint" && layerKind !== "paths" && layerKind !== "water") return null;
+      if (layerKind !== "floor" && layerKind !== "paint" && layerKind !== "water") return null;
       const tool = paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
       return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
@@ -286,7 +295,7 @@
 
   // The click that asked for an asset still counts once one is picked, so a fill or a dab lands where the builder clicked.
   async function chooseFromPrompt(asset: PickedAsset, prompt: { point: Point; event: PointerEvent }) {
-    if (painting) paintArt.pick(asset);
+    if (modeArt) modeArt.pick(asset);
     else pick({ groupId: null, assets: [asset] });
     await tick();
     tool?.down(prompt.point, prompt.event);
@@ -300,12 +309,13 @@
     modeSwitch.choose(mode === "place" || mode === "scatter" ? mode : "place");
   }
 
-  // Paint mode paints crisp on a texture layer, soft on a paint layer, along curves on a path layer and water on a water
-  // layer, Structure mode's tools split between structure and texture layers, sight walls belong to the map rather than
-  // a layer, and Edit mode works on any layer.
+  // Paint mode paints crisp on a texture layer, soft on a paint layer and water on a water layer, Structure mode's tools
+  // split between structure and texture layers, sight walls belong to the map rather than a layer, and Edit mode works on
+  // any layer.
   function modeKinds(m: Mode): Layer["kind"][] {
     if (m === "light") return ["lighting"];
-    if (m === "paint") return ["floor", "paint", "paths", "water"];
+    if (m === "paint") return ["floor", "paint", "water"];
+    if (m === "path") return ["paths"];
     if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
     if (m === "edit") return ["stamps", "floor", "paint", "water", "paths", "structure", "lighting", "labels"];
     return ["stamps"];
@@ -333,13 +343,14 @@
     else modeSwitch.set(next);
   }
 
-  // Pattern, paint, path and water layers open Paint mode, unless Structure mode is already painting floors on a pattern
-  // layer. Labels have no mode of their own, so they open Edit mode.
+  // Pattern, paint and water layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
+  // Labels have no mode of their own, so they open Edit mode.
   function layerMode(kind: Layer["kind"], current: Mode): Mode {
     if (kind === "labels") return "edit";
-    if (kind === "stamps") return current === "light" || current === "paint" || current === "structure" ? "place" : current;
+    if (kind === "paths") return "path";
+    if (kind === "stamps") return current === "place" || current === "scatter" ? current : "place";
     const paintingFloors = current === "structure" && structures.tool === "floor";
-    if (kind === "paint" || kind === "paths" || kind === "water" || (kind === "floor" && !paintingFloors)) return "paint";
+    if (kind === "paint" || kind === "water" || (kind === "floor" && !paintingFloors)) return "paint";
     return kind === "lighting" ? "light" : "structure";
   }
 
@@ -435,6 +446,8 @@
           <PlaceHint hint={usablePick ? "placing" : "selecting"} />
         {:else if painting}
           <PaintBar {paint} {brush} {layerKind} onkinds={followLayer} />
+        {:else if drawingPaths}
+          <PathBar bind:settings={paths.settings} art={paths.art} />
         {:else if building}
           <StructureBar mode={structures} {editor} {brush} tools={structureTools} />
         {:else if lighting || (editing && selectedLight)}
@@ -502,14 +515,14 @@
       />
       <AssetBrowser
         kind={drawingPaths ? "paths" : painting ? "patterns" : building ? structures.browsing : "objects"}
-        tabs={assetTabs(activeMode, structures.tool, structures.browsing, drawingPaths)}
+        tabs={assetTabs(activeMode, structures.tool, structures.browsing)}
         onkind={(kind) => (structures.browsing = kind)}
         {picked}
         onpick={pick}
-        choice={painting ? paintArt.asset : building ? structures.art(structures.browsing).asset : null}
+        choice={modeArt ? modeArt.asset : building ? structures.art(structures.browsing).asset : null}
         onchoose={(asset) =>
-          painting ? paintArt.pick(asset) : structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
-        group={building || painting ? null : groupMarks}
+          modeArt ? modeArt.pick(asset) : structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
+        group={building || modeArt ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
         onscale={(s) => (placeScale = s)}
@@ -523,7 +536,7 @@
   <PickerWindow
     x={prompt.event.clientX}
     y={prompt.event.clientY}
-    tab={assetTabs(activeMode, structures.tool, structures.browsing, drawingPaths)[0]}
+    tab={assetTabs(activeMode, structures.tool, structures.browsing)[0]}
     message={drawingPaths
       ? "No path art selected. Pick some to draw with."
       : painting

@@ -1,10 +1,29 @@
 import type { Action } from "$lib/actions/action";
 import type { ModeSwitch } from "./modeSwitch.svelte";
 
-export type Mode = "place" | "edit" | "scatter" | "paint" | "structure" | "light";
+export type Mode = "place" | "edit" | "scatter" | "paint" | "structure" | "path" | "light";
 
-// In the order of their number keys, with Edit last, since Tab toggles it.
+// In the order a map is built, on the number keys: the ground, the rooms standing on it, the paths running between them,
+// the props and the clutter around them, then the light. Edit comes last, since Tab toggles it.
 export const modes: { id: Mode; label: string; description: string; icon: string }[] = [
+  {
+    id: "paint",
+    label: "Paint",
+    description: "Paint textures, terrain and water onto the ground",
+    icon: "M10 2.5l3.5 3.5-5 5L5 7.5zM5 7.5 2.5 13.5 8.5 11",
+  },
+  {
+    id: "structure",
+    label: "Structure",
+    description: "Draw rooms with walls, doors and windows",
+    icon: "M2.5 13.5v-11h11v11zM2.5 8h5M10 8h3.5M7.5 2.5v8",
+  },
+  {
+    id: "path",
+    label: "Path",
+    description: "Lay roads, rivers, fences and trails along a curve",
+    icon: "M2.5 13.5C2.5 9 7.5 9.5 7.5 6c0-2-1.5-3.5-1.5-3.5M8 13.5C8 9 13 9.5 13 6c0-2-1.5-3.5-1.5-3.5",
+  },
   {
     id: "place",
     label: "Place",
@@ -16,18 +35,6 @@ export const modes: { id: Mode; label: string; description: string; icon: string
     label: "Scatter",
     description: "Brush objects on at random, such as rubble, trees or clutter",
     icon: "M3.5 4h.5M11 3h.5M7.5 7.5h.5M3 11.5h.5M12 10h.5M8 13h.5",
-  },
-  {
-    id: "paint",
-    label: "Paint",
-    description: "Paint textures and terrain onto the ground",
-    icon: "M10 2.5l3.5 3.5-5 5L5 7.5zM5 7.5 2.5 13.5 8.5 11",
-  },
-  {
-    id: "structure",
-    label: "Structure",
-    description: "Draw rooms with walls, doors and windows",
-    icon: "M2.5 13.5v-11h11v11zM2.5 8h5M10 8h3.5M7.5 2.5v8",
   },
   {
     id: "light",

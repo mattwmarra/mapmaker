@@ -29,10 +29,10 @@ const toolKinds: Record<StructureTool, AssetKind[]> = {
   walls: [],
 };
 
-// The structure editor can send the browser to any art of a picked structure, so that tab joins the tool's own. Paint
-// mode offers path art while drawing paths.
-export function assetTabs(mode: Mode, tool: StructureTool, browsing: AssetKind, drawingPaths = false): AssetTab[] {
-  if (mode === "paint") return [drawingPaths ? pathsTab : texturesTab];
+// The structure editor can send the browser to any art of a picked structure, so that tab joins the tool's own.
+export function assetTabs(mode: Mode, tool: StructureTool, browsing: AssetKind): AssetTab[] {
+  if (mode === "paint") return [texturesTab];
+  if (mode === "path") return [pathsTab];
   if (mode !== "structure") return [objectsTab];
   const kinds = toolKinds[tool];
   if (kinds.length === 0) return [];

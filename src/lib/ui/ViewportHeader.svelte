@@ -26,7 +26,7 @@
 <div class="header">
   <ModeBar chosen={chosenMode} active={mode} {onmode} />
   <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
-  {#if mode === "place" || mode === "edit" || mode === "paint" || mode === "structure"}
+  {#if mode === "place" || mode === "edit" || mode === "paint" || mode === "structure" || mode === "path"}
     <button
       class="toggle"
       class:on={snapping}

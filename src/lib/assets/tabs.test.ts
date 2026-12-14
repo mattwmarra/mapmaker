@@ -16,7 +16,7 @@ describe("assetTabs", () => {
   });
 
   it("offers path art while drawing paths", () => {
-    expect(assetTabs("paint", "room", "patterns", true)).toEqual([pathsTab]);
+    expect(assetTabs("path", "room", "patterns")).toEqual([pathsTab]);
   });
 
   it("offers the art each structure tool uses", () => {

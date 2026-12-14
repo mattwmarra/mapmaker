@@ -25,19 +25,19 @@ function page(start: Mode) {
 }
 
 describe("mode actions", () => {
-  it("puts Place, Scatter, Paint, Structure and Light on 1 to 5", () => {
+  it("puts the modes on 1 to 6 in the order a map is built", () => {
     const { action } = page("place");
 
-    const keys = ["place", "scatter", "paint", "structure", "light"].map((m) => action(`mode.${m}`).keys);
+    const keys = ["paint", "structure", "path", "place", "scatter", "light"].map((m) => action(`mode.${m}`).keys);
 
-    expect(keys).toEqual([["Digit1"], ["Digit2"], ["Digit3"], ["Digit4"], ["Digit5"]]);
+    expect(keys).toEqual([["Digit1"], ["Digit2"], ["Digit3"], ["Digit4"], ["Digit5"], ["Digit6"]]);
   });
 
   it("switches for good on a tap of a mode key, moving to a layer the mode can use", () => {
     const { modeSwitch, followed, press, release } = page("place");
 
-    press("Digit3", "mode.paint", 1000);
-    release("Digit3", 1100);
+    press("Digit1", "mode.paint", 1000);
+    release("Digit1", 1100);
 
     expect(modeSwitch).toMatchObject({ mode: "paint", previous: "place", borrowed: [] });
     expect(followed).toEqual(["paint"]);
@@ -46,9 +46,9 @@ describe("mode actions", () => {
   it("borrows a mode while its key is held, leaving the chosen mode and layer alone", () => {
     const { modeSwitch, followed, press, release } = page("place");
 
-    press("Digit5", "mode.light", 1000);
+    press("Digit6", "mode.light", 1000);
     expect(modeSwitch.active).toBe("light");
-    release("Digit5", 2000);
+    release("Digit6", 2000);
 
     expect(modeSwitch).toMatchObject({ mode: "place", active: "place", borrowed: [] });
     expect(followed).toEqual([]);
@@ -57,10 +57,10 @@ describe("mode actions", () => {
   it("steps through the active mode's tools on its key, and back with Shift", () => {
     const { drawing, press, release } = page("paint");
 
-    press("Digit3", "mode.paint");
-    release("Digit3", 100);
+    press("Digit1", "mode.paint");
+    release("Digit1", 100);
     expect(drawing()).toBe("fill");
-    press("Digit3", "mode.paint", 200, -1);
+    press("Digit1", "mode.paint", 200, -1);
 
     expect(drawing()).toBe("brush");
   });
