@@ -390,7 +390,7 @@ mod tests {
             listed(&assets),
             [
                 ("", "Barrel", Category::Objects),
-                ("", "Road", Category::Other),
+                ("", "Road", Category::Paths),
                 ("normal/Wood", "Planks_A", Category::Patterns),
                 ("Doors", "Door_Wood_A_1x1", Category::Doors),
                 ("Windows", "Window_Glass_A_1x1", Category::Windows),

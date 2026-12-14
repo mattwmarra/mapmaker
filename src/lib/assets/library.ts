@@ -1,11 +1,11 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
-// Objects are placed as stamps, patterns tile across floors, walls repeat along a structure's walls and doors and
-// windows sit in them.
-export type AssetKind = "objects" | "patterns" | "walls" | "doors" | "windows";
+// Objects are placed as stamps, patterns tile across floors, paths run along a drawn curve, walls repeat along a
+// structure's walls and doors and windows sit in them.
+export type AssetKind = "objects" | "patterns" | "paths" | "walls" | "doors" | "windows";
 
-// What the library sorts an image as. Terrain blends softly in paint layers; other covers DungeonDraft's paths, lights
-// and tilesets, which no tool uses.
+// What the library sorts an image as. Terrain blends softly in paint layers; other covers DungeonDraft's lights and
+// tilesets, which no tool uses.
 export type Category = AssetKind | "terrain" | "other";
 
 export interface Source {

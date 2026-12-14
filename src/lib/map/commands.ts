@@ -2,6 +2,7 @@ import {
   floorLayer,
   lightingLayer,
   paintLayer,
+  pathLayer,
   stampLayer,
   structureLayer,
   type Door,
@@ -12,6 +13,7 @@ import {
   type Light,
   type MapDocument,
   type PaintMark,
+  type Path,
   type Stamp,
   type Structure,
   type Wall,
@@ -64,6 +66,22 @@ export function setPaintMarks(layerId: string, marks: PaintMark[]): Command {
     },
     revert: (map) => {
       paintLayer(map, layerId).marks = previous;
+    },
+  };
+}
+
+// Like paint, since a path is previewed whole as each point is placed or dragged. The scene redraws a path only when
+// its object is replaced, so edits make new paths rather than change them in place.
+export function setPaths(layerId: string, paths: Path[]): Command {
+  let previous: Path[];
+  return {
+    apply: (map) => {
+      const layer = pathLayer(map, layerId);
+      previous = layer.paths;
+      layer.paths = paths;
+    },
+    revert: (map) => {
+      pathLayer(map, layerId).paths = previous;
     },
   };
 }

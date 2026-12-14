@@ -1,0 +1,80 @@
+<script lang="ts">
+  import type { ArtPick } from "./artPick.svelte";
+  import { thumbnailUrl } from "./library";
+  import PickerWindow from "./PickerWindow.svelte";
+  import type { AssetTab } from "./tabs";
+
+  interface Props {
+    art: ArtPick;
+    tab: AssetTab;
+    // Shown in place of a swatch until art is picked, such as "Pick a texture".
+    placeholder: string;
+    // What the picker window asks for.
+    message: string;
+  }
+
+  let { art, tab, placeholder, message }: Props = $props();
+
+  let picker = $state<{ x: number; y: number } | null>(null);
+
+  function openPicker(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    const box = event.currentTarget.getBoundingClientRect();
+    picker = { x: box.left, y: box.bottom + 4 };
+  }
+</script>
+
+<button class:missing={!art.asset} title={art.name ?? placeholder} onclick={openPicker}>
+  {#if art.asset}
+    <img src={thumbnailUrl(art.asset.path)} alt="" draggable="false" />
+    <span>{art.name}</span>
+  {:else}
+    <span>{placeholder}</span>
+  {/if}
+</button>
+
+{#if picker}
+  <PickerWindow {...picker} {tab} {message} onchoose={(asset) => art.pick(asset)} onclose={() => (picker = null)} />
+{/if}
+
+<style>
+  button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 220px;
+    height: 28px;
+    padding: 0 8px 0 3px;
+    background: #1b1d22;
+    border: 1px solid #3a3e47;
+    border-radius: 5px;
+    color: inherit;
+    font: inherit;
+  }
+
+  button.missing {
+    padding-left: 8px;
+  }
+
+  /* The swatch leads, since the builder picks art by how it looks; the name is there to tell look-alikes apart. */
+  img {
+    flex: none;
+    width: 44px;
+    height: 22px;
+    border-radius: 3px;
+    object-fit: cover;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button:hover {
+    border-color: #4a4e58;
+  }
+
+  button.missing span {
+    opacity: 0.6;
+  }
+</style>

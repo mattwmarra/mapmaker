@@ -1,7 +1,6 @@
 <script lang="ts">
+  import ArtButton from "$lib/assets/ArtButton.svelte";
   import type { ArtPick } from "$lib/assets/artPick.svelte";
-  import { thumbnailUrl } from "$lib/assets/library";
-  import PickerWindow from "$lib/assets/PickerWindow.svelte";
   import type { AssetTab } from "$lib/assets/tabs";
   import { floorDrawings, type FloorSettings } from "./floorTool";
 
@@ -13,13 +12,6 @@
   }
 
   let { settings = $bindable(), tab, pattern }: Props = $props();
-
-  let picker = $state<{ x: number; y: number } | null>(null);
-
-  function openPicker(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
-    const box = event.currentTarget.getBoundingClientRect();
-    picker = { x: box.left, y: box.bottom + 4 };
-  }
 </script>
 
 <div class="floor-bar">
@@ -42,26 +34,14 @@
   </div>
 
   {#if !settings.erase}
-    <button class="pattern" class:missing={!pattern.asset} title={pattern.name ?? "Pick a texture"} onclick={openPicker}>
-      {#if pattern.asset}
-        <img src={thumbnailUrl(pattern.asset.path)} alt="" draggable="false" />
-        <span>{pattern.name}</span>
-      {:else}
-        <span>Pick a texture</span>
-      {/if}
-    </button>
+    <ArtButton
+      art={pattern}
+      {tab}
+      placeholder="Pick a texture"
+      message={pattern.asset ? "Pick a texture to paint with." : "No texture selected. Pick one to paint with."}
+    />
   {/if}
 </div>
-
-{#if picker}
-  <PickerWindow
-    {...picker}
-    {tab}
-    message={pattern.asset ? "Pick a texture to paint with." : "No texture selected. Pick one to paint with."}
-    onchoose={(asset) => pattern.pick(asset)}
-    onclose={() => (picker = null)}
-  />
-{/if}
 
 <style>
   .floor-bar {
@@ -93,46 +73,5 @@
   .group button.on {
     background: #d9a441;
     color: #1b1d22;
-  }
-
-  .pattern {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 220px;
-    height: 28px;
-    padding: 0 8px 0 3px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
-    color: inherit;
-    font: inherit;
-  }
-
-  .pattern.missing {
-    padding-left: 8px;
-  }
-
-  /* The swatch leads, since the builder picks a texture by how it looks; the name is there to tell look-alikes apart. */
-  .pattern img {
-    flex: none;
-    width: 44px;
-    height: 22px;
-    border-radius: 3px;
-    object-fit: cover;
-  }
-
-  .pattern span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .pattern:hover {
-    border-color: #4a4e58;
-  }
-
-  .pattern.missing span {
-    opacity: 0.6;
   }
 </style>

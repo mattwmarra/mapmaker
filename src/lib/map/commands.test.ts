@@ -14,6 +14,7 @@ import {
   restackStamps,
   setAmbient,
   setCellSize,
+  setPaths,
   updateDoors,
   updateDropShadow,
   updateGrid,
@@ -26,12 +27,15 @@ import {
 import {
   createLightingLayer,
   createMap,
+  createPathLayer,
   createStampLayer,
   newId,
+  pathLayer,
   type Light,
   type MapDocument,
   type StampLayer,
 } from "./document";
+import { Editor } from "./editor";
 
 function stamp(x: number) {
   return { id: newId(), asset: "tree.png", x, y: 0, rotation: 0, scale: 1, flipX: false, tint: "#ffffff", opacity: 1, blocksLight: false, dropShadow: true };
@@ -130,6 +134,22 @@ describe("commands", () => {
     expect(ground.dropShadow).toEqual(before);
     command.apply(map);
     expect(ground.dropShadow).toEqual({ ...before, on: true, distance: 40 });
+  });
+
+  it("undoes and redoes a path laid on a path layer", () => {
+    const map = createMap("Test", 10, 10);
+    const roads = createPathLayer("Roads");
+    map.layers.push(roads);
+    const editor = new Editor(map);
+    const points = [{ x: 0, y: 0 }, { x: 256, y: 0 }];
+    const path = { id: newId(), asset: "road.png", points, width: 64, smooth: true, closed: false, fadeEnds: true };
+
+    editor.run(setPaths(roads.id, [path]));
+    expect(pathLayer(editor.map, roads.id).paths).toEqual([path]);
+    editor.undo();
+    expect(pathLayer(editor.map, roads.id).paths).toEqual([]);
+    editor.redo();
+    expect(pathLayer(editor.map, roads.id).paths).toEqual([path]);
   });
 
   it("throws when the layer no longer exists", () => {

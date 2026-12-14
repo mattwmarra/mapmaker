@@ -4,6 +4,7 @@ import {
   createLightingLayer,
   createMap,
   createPaintLayer,
+  createPathLayer,
   createStampLayer,
   parseMap,
   usedAssets,
@@ -107,5 +108,15 @@ describe("usedAssets", () => {
     paint.marks = [mark({ asset: "moss.png", scale: 1 }), mark(null)];
 
     expect(usedAssets(map)).toEqual(["moss.png"]);
+  });
+
+  it("lists the art paths are laid with", () => {
+    const map = createMap("Crypt", 10, 10);
+    const roads = createPathLayer("Roads");
+    map.layers.push(roads);
+    const path = (asset: string) => ({ id: asset, asset, points: [], width: 64, smooth: true, closed: false, fadeEnds: false });
+    roads.paths = [path("road.png"), path("river.png")];
+
+    expect(usedAssets(map)).toEqual(["road.png", "river.png"]);
   });
 });

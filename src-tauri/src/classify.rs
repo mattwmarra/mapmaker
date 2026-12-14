@@ -3,14 +3,15 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 // What an image is for: objects are placed as stamps, patterns tile across floors, terrain blends softly in paint
-// layers, walls repeat along a structure's walls and doors and windows sit in them. Other covers DungeonDraft's paths,
-// lights and tilesets, which no tool uses.
+// layers, paths run along a drawn curve, walls repeat along a structure's walls and doors and windows sit in them. Other
+// covers DungeonDraft's lights and tilesets, which no tool uses.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Category {
     Objects,
     Patterns,
     Terrain,
+    Paths,
     Walls,
     Doors,
     Windows,
@@ -27,9 +28,10 @@ fn pack_dir(dir: &str, below: &str) -> Option<Category> {
         "objects" => Category::Objects,
         "patterns" => Category::Patterns,
         "terrain" => Category::Terrain,
+        "paths" => Category::Paths,
         "walls" => Category::Walls,
         "portals" => portal(below),
-        "paths" | "lights" | "tilesets" | "caves" | "materials" => Category::Other,
+        "lights" | "tilesets" | "caves" | "materials" => Category::Other,
         _ => return None,
     };
     Some(category)
@@ -55,6 +57,7 @@ fn art_word(folder: &str) -> Option<Category> {
             Some(Category::Patterns)
         }
         "terrain" => Some(Category::Terrain),
+        "path" | "paths" => Some(Category::Paths),
         _ => None,
     })
 }
@@ -128,7 +131,7 @@ mod tests {
             ("textures/walls/Brick_A.png", Category::Walls),
             ("textures/portals/Doors/Door_Wood_A_1x1.webp", Category::Doors),
             ("textures/portals/Window_Glass_A_1x1.webp", Category::Windows),
-            ("textures/paths/Road.png", Category::Other),
+            ("textures/paths/Road.png", Category::Paths),
             ("textures/tilesets/simple/Cave.png", Category::Other),
             ("Castle Pack/textures/walls/Stone.png", Category::Walls),
             ("Wooden Doors/Oak_Door.png", Category::Doors),
@@ -140,6 +143,7 @@ mod tests {
             ("Floors/Wood.png", Category::Patterns),
             ("Seamless/Grass.webp", Category::Patterns),
             ("Terrain/Mud.png", Category::Terrain),
+            ("Paths/River.png", Category::Paths),
             ("Tiles2/Slate.png", Category::Patterns),
             ("Doorknobs/Brass.png", Category::Objects),
             ("Walls/Floor Tiles/Slate.png", Category::Patterns),

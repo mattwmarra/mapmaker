@@ -18,6 +18,7 @@
     stamps: "stamp",
     floor: "texture",
     paint: "paint",
+    paths: "path",
     structure: "structure",
     lighting: "lighting",
   };

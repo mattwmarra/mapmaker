@@ -2,6 +2,7 @@ import { floorEditable } from "$lib/floors/floorEditable";
 import { lightEditable } from "$lib/lighting/lightEditable";
 import type { Editor } from "$lib/map/editor";
 import { paintEditable } from "$lib/paint/paintEditable";
+import { pathEditable } from "$lib/paths/pathEditable";
 import { stampEditable } from "$lib/stamps/stampEditable";
 import { structureEditable } from "$lib/structures/structureEditable";
 import type { EditableLayer } from "./editable";
@@ -15,6 +16,8 @@ export function editableFor(editor: Editor, layerId: string): EditableLayer {
       return paintEditable(editor, layerId);
     case "floor":
       return floorEditable(editor, layerId);
+    case "paths":
+      return pathEditable(editor, layerId);
     case "structure":
       return structureEditable(editor, layerId);
     case "lighting":
