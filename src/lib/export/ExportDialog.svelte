@@ -67,7 +67,7 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && !progress && onclose()} />
 
-<div class="backdrop" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && !progress && onclose()}>
+<div class="backdrop" role="dialog" aria-modal="true" aria-label="Export map" tabindex="-1" onpointerdown={(e) => e.target === e.currentTarget && !progress && onclose()}>
   <form class="dialog" onsubmit={start}>
     <h2>Export map</h2>
     <label class="row">

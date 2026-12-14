@@ -75,7 +75,7 @@ describe("menuItem", () => {
   it("shows the key, the current mode checked and a disabled action greyed", () => {
     const save = action("map.save", ["global"], { active: () => true, enabled: () => false });
 
-    expect(menuItem(save, "Ctrl+S")).toMatchObject({ label: "map.save", shortcut: "Ctrl+S", checked: true, disabled: true });
+    expect(menuItem(save)).toMatchObject({ label: "map.save", shortcutId: "map.save", checked: true, disabled: true });
   });
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
@@ -167,7 +168,7 @@
   <header>
     <h2>Assets</h2>
     {#if selected.length > 0}
-      <span class="selected" title="Ctrl+click or Shift+click to select more. Ctrl+G makes an asset group from the selection.">
+      <span class="selected" title={`Ctrl+click or Shift+click to select more. ${hotkeys.label("assets.group")} makes an asset group from the selection.`}>
         {selected.length} selected
       </span>
     {/if}

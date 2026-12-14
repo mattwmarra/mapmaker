@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { Brush } from "./brush";
 
   let { brush }: { brush: Brush } = $props();
 </script>
 
-<div class="brush-bar" title="Brush size. [ and ] shrink and grow it.">
+<div class="brush-bar" title={`Brush size. ${hotkeys.label("brush.smaller")} and ${hotkeys.label("brush.larger")} shrink and grow it.`}>
   <span>Size</span>
   <NumberField
     value={$brush.squares}

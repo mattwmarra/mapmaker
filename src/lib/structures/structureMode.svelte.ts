@@ -180,7 +180,7 @@ export class StructureMode {
     const cellSize = editor.map.cellSize;
     const save = (changed: Structure) =>
       editor.run(setStructures(layerId, structures.map((s) => (s.id === changed.id ? changed : s))));
-    const remove = (label: string) => ({ label, shortcut: "Del", action: () => this.deleteSelected(layerId) });
+    const remove = (label: string) => ({ label, shortcutId: "selection.delete", action: () => this.deleteSelected(layerId) });
 
     const under = openingUnder(structures, point, reach);
     if (under) {
@@ -224,7 +224,7 @@ export class StructureMode {
 
     return [
       { label: "Draw Room", action: () => this.use("room") },
-      { label: "Deselect", shortcut: "Esc", disabled: !selection.picked, action: () => selection.set(null) },
+      { label: "Deselect", shortcutId: "selection.escape", disabled: !selection.picked, action: () => selection.set(null) },
     ];
   }
 

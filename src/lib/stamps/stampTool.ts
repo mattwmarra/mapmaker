@@ -64,10 +64,10 @@ export function createStampTool(
 
   return {
     menu: () => [
-      { label: "Turn", shortcut: "R", action: () => orientation.turn(QUARTER_TURN) },
-      { label: "Flip", shortcut: "F", action: () => orientation.flip() },
+      { label: "Turn", shortcutId: "stamp.turn", action: () => orientation.turn(QUARTER_TURN) },
+      { label: "Flip", shortcutId: "stamp.flip", action: () => orientation.flip() },
       "separator",
-      { label: "Stop Placing", shortcut: "Esc", action: onstop },
+      { label: "Stop Placing", shortcutId: "selection.escape", action: onstop },
     ],
     attach: (canvas) => {
       context = canvas;

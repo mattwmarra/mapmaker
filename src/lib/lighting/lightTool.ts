@@ -261,7 +261,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       if (!hit) {
         return [
           { label: "Add Light Here", action: () => addLight(defaultLight(createLight(settings, point, point))) },
-          { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
+          { label: "Deselect", shortcutId: "selection.escape", disabled: selection.ids.size === 0, action: () => selection.set([]) },
         ];
       }
       selection.set([hit.id]);
@@ -275,7 +275,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
           action: () => editor.run(updateLights(layerId, new Map([[hit.id, { global: !hit.global }]]))),
         },
         "separator",
-        { label: "Delete", shortcut: "Del", action: () => editor.run(removeLights(layerId, [hit.id])) },
+        { label: "Delete", shortcutId: "selection.delete", action: () => editor.run(removeLights(layerId, [hit.id])) },
       ];
     },
   };

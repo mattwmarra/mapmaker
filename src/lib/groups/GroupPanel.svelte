@@ -4,6 +4,7 @@
   import { librarySources, thumbnailUrl } from "$lib/assets/library";
   import { selectAssets } from "$lib/assets/multiSelect";
   import { sourceFor, type Pick } from "$lib/assets/pick";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { GroupLibrary } from "./groupLibrary.svelte";
   import { GroupDrag } from "./groupDrag.svelte";
@@ -150,7 +151,7 @@
             onpointerup={() => drag.end()}
             onpointercancel={() => drag.end()}
             title={library.activeId === group.id
-              ? "Click to stop placing from this asset group (Esc). Double-click to rename. Drag to move."
+              ? `${hotkeys.title("Click to stop placing from this asset group", "selection.escape")}. Double-click to rename. Drag to move.`
               : "Place from this asset group and everything in it. Double-click to rename. Drag to move."}
           >
             {#if renamingId === group.id}

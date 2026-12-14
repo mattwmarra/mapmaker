@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import { sightLines } from "$lib/walls/sightLines.svelte";
   import ModeSelector from "./ModeSelector.svelte";
   import type { Mode } from "./modes";
@@ -25,7 +26,7 @@
       class="toggle"
       class:on={snapping}
       onclick={() => onsnapping(!snapping)}
-      title="Snap to grid (Shift+Tab)"
+      title={hotkeys.title("Snap to grid", "grid.snap")}
       aria-pressed={snapping}
     >
       <svg viewBox="0 0 16 16">

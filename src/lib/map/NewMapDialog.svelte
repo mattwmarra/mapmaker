@@ -25,7 +25,7 @@
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && oncancel()} />
 
-<div class="backdrop" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && oncancel()}>
+<div class="backdrop" role="dialog" aria-modal="true" aria-label="New map" tabindex="-1" onpointerdown={(e) => e.target === e.currentTarget && oncancel()}>
   <form class="dialog" onsubmit={create}>
     <h2>New map</h2>
     <label class="row">

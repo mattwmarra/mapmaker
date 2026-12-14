@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { menuItem } from "$lib/actions/action";
+  import { actions } from "$lib/actions/actions.svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick, PickedAsset } from "$lib/assets/pick";
@@ -8,6 +10,7 @@
   import { assetTabs } from "$lib/assets/tabs";
   import { createPickPrompt } from "$lib/assets/pickPrompt";
   import { Brush } from "$lib/brush/brush";
+  import { brushActions } from "$lib/brush/brushActions";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import { createBrushTool } from "$lib/brush/brushTool";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
@@ -16,11 +19,14 @@
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
   import { Clipboard } from "$lib/edit/clipboard.svelte";
   import { Selection } from "$lib/edit/selection";
+  import { selectionActions } from "$lib/edit/editActions";
   import { clipboardMenu, flipItems } from "$lib/edit/edits";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
+  import { groupAssetsAction } from "$lib/groups/groupActions";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import LightBar from "$lib/lighting/LightBar.svelte";
@@ -31,7 +37,8 @@
   import { removeLights, updateLights } from "$lib/map/commands";
   import { createMap, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
-  import { confirmDiscard, openMap, openRecentMap, saveMap } from "$lib/map/file";
+  import { confirmDiscard, openRecentMap } from "$lib/map/file";
+  import { mapActions } from "$lib/map/mapActions";
   import { recentMaps } from "$lib/map/recentMaps.svelte";
   import { keepRecoverable } from "$lib/map/session";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
@@ -48,12 +55,13 @@
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { pickedFrom } from "$lib/structures/structureSelection";
-  import { shortcut, type MenuEntry } from "$lib/ui/menu";
+  import type { MenuEntry } from "$lib/ui/menu";
   import { editKey, placeStampKey } from "$lib/ui/editKeys";
+  import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
-  import type { Mode } from "$lib/ui/modes";
+  import { modeActions, type Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
 
@@ -153,7 +161,7 @@
       const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
       return createBrushTool(editor, brush, painter, scatter.erase, () => [
         { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
-        { label: "Stop Scattering", shortcut: "Esc", disabled: !usablePick, action: () => (picked = null) },
+        { label: "Stop Scattering", shortcutId: "selection.escape", disabled: !usablePick, action: () => (picked = null) },
       ]);
     }
     return usablePick
@@ -164,10 +172,39 @@
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
   );
 
+  // Where keys work, from everywhere down to the current tool.
+  const scopes = $derived([
+    "global",
+    activeMode,
+    ...(activeMode === "place" ? [usablePick ? "place.placing" : "place.selecting"] : []),
+    ...(building ? [`structure.${structures.tool}`] : []),
+  ]);
+  const map = mapActions(editor, newMap, () => (exporting = true));
+  const selectionKeys = selectionActions({
+    escape,
+    remove: deleteSelection,
+    canRemove: () => hasSelection,
+    selectAll,
+    canSelectAll: () => layerUsable,
+  });
+  const groupAssets = groupAssetsAction(
+    () => picked !== null && picked.groupId === null && picked.assets.length > 0,
+    groupSelectedAssets,
+  );
+
   onMount(() => {
     groups.load();
     recentMaps.load();
+    hotkeys.load();
     keepRecoverable(editor);
+    return actions.register([
+      ...Object.values(map),
+      ...Object.values(selectionKeys),
+      groupAssets,
+      ...modeActions(() => mode === "edit", toggleEdit),
+      ...gridActions(() => snapping, (on) => (snapping = on)),
+      ...brushActions(brush),
+    ]);
   });
 
   // Editing the group being placed from should change what gets placed, without re-picking it.
@@ -193,32 +230,28 @@
   });
 
   const fileMenu = $derived<MenuEntry[]>([
-    { label: "New…", shortcut: shortcut("N"), action: newMap },
-    { label: "Open…", shortcut: shortcut("O"), action: () => openMap(editor) },
+    menuItem(map.create),
+    menuItem(map.open),
     ...recentMaps.paths.map((path) => ({ label: path.slice(path.search(/[^\\/]*$/)), action: () => openRecentMap(editor, path) })),
     "separator",
-    { label: "Save", shortcut: shortcut("S"), action: () => saveMap(editor) },
-    { label: "Save As…", shortcut: shortcut("S", true), action: () => saveMap(editor, true) },
+    menuItem(map.save),
+    menuItem(map.saveAs),
     "separator",
-    { label: "Export…", shortcut: shortcut("E"), action: () => (exporting = true) },
+    menuItem(map.exportMap),
   ]);
 
+  // The editor is only reactive as $editor, so Undo and Redo read it here rather than through their actions.
   const editMenu = $derived<MenuEntry[]>([
-    { label: "Undo", shortcut: shortcut("Z"), disabled: !$editor.canUndo, action: () => editor.undo() },
-    { label: "Redo", shortcut: shortcut("Z", true), disabled: !$editor.canRedo, action: () => editor.redo() },
+    { ...menuItem(map.undo), disabled: !$editor.canUndo },
+    { ...menuItem(map.redo), disabled: !$editor.canRedo },
     "separator",
     ...clipboardMenu(editor, editable, $editingSelection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
     "separator",
-    { label: "Select All", shortcut: shortcut("A"), disabled: !layerUsable, action: selectAll },
-    { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
-    { label: "Flip", shortcut: "F", disabled: !editing || !hasSelection, action: flipSelection },
+    menuItem(selectionKeys.selectAll),
+    menuItem(selectionKeys.remove),
+    { label: "Flip", shortcutId: "selection.flip", disabled: !editing || !hasSelection, action: flipSelection },
     "separator",
-    {
-      label: "Group Selected Assets",
-      shortcut: shortcut("G"),
-      disabled: !picked || picked.groupId !== null || picked.assets.length === 0,
-      action: groupSelectedAssets,
-    },
+    menuItem(groupAssets),
   ]);
 
   // The click that asked for an asset still counts once one is picked, so a fill or a dab lands where the builder clicked.
@@ -329,70 +362,56 @@
     if (editable) flipItems(editor, editable, editingSelection);
   }
 
+  function escape() {
+    if (activeMode === "edit" || (editing && editingSelection.ids.size > 0)) editingSelection.set([]);
+    else if (lighting) lightSelection.set([]);
+    else if (building) structures.escape();
+    else {
+      picked = null;
+      groups.activeId = null;
+    }
+  }
+
+  function toggleEdit() {
+    if (mode === "edit") chooseMode(modeBeforeEdit);
+    else {
+      modeBeforeEdit = mode;
+      chooseMode("edit");
+    }
+  }
+
   function isTyping(event: KeyboardEvent) {
     return event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
   }
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
-    if (creatingMap || exporting || isTyping(event)) return;
-    const cursor = mapCanvas?.cursor() ?? null;
-    const used = editable
-      ? editKey(event, { editor, layer: editable, selection: editingSelection, clipboard, snap: snapping, cursor })
-      : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
-    if (used) {
-      event.preventDefault();
-      return;
-    }
-
-    if (event.ctrlKey || event.metaKey) {
-      const key = event.key.toLowerCase();
-      if ((key === "z" && event.shiftKey) || key === "y") editor.redo();
-      else if (key === "z") editor.undo();
-      else if (key === "n") newMap();
-      else if (key === "o") openMap(editor);
-      else if (key === "s") saveMap(editor, event.shiftKey);
-      else if (key === "e") exporting = true;
-      else if (key === "a") selectAll();
-      else if (key === "g") groupSelectedAssets();
-      else return;
-      event.preventDefault();
-      return;
-    }
-
-    if (event.key === "Tab") {
-      event.preventDefault();
-      if (event.shiftKey) snapping = !snapping;
-      else if (mode === "edit") chooseMode(modeBeforeEdit);
-      else {
-        modeBeforeEdit = mode;
-        chooseMode("edit");
+    if (!creatingMap && !exporting && !isTyping(event)) {
+      const cursor = mapCanvas?.cursor() ?? null;
+      const used = editable
+        ? editKey(event, { editor, layer: editable, selection: editingSelection, clipboard, snap: snapping, cursor })
+        : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
+      if (used) {
+        event.preventDefault();
+        return;
       }
-    } else if (
-      (activeMode === "scatter" || painting || (building && structures.tool === "floor")) &&
-      (event.key === "[" || event.key === "]")
-    ) {
-      brush.step(event.key === "]" ? 1 : -1);
-    } else if (event.key === "Escape") {
-      if (activeMode === "edit" || (editing && editingSelection.ids.size > 0)) editingSelection.set([]);
-      else if (lighting) lightSelection.set([]);
-      else if (building) structures.escape();
-      else {
-        picked = null;
-        groups.activeId = null;
-      }
-    } else if ((editing || lighting || building) && (event.key === "Delete" || event.key === "Backspace")) {
-      deleteSelection();
     }
+    hotkeys.keydown(event, scopes);
   }
 
   function onKeyUp(event: KeyboardEvent) {
     if (event.key === "Control" || event.key === "Meta") ctrlHeld = false;
+    hotkeys.keyup(event);
+  }
+
+  // A blur would otherwise leave Ctrl stuck down if it was released in another window.
+  function onBlur() {
+    ctrlHeld = false;
+    hotkeys.releaseAll();
   }
 </script>
 
-<!-- A blur would otherwise leave Ctrl stuck down if it was released in another window. -->
-<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={() => (ctrlHeld = false)} />
+<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={onBlur} onpointerdowncapture={() => hotkeys.used()} />
 
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />

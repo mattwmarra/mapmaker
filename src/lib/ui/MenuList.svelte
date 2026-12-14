@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { MenuEntry, MenuItem } from "./menu";
 
   interface Props {
@@ -17,7 +18,7 @@
       <button class="item" role="menuitem" disabled={entry.disabled} onclick={() => onchoose(entry)}>
         <span class="check">{entry.checked ? "●" : ""}</span>
         <span class="label">{entry.label}</span>
-        <span class="shortcut">{entry.shortcut ?? ""}</span>
+        <span class="shortcut">{entry.shortcutId ? hotkeys.label(entry.shortcutId) : ""}</span>
       </button>
     {/if}
   {/each}

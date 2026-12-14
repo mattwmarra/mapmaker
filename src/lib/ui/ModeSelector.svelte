@@ -8,7 +8,7 @@
   let root: HTMLElement;
 
   const entries = $derived(
-    modes.map((m) => ({ label: m.label, shortcut: m.shortcut, checked: m.id === mode, action: () => onmode(m.id) })),
+    modes.map((m) => ({ label: m.label, shortcutId: `mode.${m.id}`, checked: m.id === mode, action: () => onmode(m.id) })),
   );
 
   function onWindowPointerDown(event: PointerEvent) {
