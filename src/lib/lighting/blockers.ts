@@ -23,6 +23,15 @@ export function lightBlockers(map: MapDocument): Segment[] {
   return [...walls, ...structures.edges, ...doors];
 }
 
+// The edges that stop sight in a virtual tabletop: every wall, whether or not it blocks light, less the openings doors
+// sit in, the walls of structures, and closed doors.
+export function sightBlockers(map: MapDocument): Segment[] {
+  const doors = [...map.doors, ...structureDoors(map)]
+    .filter((d) => !d.open)
+    .map(({ x1, y1, x2, y2 }) => ({ x1, y1, x2, y2 }));
+  return [...wallEdges(map.walls, map.doors), ...structureSight(map).edges, ...doors];
+}
+
 // The edges of a solid stamp's outline on its far side from the light. The near edges are left out, so the stamp itself
 // stays lit and only what lies behind it falls into shadow. A light inside the outline is not blocked by it at all.
 export function shadowEdges(outline: Point[], source: Point): Segment[] {

@@ -7,6 +7,7 @@ import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
 import { createLight, lightEnd, lightNear, lightReach, lightStart, type LightSettings } from "./light";
+import { visionCheck, VisionView } from "./vision.svelte";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
@@ -77,8 +78,11 @@ function outline(g: Graphics, light: Light) {
 
 export function createLightTool(editor: Editor, layerId: string, selection: Selection, settings: LightSettings): CanvasTool {
   const outlines = new Graphics();
+  const vision = new VisionView();
   let context: CanvasContext;
   let gesture: Gesture | null = null;
+  let pointer: Point | null = null;
+  let visionHeld = false;
   let unsubscribe: (() => void)[] = [];
 
   const layer = () => lightingLayer(editor.map, layerId);
@@ -125,6 +129,17 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     }
   }
 
+  function showVision() {
+    if (pointer && (visionCheck.on || visionHeld)) vision.show(pointer, editor.map, context.scene.solidOutlines(editor.map));
+    else vision.hide();
+  }
+
+  function onVisionKey(event: KeyboardEvent) {
+    if (event.key.toLowerCase() !== "v" || event.repeat || event.target instanceof HTMLInputElement) return;
+    visionHeld = event.type === "keydown";
+    showVision();
+  }
+
   // What a click without a drag makes, since a light with no reach would be invisible.
   function defaultLight(light: Light): Light {
     const reach = DEFAULT_REACH_SQUARES * editor.map.cellSize;
@@ -161,7 +176,9 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
   return {
     attach(canvas) {
       context = canvas;
-      context.overlay.addChild(outlines);
+      context.overlay.addChild(vision.container, outlines);
+      window.addEventListener("keydown", onVisionKey);
+      window.addEventListener("keyup", onVisionKey);
       unsubscribe = [
         editor.subscribe(() => {
           selection.retain(new Set(layer().lights.map((l) => l.id)));
@@ -172,8 +189,11 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     },
     detach() {
       this.up();
+      window.removeEventListener("keydown", onVisionKey);
+      window.removeEventListener("keyup", onVisionKey);
       for (const stop of unsubscribe) stop();
       outlines.destroy();
+      vision.destroy();
     },
     down(point) {
       const handle = handleAt(point);
@@ -193,6 +213,8 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       gesture = { kind: "create", from: point, light: created };
     },
     move(point) {
+      pointer = point;
+      showVision();
       if (!gesture) {
         context.setCursor(handleAt(point) ? "pointer" : lightAt(point) ? "move" : "crosshair");
         return;
@@ -228,7 +250,10 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       }
       editor.commitPreview();
     },
-    leave() {},
+    leave() {
+      pointer = null;
+      showVision();
+    },
     viewChanged: draw,
     menu(point): MenuEntry[] {
       const hit = lightAt(point);

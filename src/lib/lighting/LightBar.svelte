@@ -2,6 +2,7 @@
   import type { LightShape } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { shadowChange, type LightSettings } from "./light";
+  import { visionCheck } from "./vision.svelte";
 
   interface Props {
     light: LightSettings;
@@ -145,6 +146,16 @@
       <span class="unit">sq</span>
     </div>
   {/if}
+</div>
+
+<!-- Apart from the light bar, since it checks the map rather than editing a light. -->
+<div
+  class="group"
+  title="Shades what cannot be seen from the pointer, past walls, closed doors, structures and stamps that block light. Hold V for a quick look."
+>
+  <button class:on={visionCheck.on} aria-pressed={visionCheck.on} onclick={() => (visionCheck.on = !visionCheck.on)}>
+    Vision
+  </button>
 </div>
 
 <style>
