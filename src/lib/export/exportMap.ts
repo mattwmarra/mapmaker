@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Rect } from "$lib/edit/box";
 import { blockingStamps, loadOutlines } from "$lib/lighting/outlines";
+import { isSeen } from "$lib/lighting/seen";
 import type { MapDocument } from "$lib/map/document";
 import { universalVtt } from "./universalVtt";
 
@@ -73,7 +74,8 @@ export async function exportMap(
     onprogress(index + 1, tiles.length);
   }
   if (settings.format === "uvtt") {
-    const solids = await loadOutlines(blockingStamps(map));
+    const stamps = blockingStamps(map);
+    const solids = (await loadOutlines(stamps)).filter((outline, i) => isSeen(map, stamps[i], outline));
     await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings, solids) });
   } else {
     await invoke("finish_image_export", { path, format: settings.format, quality: settings.quality });

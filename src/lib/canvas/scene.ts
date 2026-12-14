@@ -15,6 +15,7 @@ import "pixi.js/advanced-blend-modes";
 import { assetUrl } from "$lib/assets/library";
 import { lightBlockers } from "$lib/lighting/blockers";
 import { assetHull, blockingStamps } from "$lib/lighting/outlines";
+import { isSeen } from "$lib/lighting/seen";
 import { stampOutline } from "$lib/lighting/silhouette";
 import { LightMesh } from "$lib/lighting/lightMesh";
 import { PaintMarkView } from "$lib/paint/paintView";
@@ -314,13 +315,14 @@ export class MapScene {
     }
   }
 
-  // Where each light-blocking stamp on a visible layer stands, as its image's outline on the map. A stamp whose image
+  // Where each light-blocking stamp the builder can see stands, as its image's outline on the map. A stamp whose image
   // is still loading casts nothing until it arrives.
   solidOutlines(map: MapDocument) {
     return blockingStamps(map).flatMap((stamp) => {
       const sprite = this.sprites.get(stamp.id);
       if (!sprite || sprite.texture === Texture.EMPTY) return [];
-      return [stampOutline(assetHull(stamp.asset, sprite.texture), stamp)];
+      const outline = stampOutline(assetHull(stamp.asset, sprite.texture), stamp);
+      return isSeen(map, stamp, outline) ? [outline] : [];
     });
   }
 
