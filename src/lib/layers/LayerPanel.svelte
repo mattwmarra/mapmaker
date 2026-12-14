@@ -2,6 +2,7 @@
   import { addLayer, moveLayer, removeLayer, updateLayer, type LayerProps } from "$lib/map/commands";
   import {
     createFloorLayer,
+    createLabelLayer,
     createLightingLayer,
     createPaintLayer,
     createStampLayer,
@@ -30,6 +31,7 @@
     paint: "Paint layer",
     structure: "Structure layer",
     lighting: "Lighting layer",
+    labels: "Label layer",
   };
 
   const DRAG_THRESHOLD = 4;
@@ -220,6 +222,9 @@
     </button>
     <button class="icon" onclick={() => add(createLightingLayer("Lighting"))} title="New lighting layer">
       <LayerIcon kind="lighting" />
+    </button>
+    <button class="icon" onclick={() => add(createLabelLayer("Labels"))} title="New label layer">
+      <LayerIcon kind="labels" />
     </button>
     <button class="icon" onclick={remove} disabled={$editor.map.layers.length <= 1 || !active} title="Delete layer">
       <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>

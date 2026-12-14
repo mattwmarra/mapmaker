@@ -1,4 +1,5 @@
 import { floorEditable } from "$lib/floors/floorEditable";
+import { labelEditable } from "$lib/labels/labelEditable";
 import { lightEditable } from "$lib/lighting/lightEditable";
 import type { Editor } from "$lib/map/editor";
 import { paintEditable } from "$lib/paint/paintEditable";
@@ -19,5 +20,7 @@ export function editableFor(editor: Editor, layerId: string): EditableLayer {
       return structureEditable(editor, layerId);
     case "lighting":
       return lightEditable(editor, layerId);
+    case "labels":
+      return labelEditable(editor, layerId);
   }
 }

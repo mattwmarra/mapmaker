@@ -40,6 +40,14 @@ describe("layerFor", () => {
     expect(editor.map.layers.at(-1)?.id).toBe(id);
   });
 
+  it("puts a new label layer over the lighting", () => {
+    const editor = crypt();
+
+    layerFor(editor, ["labels"]);
+
+    expect(kinds(editor)).toEqual(["stamps", "lighting", "labels"]);
+  });
+
   it("uses the topmost layer of a kind the map already has", () => {
     const editor = crypt();
 
