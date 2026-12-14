@@ -1,11 +1,15 @@
 import { AlphaFilter, Container, Graphics } from "pixi.js";
+import { writable } from "svelte/store";
 import type { Point } from "$lib/canvas/viewport";
 import type { Light, MapDocument } from "$lib/map/document";
 import { sightBlockers } from "./blockers";
 import { LightMesh } from "./lightMesh";
 
-// Shared by the light bar's toggle and the light tool. Holding V shows it too.
+// Shared by the light bar's toggle and the light tool.
 export const visionCheck = $state({ on: false });
+
+// While the vision key is down. A store, so the light tool redraws the moment it changes rather than on the next move.
+export const visionHeld = writable(false);
 
 // Shades what cannot be seen from a point. What can be seen is drawn as a light of endless reach cut out of a dark
 // sheet, so it runs through the same shader as lights, stopped by sight walls and stamps that block light.

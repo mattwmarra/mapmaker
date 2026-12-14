@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Editor } from "$lib/map/editor";
   import TraceMenu from "$lib/trace/TraceMenu.svelte";
   import { sightLines } from "$lib/walls/sightLines.svelte";
-  import ModeSelector from "./ModeSelector.svelte";
+  import ModeBar from "./ModeBar.svelte";
   import type { Mode } from "./modes";
 
   interface Props {
     editor: Editor;
+    // The mode in use, which is a borrowed one while its key is held.
     mode: Mode;
+    chosenMode: Mode;
     snapping: boolean;
     onmode: (mode: Mode) => void;
     onsnapping: (snapping: boolean) => void;
@@ -16,19 +19,19 @@
     children?: Snippet;
   }
 
-  let { editor, mode, snapping, onmode, onsnapping, children }: Props = $props();
+  let { editor, mode, chosenMode, snapping, onmode, onsnapping, children }: Props = $props();
 </script>
 
 <!-- Floats over the canvas like Blender's viewport header. -->
 <div class="header">
-  <ModeSelector {mode} {onmode} />
+  <ModeBar chosen={chosenMode} active={mode} {onmode} />
   <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
   {#if mode === "place" || mode === "edit" || mode === "paint" || mode === "structure"}
     <button
       class="toggle"
       class:on={snapping}
       onclick={() => onsnapping(!snapping)}
-      title="Snap to grid (Shift+Tab)"
+      title={hotkeys.title("Snap to grid", "grid.snap")}
       aria-pressed={snapping}
     >
       <svg viewBox="0 0 16 16">

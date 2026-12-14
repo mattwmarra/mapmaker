@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { menuItem } from "$lib/actions/action";
+  import { actions } from "$lib/actions/actions.svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick, PickedAsset } from "$lib/assets/pick";
@@ -8,6 +10,7 @@
   import { assetTabs } from "$lib/assets/tabs";
   import { createPickPrompt } from "$lib/assets/pickPrompt";
   import { Brush } from "$lib/brush/brush";
+  import { brushActions, eraseAction } from "$lib/brush/brushActions";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import { createBrushTool } from "$lib/brush/brushTool";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
@@ -16,25 +19,32 @@
   import SelectionPanel from "$lib/edit/SelectionPanel.svelte";
   import { Clipboard } from "$lib/edit/clipboard.svelte";
   import { Selection } from "$lib/edit/selection";
+  import { editActions, selectionActions } from "$lib/edit/editActions";
   import { clipboardMenu, flipItems } from "$lib/edit/edits";
   import ExportDialog from "$lib/export/ExportDialog.svelte";
+  import { drawingActions } from "$lib/floors/drawingActions";
+  import { groupAssetsAction } from "$lib/groups/groupActions";
   import { GroupLibrary } from "$lib/groups/groupLibrary.svelte";
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import LabelEditor from "$lib/labels/LabelEditor.svelte";
   import LabelPanel from "$lib/labels/LabelPanel.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
+  import { lightActions, lightShapeActions } from "$lib/lighting/lightActions";
   import { animationPreview } from "$lib/lighting/animationPreview.svelte";
   import LightBar from "$lib/lighting/LightBar.svelte";
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { createLightTool } from "$lib/lighting/lightTool";
+  import { visionHeld } from "$lib/lighting/vision.svelte";
   import { removeLights, updateLights } from "$lib/map/commands";
   import { createMap, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
-  import { confirmDiscard, openMap, openRecentMap, saveMap } from "$lib/map/file";
+  import { confirmDiscard, openRecentMap } from "$lib/map/file";
+  import { mapActions } from "$lib/map/mapActions";
   import { recentMaps } from "$lib/map/recentMaps.svelte";
   import { keepRecoverable } from "$lib/map/session";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
@@ -45,18 +55,21 @@
   import { Orientation } from "$lib/stamps/orientation";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
   import PlaceHint from "$lib/stamps/PlaceHint.svelte";
+  import { stampActions } from "$lib/stamps/stampActions";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
   import StructureBar from "$lib/structures/StructureBar.svelte";
   import StructureEditor from "$lib/structures/StructureEditor.svelte";
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
+  import { structureActions } from "$lib/structures/structureActions";
   import { pickedFrom } from "$lib/structures/structureSelection";
-  import { shortcut, type MenuEntry } from "$lib/ui/menu";
-  import { editKey, placeStampKey } from "$lib/ui/editKeys";
+  import type { MenuEntry } from "$lib/ui/menu";
+  import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
-  import type { Mode } from "$lib/ui/modes";
+  import { ModeSwitch } from "$lib/ui/modeSwitch.svelte";
+  import { keyScopes, modeActions, type Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
 
@@ -75,10 +88,8 @@
   let picked = $state<Pick | null>(null);
   // Where a click with nothing to paint or scatter with asked for an asset.
   let pickPrompt = $state<{ point: Point; event: PointerEvent } | null>(null);
-  let mode = $state<Mode>("place");
-  // Tab leaves Edit mode for whichever mode it came from.
-  let modeBeforeEdit: Mode = "place";
-  let ctrlHeld = $state(false);
+  // Switching for good moves to a layer the mode can work on, making one if the map has none.
+  const modeSwitch = new ModeSwitch((next) => followLayer(modeKinds(next)));
   let creatingMap = $state(false);
   let exporting = $state(false);
   let mapCanvas = $state<MapCanvas>();
@@ -92,12 +103,23 @@
   let showScatterPreview = $state(true);
   let lightSettings = $state(defaultLightSettings());
 
+  const activeMode = $derived(modeSwitch.active);
+  // A borrowed mode works on the topmost layer it can without making one, and the chosen layer comes back with the
+  // chosen mode.
+  const borrowedLayerId = $derived.by(() => {
+    if (modeSwitch.borrowed.length === 0) return null;
+    const kinds = modeKinds(activeMode);
+    const chosen = $editor.map.layers.find((l) => l.id === chosenLayerId);
+    if (chosen && kinds.includes(chosen.kind) && chosen.visible && !chosen.locked) return null;
+    return topmostLayer($editor.map.layers, kinds)?.id ?? null;
+  });
   // Falls back to a layer the mode can work on when the chosen one is gone, such as after undoing its creation or opening
   // another map.
   const layerId = $derived(
-    $editor.map.layers.some((l) => l.id === chosenLayerId)
-      ? chosenLayerId
-      : (topmostLayer($editor.map.layers, modeKinds(mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null),
+    borrowedLayerId ??
+      ($editor.map.layers.some((l) => l.id === chosenLayerId)
+        ? chosenLayerId
+        : (topmostLayer($editor.map.layers, modeKinds(modeSwitch.mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
   );
   const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
@@ -105,8 +127,6 @@
     const layer = $editor.map.layers.find((l) => l.id === layerId);
     return layer !== undefined && layer.visible && !layer.locked;
   });
-  // Holding Ctrl borrows Edit mode for quick changes to stamps without leaving the current mode.
-  const activeMode = $derived<Mode>(ctrlHeld && (mode === "place" || mode === "scatter") ? "edit" : mode);
   const usablePick = $derived(picked && picked.assets.length > 0 ? picked : null);
   // With nothing picked, Place mode selects and edits stamps, so a click on the map always does something.
   const editing = $derived(activeMode === "edit" || (activeMode === "place" && !usablePick));
@@ -158,7 +178,7 @@
       const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
       return createBrushTool(editor, brush, painter, scatter.erase, () => [
         { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
-        { label: "Stop Scattering", shortcut: "Esc", disabled: !usablePick, action: () => (picked = null) },
+        { label: "Stop Scattering", shortcutId: "selection.escape", disabled: !usablePick, action: () => (picked = null) },
       ]);
     }
     return usablePick
@@ -169,10 +189,51 @@
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
   );
 
+  const scopes = $derived(keyScopes(activeMode, usablePick !== null, structures.tool));
+  const map = mapActions(editor, newMap, () => (exporting = true));
+  const selectionKeys = selectionActions({
+    escape,
+    remove: deleteSelection,
+    canRemove: () => hasSelection,
+    selectAll,
+    canSelectAll: () => layerUsable,
+  });
+  const groupAssets = groupAssetsAction(() => picked, groupSelectedAssets);
+  // Each mode's key steps through these once the mode is active, and the bars show them.
+  const paintDrawings = drawingActions("paint", "paint", () => paint.settings);
+  const structureTools = structureActions(() => structures.tool, chooseStructureTool);
+  const lightShapes = lightShapeActions(() => selectedLight ?? lightSettings, changeLight);
+
   onMount(() => {
     groups.load();
     recentMaps.load();
+    hotkeys.load();
     keepRecoverable(editor);
+    return actions.register([
+      ...Object.values(map),
+      ...Object.values(selectionKeys),
+      groupAssets,
+      ...modeActions(modeSwitch, { paint: paintDrawings, structure: structureTools, light: lightShapes }),
+      ...paintDrawings,
+      ...drawingActions("floor", "structure.floor", () => structures.floorSettings),
+      ...structureTools,
+      ...lightShapes,
+      ...gridActions(() => snapping, (on) => (snapping = on)),
+      ...brushActions(brush),
+      eraseAction("scatter.erase", "scatter", () => scatter),
+      eraseAction("paint.erase", "paint", () => paint.settings),
+      eraseAction("floor.erase", "structure.floor", () => structures.floorSettings),
+      ...editActions({
+        editor,
+        clipboard,
+        layer: () => editable,
+        selection: () => editingSelection,
+        snap: () => snapping,
+        cursor: () => mapCanvas?.cursor() ?? null,
+      }),
+      ...stampActions(orientation),
+      ...lightActions(() => selectedLight ?? lightSettings, changeLight, visionHeld),
+    ]);
   });
 
   // Editing the group being placed from should change what gets placed, without re-picking it.
@@ -198,32 +259,28 @@
   });
 
   const fileMenu = $derived<MenuEntry[]>([
-    { label: "New…", shortcut: shortcut("N"), action: newMap },
-    { label: "Open…", shortcut: shortcut("O"), action: () => openMap(editor) },
+    menuItem(map.create),
+    menuItem(map.open),
     ...recentMaps.paths.map((path) => ({ label: path.slice(path.search(/[^\\/]*$/)), action: () => openRecentMap(editor, path) })),
     "separator",
-    { label: "Save", shortcut: shortcut("S"), action: () => saveMap(editor) },
-    { label: "Save As…", shortcut: shortcut("S", true), action: () => saveMap(editor, true) },
+    menuItem(map.save),
+    menuItem(map.saveAs),
     "separator",
-    { label: "Export…", shortcut: shortcut("E"), action: () => (exporting = true) },
+    menuItem(map.exportMap),
   ]);
 
+  // The editor is only reactive as $editor, so Undo and Redo read it here rather than through their actions.
   const editMenu = $derived<MenuEntry[]>([
-    { label: "Undo", shortcut: shortcut("Z"), disabled: !$editor.canUndo, action: () => editor.undo() },
-    { label: "Redo", shortcut: shortcut("Z", true), disabled: !$editor.canRedo, action: () => editor.redo() },
+    { ...menuItem(map.undo), disabled: !$editor.canUndo },
+    { ...menuItem(map.redo), disabled: !$editor.canRedo },
     "separator",
     ...clipboardMenu(editor, editable, $editingSelection, clipboard, snapping, () => mapCanvas?.cursor() ?? null),
     "separator",
-    { label: "Select All", shortcut: shortcut("A"), disabled: !layerUsable, action: selectAll },
-    { label: "Delete", shortcut: "Del", disabled: !hasSelection, action: deleteSelection },
-    { label: "Flip", shortcut: "F", disabled: !editing || !hasSelection, action: flipSelection },
+    menuItem(selectionKeys.selectAll),
+    menuItem(selectionKeys.remove),
+    { label: "Flip", shortcutId: "selection.flip", disabled: !editing || !hasSelection, action: flipSelection },
     "separator",
-    {
-      label: "Group Selected Assets",
-      shortcut: shortcut("G"),
-      disabled: !picked || picked.groupId !== null || picked.assets.length === 0,
-      action: groupSelectedAssets,
-    },
+    menuItem(groupAssets),
   ]);
 
   // The click that asked for an asset still counts once one is picked, so a fill or a dab lands where the builder clicked.
@@ -238,7 +295,8 @@
   // Picking also moves off a layer stamps can't go on, such as the lighting layer a saved map opens on.
   function pick(next: Pick) {
     picked = next;
-    chooseMode(mode === "place" || mode === "scatter" ? mode : "place");
+    const { mode } = modeSwitch;
+    modeSwitch.choose(mode === "place" || mode === "scatter" ? mode : "place");
   }
 
   // Paint mode paints crisp on a texture layer, soft on a paint layer and along curves on a path layer, Structure mode's
@@ -258,11 +316,6 @@
     chosenLayerId = layerFor(editor, kinds);
   }
 
-  function chooseMode(next: Mode) {
-    followLayer(modeKinds(next));
-    mode = next;
-  }
-
   function chooseStructureTool(next: StructureTool) {
     structures.use(next);
     followLayer(modeKinds("structure"));
@@ -272,11 +325,11 @@
   function activateLayer(id: string) {
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
-    const next = kind ? layerMode(kind, mode === "edit" ? modeBeforeEdit : mode) : mode;
+    const { mode, previous } = modeSwitch;
+    const next = kind ? layerMode(kind, mode === "edit" ? previous : mode) : mode;
     if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
-    if (next === "edit" && mode !== "edit") modeBeforeEdit = mode;
-    if (mode === "edit" && next !== "edit") modeBeforeEdit = next;
-    else mode = next;
+    if (mode === "edit" && next !== "edit") modeSwitch.previous = next;
+    else modeSwitch.set(next);
   }
 
   // Pattern, paint and path layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
@@ -324,7 +377,7 @@
     if (!layerId || !layerUsable) return;
     const ids = editableFor(editor, layerId).ids();
     if (lighting) return lightSelection.set(ids);
-    if (!editing) chooseMode("edit");
+    if (!editing) modeSwitch.choose("edit");
     editingSelection.set(ids);
   }
 
@@ -339,70 +392,25 @@
     if (editable) flipItems(editor, editable, editingSelection);
   }
 
-  function isTyping(event: KeyboardEvent) {
-    return event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Control" || event.key === "Meta") ctrlHeld = true;
-    if (creatingMap || exporting || isTyping(event)) return;
-    const cursor = mapCanvas?.cursor() ?? null;
-    const used = editable
-      ? editKey(event, { editor, layer: editable, selection: editingSelection, clipboard, snap: snapping, cursor })
-      : activeMode === "place" && usablePick !== null && placeStampKey(event, orientation);
-    if (used) {
-      event.preventDefault();
-      return;
-    }
-
-    if (event.ctrlKey || event.metaKey) {
-      const key = event.key.toLowerCase();
-      if ((key === "z" && event.shiftKey) || key === "y") editor.redo();
-      else if (key === "z") editor.undo();
-      else if (key === "n") newMap();
-      else if (key === "o") openMap(editor);
-      else if (key === "s") saveMap(editor, event.shiftKey);
-      else if (key === "e") exporting = true;
-      else if (key === "a") selectAll();
-      else if (key === "g") groupSelectedAssets();
-      else return;
-      event.preventDefault();
-      return;
-    }
-
-    if (event.key === "Tab") {
-      event.preventDefault();
-      if (event.shiftKey) snapping = !snapping;
-      else if (mode === "edit") chooseMode(modeBeforeEdit);
-      else {
-        modeBeforeEdit = mode;
-        chooseMode("edit");
-      }
-    } else if (
-      (activeMode === "scatter" || painting || (building && structures.tool === "floor")) &&
-      (event.key === "[" || event.key === "]")
-    ) {
-      brush.step(event.key === "]" ? 1 : -1);
-    } else if (event.key === "Escape") {
-      if (activeMode === "edit" || (editing && editingSelection.ids.size > 0)) editingSelection.set([]);
-      else if (lighting) lightSelection.set([]);
-      else if (building) structures.escape();
-      else {
-        picked = null;
-        groups.activeId = null;
-      }
-    } else if ((editing || lighting || building) && (event.key === "Delete" || event.key === "Backspace")) {
-      deleteSelection();
+  function escape() {
+    if (activeMode === "edit" || (editing && editingSelection.ids.size > 0)) editingSelection.set([]);
+    else if (lighting) lightSelection.set([]);
+    else if (building) structures.escape();
+    else {
+      picked = null;
+      groups.activeId = null;
     }
   }
 
-  function onKeyUp(event: KeyboardEvent) {
-    if (event.key === "Control" || event.key === "Meta") ctrlHeld = false;
-  }
 </script>
 
-<!-- A blur would otherwise leave Ctrl stuck down if it was released in another window. -->
-<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={() => (ctrlHeld = false)} />
+<!-- A blur would otherwise leave a held key, such as Ctrl, stuck down if it was let go in another window. -->
+<svelte:window
+  onkeydown={(e) => hotkeys.keydown(e, scopes)}
+  onkeyup={(e) => hotkeys.keyup(e)}
+  onblur={() => hotkeys.releaseAll()}
+  onpointerdowncapture={() => hotkeys.used()}
+/>
 
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />
@@ -412,8 +420,9 @@
       <ViewportHeader
         {editor}
         mode={activeMode}
+        chosenMode={modeSwitch.mode}
         {snapping}
-        onmode={chooseMode}
+        onmode={(next) => modeSwitch.choose(next)}
         onsnapping={(on) => (snapping = on)}
       >
         {#if activeMode === "scatter"}
@@ -432,12 +441,13 @@
             ondrawpaths={(paths) => followLayer(paths ? ["paths"] : ["floor", "paint"])}
           />
         {:else if building}
-          <StructureBar mode={structures} {editor} {brush} ontool={chooseStructureTool} />
+          <StructureBar mode={structures} {editor} {brush} tools={structureTools} />
         {:else if lighting || (editing && selectedLight)}
           <LightBar
             light={selectedLight ?? lightSettings}
             editing={selectedLight !== null}
             cellSize={$editor.map.cellSize}
+            shapes={lightShapes}
             onchange={changeLight}
           />
         {/if}

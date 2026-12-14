@@ -45,8 +45,9 @@ class Hotkeys {
     if (this.held.press(key, found, actions.all)) event.preventDefault();
   }
 
+  // A focused button clicks on Space's key-up, so letting go after panning would press it again.
   keyup(event: KeyboardEvent) {
-    this.held.release(event.code, event.timeStamp);
+    if (this.held.release(event.code, event.timeStamp)) event.preventDefault();
   }
 
   // Called on a pointer press, which makes any key held at the time a hold rather than a tap.

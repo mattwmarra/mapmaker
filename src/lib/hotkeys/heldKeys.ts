@@ -45,11 +45,13 @@ export class HeldKeys {
     return true;
   }
 
+  // Returns whether the key was held for an action, so the page can keep the browser from acting on its key-up too.
   release(code: string, time: number) {
     const held = this.held.get(code);
-    if (!held) return;
+    if (!held) return false;
     this.held.delete(code);
     held.release(time - held.since, held.used);
+    return true;
   }
 
   // A pointer press or another key while a key is held makes it a hold rather than a tap.

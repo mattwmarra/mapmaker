@@ -112,8 +112,9 @@ describe("HeldKeys", () => {
     const { action, calls } = recorded({ hold: { press: () => calls.push("press"), release: (held) => releases.push(held) } });
 
     keys.press(press("Space", 500), { action, step: 1 }, []);
-    keys.release("Space", 800);
 
+    expect(keys.release("Space", 800)).toBe(true);
+    expect(keys.release("KeyZ", 800)).toBe(false);
     expect(calls).toEqual(["press"]);
     expect(releases).toEqual([{ ms: 300, used: false }]);
   });

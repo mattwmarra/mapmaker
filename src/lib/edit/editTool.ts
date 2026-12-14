@@ -4,7 +4,7 @@ import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
 import type { Editor } from "$lib/map/editor";
-import { shortcut, type MenuEntry } from "$lib/ui/menu";
+import type { MenuEntry } from "$lib/ui/menu";
 import { rectBetween, rectTouches, type Rect } from "./box";
 import type { Clipboard } from "./clipboard.svelte";
 import type { EditableLayer, Edit, ItemPoint } from "./editable";
@@ -276,8 +276,8 @@ export function createEditTool(
         return [
           paste,
           "separator",
-          { label: "Select All", shortcut: shortcut("A"), action: () => selection.set(layer.ids()) },
-          { label: "Deselect", shortcut: "Esc", disabled: selection.ids.size === 0, action: () => selection.set([]) },
+          { label: "Select All", shortcutId: "selection.selectAll", action: () => selection.set(layer.ids()) },
+          { label: "Deselect", shortcutId: "selection.escape", disabled: selection.ids.size === 0, action: () => selection.set([]) },
         ];
       }
       const ids = [...selection.ids];
@@ -287,10 +287,10 @@ export function createEditTool(
         paste,
         duplicate,
         "separator",
-        { label: "Flip", shortcut: "F", action: () => flipItems(editor, layer, selection) },
+        { label: "Flip", shortcutId: "selection.flip", action: () => flipItems(editor, layer, selection) },
         ...(layer.menu?.(ids) ?? []),
         "separator",
-        { label: "Delete", shortcut: "Del", action: () => editor.run(layer.remove(ids)) },
+        { label: "Delete", shortcutId: "selection.delete", action: () => editor.run(layer.remove(ids)) },
       ];
       return entries.map((entry) =>
         entry === "separator"

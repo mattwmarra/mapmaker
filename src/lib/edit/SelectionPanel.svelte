@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import { loadOutlines } from "$lib/lighting/outlines";
   import { addWalls, updateStamps, type StampProps } from "$lib/map/commands";
   import type { Editor } from "$lib/map/editor";
@@ -83,7 +84,7 @@
       />
     </div>
     <div class="row">
-      <button class="wide" onclick={() => editor.run(updateStamps(layerId, mirrored(stamps)))} title="Flip horizontally (F)">
+      <button class="wide" onclick={() => editor.run(updateStamps(layerId, mirrored(stamps)))} title={hotkeys.title("Flip horizontally", "selection.flip")}>
         Flip
       </button>
     </div>

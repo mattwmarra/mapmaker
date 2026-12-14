@@ -1,36 +1,26 @@
 <script lang="ts">
+  import type { Action } from "$lib/actions/action";
   import { floorsTab } from "$lib/assets/tabs";
   import type { Brush } from "$lib/brush/brush";
   import BrushBar from "$lib/brush/BrushBar.svelte";
   import FloorBar from "$lib/floors/FloorBar.svelte";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Editor } from "$lib/map/editor";
   import type { ShapeKind } from "$lib/shapes/shapes";
   import NumberField from "$lib/ui/NumberField.svelte";
   import WallBar from "$lib/walls/WallBar.svelte";
   import type { Join } from "./joining";
-  import type { StructureMode, StructureTool } from "./structureMode.svelte";
+  import type { StructureMode } from "./structureMode.svelte";
 
   interface Props {
     mode: StructureMode;
     editor: Editor;
     brush: Brush;
-    ontool: (tool: StructureTool) => void;
+    // The tool actions, which Structure mode's key also steps through.
+    tools: Action[];
   }
 
-  let { mode, editor, brush, ontool }: Props = $props();
-
-  const tools: { id: StructureTool; label: string; title: string }[] = [
-    {
-      id: "select",
-      label: "Select",
-      title: "Click a room, door or window to edit its structure. Drag a room to move it, or its handles to resize it.",
-    },
-    { id: "room", label: "Room", title: "Draw a room. One touching a structure joins it." },
-    { id: "door", label: "Door", title: "Click a wall to put a door in it." },
-    { id: "window", label: "Window", title: "Click a wall to put a window in it. Light and sight pass through it." },
-    { id: "floor", label: "Floor", title: "Paint floor patterns with no walls, such as paths and yards." },
-    { id: "walls", label: "Sight walls", title: "Draw walls and doors that only block sight, with no art." },
-  ];
+  let { mode, editor, brush, tools }: Props = $props();
 
   const shapes: { id: ShapeKind; label: string; title: string }[] = [
     { id: "rectangle", label: "Rectangle", title: "Drag corner to corner. Shift makes a square." },
@@ -60,7 +50,12 @@
 <div class="structure-bar">
   <div class="group">
     {#each tools as tool (tool.id)}
-      <button class:on={mode.tool === tool.id} aria-pressed={mode.tool === tool.id} title={tool.title} onclick={() => ontool(tool.id)}>
+      <button
+        class:on={tool.active?.()}
+        aria-pressed={tool.active?.()}
+        title={hotkeys.title(tool.description ?? tool.label, tool.id)}
+        onclick={tool.run}
+      >
         {tool.label}
       </button>
     {/each}

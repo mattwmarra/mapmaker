@@ -7,6 +7,7 @@ export interface Action {
   id: string;
   label: string;
   description?: string;
+  // SVG path data on a 16 by 16 grid.
   icon?: string;
   // The editor section, such as "Modes" or "Structure".
   group: string;
@@ -50,10 +51,10 @@ export function steppedTool(action: Action, actions: Action[], step: 1 | -1) {
   return tools[(at + step + tools.length) % tools.length];
 }
 
-export function menuItem(action: Action, shortcut: string): MenuItem {
+export function menuItem(action: Action): MenuItem {
   return {
     label: action.label,
-    shortcut,
+    shortcutId: action.id,
     disabled: !(action.enabled?.() ?? true),
     checked: action.active?.(),
     action: action.run,

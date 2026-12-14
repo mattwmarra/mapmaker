@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Application, Assets, Container, Graphics, Rectangle } from "pixi.js";
   import { onMount } from "svelte";
+  import { actions } from "$lib/actions/actions.svelte";
   import { GridOverlay } from "$lib/grid/gridOverlay";
   import type { Rect } from "$lib/edit/box";
   import type { LoopMoment } from "$lib/lighting/animation";
@@ -14,6 +15,7 @@
   import { drawSightLines, sightLines } from "$lib/walls/sightLines.svelte";
   import { MapScene } from "./scene";
   import type { CanvasTool } from "./tool";
+  import { viewActions } from "./viewActions";
   import { fitToScreen, screenToWorld, zoomAt, type Point, type Viewport } from "./viewport";
 
   interface Props {
@@ -274,29 +276,14 @@
       if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }
 
-    function zoomCentered(factor: number) {
-      view = zoomAt(view, { x: host.clientWidth / 2, y: host.clientHeight / 2 }, factor);
+    function zoomCentered(step: 1 | -1) {
+      view = zoomAt(view, { x: host.clientWidth / 2, y: host.clientHeight / 2 }, step === 1 ? ZOOM_STEP : 1 / ZOOM_STEP);
       applyView();
     }
 
-    // Ctrl with plus, minus and zero zoom the map the way they zoom a page, which the webview would otherwise do.
-    function onZoomKey(event: KeyboardEvent) {
-      if (event.key === "=" || event.key === "+") zoomCentered(ZOOM_STEP);
-      else if (event.key === "-") zoomCentered(1 / ZOOM_STEP);
-      else if (event.key === "0") {
-        view = fitToScreen(editor.map.width, editor.map.height, host.clientWidth, host.clientHeight);
-        applyView();
-      } else return;
-      event.preventDefault();
-    }
-
-    function onKey(event: KeyboardEvent) {
-      const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-      if (typing) return;
-      if (event.code === "Space") {
-        spaceHeld = event.type === "keydown";
-        event.preventDefault();
-      } else if (event.type === "keydown" && (event.ctrlKey || event.metaKey)) onZoomKey(event);
+    function fit() {
+      view = fitToScreen(editor.map.width, editor.map.height, host.clientWidth, host.clientHeight);
+      applyView();
     }
 
     // Asset images come from a Tauri custom protocol, which web workers cannot be relied on to reach.
@@ -339,19 +326,17 @@
       hover = null;
       tool?.leave();
     });
-    window.addEventListener("keydown", onKey);
     window.addEventListener("focus", onFocus);
-    window.addEventListener("keyup", onKey);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
     for (const type of INPUT_EVENTS) window.addEventListener(type, requestFrame, true);
+    const unregister = actions.register(viewActions(zoomCentered, fit, (held) => (spaceHeld = held)));
 
     return () => {
       destroyed = true;
       window.clearTimeout(thumbnailTimer);
       unsubscribe();
-      window.removeEventListener("keydown", onKey);
+      unregister();
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("keyup", onKey);
       for (const type of INPUT_EVENTS) window.removeEventListener(type, requestFrame, true);
       if (app.renderer) app.destroy();
     };

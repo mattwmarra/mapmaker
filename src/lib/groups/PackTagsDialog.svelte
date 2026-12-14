@@ -78,7 +78,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && onclose()} />
 
 <div class="backdrop" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="dialog" role="dialog" aria-label="Import asset groups from a pack">
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Import asset groups from a pack">
     <h2>Import asset groups from a pack</h2>
     {#if packs.length === 0}
       <p class="hint">Add a DungeonDraft pack to the asset library first, with the box button next to the folder list.</p>

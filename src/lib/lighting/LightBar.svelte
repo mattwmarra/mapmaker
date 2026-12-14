@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { LightShape } from "$lib/map/document";
+  import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
+  import type { Action } from "$lib/actions/action";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { animationPreview } from "./animationPreview.svelte";
   import { shadowChange, type LightSettings } from "./light";
@@ -10,47 +11,32 @@
     // Whether the bar shows a selected light rather than the settings for the next one.
     editing: boolean;
     cellSize: number;
+    // The shape actions, which Light mode's key also steps through.
+    shapes: Action[];
     // done is false while a field is being scrubbed, so a selected light can preview the change.
     onchange: (changes: Partial<LightSettings>, done: boolean) => void;
   }
 
-  let { light, editing, cellSize, onchange }: Props = $props();
-
-  const shapes: { id: LightShape; label: string }[] = [
-    { id: "circle", label: "Circle: drag from the center out to the edge" },
-    { id: "line", label: "Line: drag from one end to the other" },
-    { id: "cone", label: "Cone: drag from the source toward where it points" },
-    { id: "gradient", label: "Gradient: drag from full strength to none" },
-  ];
+  let { light, editing, cellSize, shapes, onchange }: Props = $props();
 
   const percent = (fraction: number) => Math.round(fraction * 100);
 </script>
 
-{#snippet shapeIcon(shape: LightShape)}
-  <svg viewBox="0 0 16 16">
-    {#if shape === "circle"}
-      <circle cx="8" cy="8" r="5.5" />
-    {:else if shape === "line"}
-      <rect x="2" y="5.5" width="12" height="5" rx="2.5" />
-    {:else if shape === "cone"}
-      <path d="M3 8 13.5 3.5v9Z" />
-    {:else}
-      <path d="M2.5 3v10M13.5 3v10M5 8h6M9 6l2 2-2 2" />
-    {/if}
-  </svg>
-{/snippet}
-
-<div class="light-bar" class:editing title={editing ? "Editing the selected light. Esc to deselect." : undefined}>
+<div
+  class="light-bar"
+  class:editing
+  title={editing ? `Editing the selected light. ${hotkeys.label("selection.escape")} to deselect.` : undefined}
+>
   <div class="group">
     {#each shapes as shape (shape.id)}
       <button
         class="shape"
-        class:on={light.shape === shape.id}
-        title={shape.label}
-        aria-pressed={light.shape === shape.id}
-        onclick={() => onchange({ shape: shape.id }, true)}
+        class:on={shape.active?.()}
+        title={hotkeys.title(`${shape.label}: ${shape.description}`, shape.id)}
+        aria-pressed={shape.active?.()}
+        onclick={shape.run}
       >
-        {@render shapeIcon(shape.id)}
+        <svg viewBox="0 0 16 16"><path d={shape.icon} /></svg>
       </button>
     {/each}
   </div>
@@ -59,7 +45,12 @@
     <button class:on={!light.shadow} aria-pressed={!light.shadow} onclick={() => onchange(shadowChange(light, false), true)}>
       Light
     </button>
-    <button class:on={light.shadow} aria-pressed={light.shadow} onclick={() => onchange(shadowChange(light, true), true)}>
+    <button
+      class:on={light.shadow}
+      aria-pressed={light.shadow}
+      title={hotkeys.title("Shadow", "light.shadow")}
+      onclick={() => onchange(shadowChange(light, true), true)}
+    >
       Shadow
     </button>
   </div>
@@ -70,7 +61,7 @@
       <button
         class:on={light.global}
         aria-pressed={light.global}
-        title="Global: reaches everything in range, like the sun or a magical darkness. Walls never stop it."
+        title={`${hotkeys.title("Global", "light.global")}: reaches everything in range, like the sun or a magical darkness. Walls never stop it.`}
         onclick={() => onchange({ global: true }, true)}
       >
         Global
@@ -176,7 +167,7 @@
 <!-- Apart from the light bar, since it checks the map rather than editing a light. -->
 <div
   class="group"
-  title="Shades what cannot be seen from the pointer, past walls, closed doors, structures and stamps that block light. Hold V for a quick look."
+  title={`Shades what cannot be seen from the pointer, past walls, closed doors, structures and stamps that block light. Hold ${hotkeys.label("light.vision")} for a quick look.`}
 >
   <button class:on={visionCheck.on} aria-pressed={visionCheck.on} onclick={() => (visionCheck.on = !visionCheck.on)}>
     Vision

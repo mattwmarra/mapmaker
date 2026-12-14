@@ -1,6 +1,6 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { Editor } from "$lib/map/editor";
-import { shortcut, type MenuEntry } from "$lib/ui/menu";
+import type { MenuEntry } from "$lib/ui/menu";
 import type { Clipboard } from "./clipboard.svelte";
 import type { Edit, EditableLayer } from "./editable";
 import type { Selection } from "./selection";
@@ -94,14 +94,14 @@ export function clipboardMenu(
     if (layer) edit(layer);
   };
   return [
-    { label: "Cut", shortcut: shortcut("X"), disabled: !selected, action: run((l) => cutItems(editor, l, selection, clipboard)) },
-    { label: "Copy", shortcut: shortcut("C"), disabled: !selected, action: run((l) => copyItems(l, selection, clipboard)) },
+    { label: "Cut", shortcutId: "selection.cut", disabled: !selected, action: run((l) => cutItems(editor, l, selection, clipboard)) },
+    { label: "Copy", shortcutId: "selection.copy", disabled: !selected, action: run((l) => copyItems(l, selection, clipboard)) },
     {
       label: "Paste",
-      shortcut: shortcut("V"),
+      shortcutId: "selection.paste",
       disabled: !canPaste(layer, clipboard),
       action: run((l) => pasteItems(editor, l, selection, clipboard, at(), snap)),
     },
-    { label: "Duplicate", shortcut: shortcut("D"), disabled: !selected, action: run((l) => duplicateItems(editor, l, selection)) },
+    { label: "Duplicate", shortcutId: "selection.duplicate", disabled: !selected, action: run((l) => duplicateItems(editor, l, selection)) },
   ];
 }
