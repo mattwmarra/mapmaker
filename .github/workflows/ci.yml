@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  # The release workflow runs the same checks before it builds anything.
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: Lint, typecheck, test and build the frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+  rust:
+    name: Test and lint the Rust core
+    # The app ships for Windows first, and its file paths are tested the way Windows reads them.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
+      # Tauri embeds the built frontend at compile time, so it has to exist before cargo runs.
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: src-tauri
+
+  bundle:
+    name: Build the Windows installers
+    # Only what lands on master, and only once every check above has passed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [web, rust]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run tauri build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mapmaker-windows-${{ github.sha }}
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30
