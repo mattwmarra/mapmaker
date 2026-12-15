@@ -75,6 +75,7 @@
   import { keyScopes, modeActions, type Mode } from "$lib/ui/modes";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
+  import VariantPanel from "$lib/variants/VariantPanel.svelte";
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
@@ -498,6 +499,7 @@
     </div>
     <div class="sidebar">
       <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={activateLayer} />
+      <VariantPanel {editor} />
       {#if editing && layerId && layerUsable && layerKind === "paint"}
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "stamps"}
