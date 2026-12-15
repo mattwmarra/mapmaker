@@ -39,6 +39,7 @@
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
   import PathBar from "$lib/paths/PathBar.svelte";
   import Palette from "$lib/palette/Palette.svelte";
+  import ToolHints from "$lib/palette/ToolHints.svelte";
   import { PathMode } from "$lib/paths/pathMode.svelte";
   import PathPanel from "$lib/paths/PathPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
@@ -485,6 +486,7 @@
         <DoorPrompt onanswer={(join) => structures.answer(join)} />
       {/if}
       <LabelEditor />
+      <ToolHints {scopes} />
       {#if activeMode === "scatter"}
         <ScatterPreview
           {editor}
