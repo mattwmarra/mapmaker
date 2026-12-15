@@ -22,8 +22,14 @@ export function createShapePainter(editor: Editor, start: () => (stroke: Shape) 
     },
     dab(at, radius) {
       const reach = capsuleShape(lastDab ?? at, at, radius);
+      try {
+        stroke = stroke.length > 0 ? clipping.union(stroke, reach) : reach;
+      } catch {
+        // polygon-clipping gives up on some near-degenerate unions. The dab is skipped, and since lastDab stays put the
+        // next one covers its stretch.
+        return;
+      }
       lastDab = at;
-      stroke = stroke.length > 0 ? clipping.union(stroke, reach) : reach;
       editor.preview(change(stroke));
     },
     end() {
