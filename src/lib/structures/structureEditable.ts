@@ -1,3 +1,4 @@
+import type { AssetKind } from "$lib/assets/library";
 import type { Point } from "$lib/canvas/viewport";
 import type { EditableLayer } from "$lib/edit/editable";
 import { offsetBy, pointMap } from "$lib/edit/transform";
@@ -5,6 +6,7 @@ import { setStructures } from "$lib/map/commands";
 import { newId, structureLayer, type Room, type Structure } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { shapeCenter, shapeRings, transformShape, withinMap } from "$lib/shapes/shapes";
+import type { MenuEntry } from "$lib/ui/menu";
 import type { Segment } from "$lib/walls/walls";
 import { cornerHandles, handlesFor } from "./roomHandles";
 import { freeShape, midpoint, openingUnder, reshapeRooms, roomAt, slideOpening, withRooms } from "./structures";
@@ -18,8 +20,9 @@ function shifted<T extends Segment>(opening: T, { x, y }: Point): T {
 }
 
 // Rooms, doors and windows are the items, all under ids of their own. A door or window moves only along its wall, and
-// one in the wall of a room that moves goes along with the room.
-export function structureEditable(editor: Editor, layerId: string): EditableLayer {
+// one in the wall of a room that moves goes along with the room. Art is changed through pickArt, which opens the art
+// picker for what is selected.
+export function structureEditable(editor: Editor, layerId: string, pickArt: (kind: AssetKind) => void): EditableLayer {
   const structures = () => structureLayer(editor.map, layerId).structures;
   const rooms = (ids: string[]) => structures().flatMap((s) => s.rooms.filter((r) => ids.includes(r.id)));
 
@@ -100,7 +103,14 @@ export function structureEditable(editor: Editor, layerId: string): EditableLaye
     },
     menu(ids) {
       const doors = structures().flatMap((s) => s.doors.filter((d) => ids.includes(d.id)));
-      if (doors.length === 0) return [];
+      const windows = structures().flatMap((s) => s.windows.filter((w) => ids.includes(w.id)));
+      const art: MenuEntry[] = [
+        ...(rooms(ids).length > 0 ? [{ label: "Change Floor…", action: () => pickArt("patterns") }] : []),
+        { label: "Change Walls…", action: () => pickArt("walls") },
+        ...(doors.length > 0 ? [{ label: "Change Door Art…", action: () => pickArt("doors") }] : []),
+        ...(windows.length > 0 ? [{ label: "Change Window Art…", action: () => pickArt("windows") }] : []),
+      ];
+      if (doors.length === 0) return art;
       const open = doors.every((d) => d.open);
       const toggle = () =>
         editor.run(
@@ -112,7 +122,7 @@ export function structureEditable(editor: Editor, layerId: string): EditableLaye
             })),
           ),
         );
-      return [{ label: open ? "Close Door" : "Open Door", action: toggle }];
+      return [...art, "separator", { label: open ? "Close Door" : "Open Door", action: toggle }];
     },
   };
 }

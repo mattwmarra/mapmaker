@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AssetKind } from "$lib/assets/library";
 import type { CanvasContext } from "$lib/canvas/tool";
 import { createMap, createStructureLayer, structureLayer, type Structure } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
@@ -22,10 +23,28 @@ function built(...more: Structure[]) {
   map.layers.push(layer);
   const editor = new Editor(map);
   const structures = () => structureLayer(editor.map, layer.id).structures;
-  return { editor, rooms: structureEditable(editor, layer.id), roomId: room.id, structures };
+  const picked: AssetKind[] = [];
+  const rooms = structureEditable(editor, layer.id, (kind) => picked.push(kind));
+  return { editor, rooms, roomId: room.id, structures, picked };
 }
 
 describe("structureEditable", () => {
+  it("offers the floor and walls of a room, and opens the picker for the one chosen", () => {
+    const { rooms, roomId, picked } = built();
+    const entries = rooms.menu!([roomId]).filter((e) => e !== "separator");
+
+    expect(entries.map((e) => e.label)).toEqual(["Change Floor…", "Change Walls…"]);
+    entries[0].action();
+    expect(picked).toEqual(["patterns"]);
+  });
+
+  it("offers a door's art and opening along with the walls", () => {
+    const { rooms } = built();
+    const labels = rooms.menu!(["door"]).map((e) => (e === "separator" ? e : e.label));
+
+    expect(labels).toEqual(["Change Walls…", "Change Door Art…", "separator", "Open Door"]);
+  });
+
   it("picks a door before the room whose wall it sits in", () => {
     const { rooms, roomId } = built();
 

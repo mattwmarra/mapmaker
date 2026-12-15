@@ -1,3 +1,4 @@
+import type { AssetKind } from "$lib/assets/library";
 import { floorEditable } from "$lib/floors/floorEditable";
 import { labelEditable } from "$lib/labels/labelEditable";
 import { lightEditable } from "$lib/lighting/lightEditable";
@@ -9,7 +10,8 @@ import { structureEditable } from "$lib/structures/structureEditable";
 import { waterEditable } from "$lib/water/waterEditable";
 import type { EditableLayer } from "./editable";
 
-export function editableFor(editor: Editor, layerId: string): EditableLayer {
+// pickArt opens the art picker for the selected part of a structure.
+export function editableFor(editor: Editor, layerId: string, pickArt: (kind: AssetKind) => void): EditableLayer {
   const layer = editor.map.layers.find((l) => l.id === layerId)!;
   switch (layer.kind) {
     case "stamps":
@@ -23,7 +25,7 @@ export function editableFor(editor: Editor, layerId: string): EditableLayer {
     case "paths":
       return pathEditable(editor, layerId);
     case "structure":
-      return structureEditable(editor, layerId);
+      return structureEditable(editor, layerId, pickArt);
     case "lighting":
       return lightEditable(editor, layerId);
     case "labels":

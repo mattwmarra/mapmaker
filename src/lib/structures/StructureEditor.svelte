@@ -13,6 +13,8 @@
     layerId: string;
     mode: StructureMode;
     selection: StructureSelection;
+    // In Edit mode the panel shows for whatever is selected, whichever Structure tool was last used.
+    editing: boolean;
     // How big picked art lands, as the asset browser's scale sets it.
     scale: number;
     // Opens the asset browser on the kind of art to pick.
@@ -20,7 +22,7 @@
     ontool: (tool: StructureTool) => void;
   }
 
-  let { editor, layerId, mode, selection, scale, onkind, ontool }: Props = $props();
+  let { editor, layerId, mode, selection, editing, scale, onkind, ontool }: Props = $props();
 
   // A pick asked for from the right-click menu opens where the menu entry was clicked, which is where the last pointer
   // press landed. Kept out of state, so the picker stays put while it is used.
@@ -71,6 +73,24 @@
     onkind("patterns");
   }
 
+  function pickFloor(roomId: string, event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    if (!structure) return;
+    selection.set({ structureId: structure.id, roomId, openingId: null });
+    openPicker("patterns", event);
+  }
+
+  // Says which room, door or window the panel's changes land on.
+  const pickedName = $derived.by(() => {
+    const picked = $selection.picked;
+    if (!structure || !picked) return null;
+    const room = structure.rooms.findIndex((r) => r.id === picked.roomId);
+    if (room >= 0) return `Room ${room + 1}`;
+    const door = structure.doors.findIndex((d) => d.id === picked.openingId);
+    if (door >= 0) return `Door ${door + 1}`;
+    const pane = structure.windows.findIndex((w) => w.id === picked.openingId);
+    return pane >= 0 ? `Window ${pane + 1}` : null;
+  });
+
   function pickOpening(openingId: string) {
     if (!structure) return;
     selection.set({ structureId: structure.id, roomId: null, openingId });
@@ -94,11 +114,11 @@
 <svelte:window onpointerdowncapture={(event) => (pointer = { x: event.clientX, y: event.clientY })} />
 
 <!-- Kept out of the way while rooms are being drawn, and shown once one is picked to work on. -->
-{#if structure && mode.tool !== "room"}
+{#if structure && (editing || mode.tool !== "room")}
   <!-- Floats over the canvas like Blender's sidebar, so the map stays in view while the structure changes. -->
   <aside class="structure-editor" aria-label="Structure">
     <header>
-      <h2>Structure</h2>
+      <h2>Structure{#if pickedName}<span class="picked-name"> - {pickedName}</span>{/if}</h2>
       <button class="danger" title="Delete the structure" onclick={removeStructure}>Delete</button>
       <button class="icon" title="Done (Esc)" onclick={() => selection.set(null)}>×</button>
     </header>
@@ -122,10 +142,10 @@
     <ul>
       {#each structure.rooms as room, i (room.id)}
         <li class:picked={$selection.picked?.roomId === room.id}>
-          <button class="row" title="Select to pick its floor in Assets" onclick={() => pickRoom(room.id)}>
-            <span class="thumb">{@render art(room.floor, "")}</span>
-            Room {i + 1}
+          <button class="thumb" title="Pick this room's floor" onclick={(event) => pickFloor(room.id, event)}>
+            {@render art(room.floor, "+")}
           </button>
+          <button class="row" title="Select the room" onclick={() => pickRoom(room.id)}>Room {i + 1}</button>
           <button
             class:on={room.entrance}
             title="Whether the players come in here. The flow view counts distances from entrances."
@@ -356,12 +376,16 @@
 
   .thumb {
     display: grid;
+    flex: none;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: 26px;
+    padding: 0;
     overflow: hidden;
-    background: #1b1d22;
-    border-radius: 3px;
+  }
+
+  .picked-name {
+    font-weight: 400;
+    opacity: 0.7;
   }
 
   .thumb img {

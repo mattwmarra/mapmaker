@@ -152,8 +152,10 @@
   const modeArt = $derived(drawingPaths ? paths.art : painting ? paint.pattern : null);
   const building = $derived(activeMode === "structure");
   const walling = $derived(building && structures.tool === "walls");
+  // A structure's art is picked in the structure editor's picker, whichever mode asks for it.
+  const editableOf = (id: string) => editableFor(editor, id, (kind) => (structures.picking = kind));
   // What the edit keys and menu entries act on: the active layer, when it is being edited.
-  const editable = $derived(editing && layerUsable && layerId ? editableFor(editor, layerId) : null);
+  const editable = $derived(editing && layerUsable && layerId ? editableOf(layerId) : null);
   // Stamps and lights keep the selections Place and Light mode work on; the other kinds share one of their own.
   const editingSelection = $derived(layerKind === "stamps" ? selection : layerKind === "lighting" ? lightSelection : editSelection);
   const hasSelection = $derived(
@@ -180,7 +182,7 @@
       return structures.createTool(layerId, brush, snapping, cellSize, placeScale);
     }
     if (!layerId || !layerUsable) return null;
-    if (editing) return createEditTool(editor, layerId, (id) => editableFor(editor, id), editingSelection, clipboard, snapping, activateLayer);
+    if (editing) return createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
     if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
     if (drawingPaths) {
       if (layerKind !== "paths") return null;
@@ -404,7 +406,7 @@
   // Light mode can work on every light at once. Elsewhere only Edit mode can, so selecting everything goes there.
   function selectAll() {
     if (!layerId || !layerUsable) return;
-    const ids = editableFor(editor, layerId).ids();
+    const ids = editableOf(layerId).ids();
     if (lighting) return lightSelection.set(ids);
     if (!editing) modeSwitch.choose("edit");
     editingSelection.set(ids);
@@ -492,6 +494,7 @@
           {layerId}
           mode={structures}
           selection={structureSelection}
+          {editing}
           scale={placeScale}
           onkind={(kind) => (structures.browsing = kind)}
           ontool={chooseStructureTool}
