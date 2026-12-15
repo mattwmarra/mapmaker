@@ -6,10 +6,13 @@ import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { QUARTER_TURN } from "$lib/edit/transform";
 import { snapPoint } from "$lib/grid/snap";
-import { addStamps } from "$lib/map/commands";
 import type { Editor } from "$lib/map/editor";
+import { traitsOf } from "$lib/traits/traits";
+import type { Segment } from "$lib/walls/walls";
 import type { Orientation } from "./orientation";
 import { createStamp, stampScale } from "./stamp";
+import { placeStamps } from "./stampLights";
+import { mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
 
 export function createStampTool(
   editor: Editor,
@@ -26,7 +29,13 @@ export function createStampTool(
   let context: CanvasContext;
   let next = drawAsset(pick);
   let pointer: Point | null = null;
+  let free = false;
+  // The wall a press slides the stamp along until it is let go.
+  let sliding: Segment | null = null;
+  // Found again only after the map changes, rather than on every move.
+  let walls: Segment[] | null = null;
   let unsubscribe = () => {};
+  let unsubscribeEditor = () => {};
   // Loads can finish after the tool is swapped out, when the preview sprite is already destroyed.
   let attached = true;
   const loaded = loadPick(pick, (path) => {
@@ -35,27 +44,47 @@ export function createStampTool(
 
   const scale = () => stampScale(editor.map.cellSize, next.pixelsPerCell) * placeScale;
 
+  const size = () => ({ width: preview.texture.width * scale(), height: preview.texture.height * scale() });
+
   // Snaps the box around the turned stamp, so a long table turned a quarter lies along the grid the other way.
-  function placeAt(point: Point) {
+  function placeAt(point: Point, rotation: number) {
     if (!snap) return point;
-    const width = preview.texture.width * scale();
-    const height = preview.texture.height * scale();
-    const cos = Math.abs(Math.cos(orientation.rotation));
-    const sin = Math.abs(Math.sin(orientation.rotation));
+    const { width, height } = size();
+    const cos = Math.abs(Math.cos(rotation));
+    const sin = Math.abs(Math.sin(rotation));
     return snapPoint(point, { width: width * cos + height * sin, height: width * sin + height * cos }, editor.map.cellSize);
+  }
+
+  // A wall-mounted stamp hangs on the nearest wall within a square. Snapping slides it along the wall in whole squares.
+  // Alt places one freely, though not once a press has it sliding along a wall.
+  function mountAt(point: Point): Mount | null {
+    const asset = loaded.get(next.path);
+    if (!asset || !traitsOf(editor.map, asset.key).wallMounted) return null;
+    if (free && !sliding) return null;
+    walls ??= mountingWalls(editor.map);
+    const mount = sliding ? mountOn(sliding, point, size()) : mountNear(point, walls, size(), editor.map.cellSize);
+    return mount && snap ? slideTo(mount, placeAt(mount, mount.rotation), size()) : mount;
+  }
+
+  function place(key: string, at: Point, rotation: number) {
+    const stamp = { ...createStamp(key, at, scale()), rotation, flipX: orientation.flipX, blocksLight };
+    editor.run(placeStamps(editor.map, layerId, [stamp]));
+    next = drawAsset(pick);
+    showNext();
   }
 
   function showNext() {
     const asset = loaded.get(next.path);
     preview.texture = asset?.texture ?? Texture.EMPTY;
     preview.scale.set(orientation.flipX ? -scale() : scale(), scale());
-    preview.rotation = orientation.rotation;
     preview.visible = asset !== undefined && pointer !== null;
     label.visible = false;
     if (pointer) {
-      const at = placeAt(pointer);
+      const mount = mountAt(pointer);
+      const at = mount ?? placeAt(pointer, orientation.rotation);
+      preview.rotation = mount?.rotation ?? orientation.rotation;
       preview.position.set(at.x, at.y);
-      if (orientation.rotation !== 0 || orientation.flipX) {
+      if (!mount && (orientation.rotation !== 0 || orientation.flipX)) {
         const degrees = `${Math.round((orientation.rotation * 180) / Math.PI)}°`;
         showLabel(label, orientation.flipX ? `${degrees} flipped` : degrees, pointer, context.zoom());
       }
@@ -73,31 +102,42 @@ export function createStampTool(
       context = canvas;
       context.overlay.addChild(preview, label);
       unsubscribe = orientation.subscribe(showNext);
+      unsubscribeEditor = editor.subscribe(() => (walls = null));
     },
     detach: () => {
       attached = false;
       unsubscribe();
+      unsubscribeEditor();
       preview.destroy();
       label.destroy();
     },
-    move: (point) => {
+    move: (point, event) => {
       pointer = point;
+      free = event.altKey;
       showNext();
     },
     leave: () => {
       pointer = null;
+      sliding = null;
       preview.visible = false;
       label.visible = false;
     },
-    down: (point) => {
+    // A wall-mounted stamp lands on release, so dragging along the wall first slides it into place.
+    down: (point, event) => {
       const asset = loaded.get(next.path);
       if (!asset) return;
-      const stamp = createStamp(asset.key, placeAt(point), scale());
-      editor.run(addStamps(layerId, [{ ...stamp, rotation: orientation.rotation, flipX: orientation.flipX, blocksLight }]));
-      next = drawAsset(pick);
-      showNext();
+      pointer = point;
+      free = event.altKey;
+      const mount = mountAt(point);
+      if (mount) sliding = mount.wall;
+      else place(asset.key, placeAt(point, orientation.rotation), orientation.rotation);
     },
-    up: () => {},
+    up: () => {
+      const asset = loaded.get(next.path);
+      const mount = sliding && pointer && mountAt(pointer);
+      sliding = null;
+      if (asset && mount) place(asset.key, mount, mount.rotation);
+    },
     viewChanged: showNext,
   };
 }

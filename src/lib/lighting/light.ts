@@ -4,7 +4,7 @@ import type { Rect } from "$lib/edit/box";
 import { newId, type Light } from "$lib/map/document";
 
 // What the next light gets; the two points come from the drag that draws it.
-export type LightSettings = Omit<Light, "id" | "x1" | "y1" | "x2" | "y2">;
+export type LightSettings = Omit<Light, "id" | "x1" | "y1" | "x2" | "y2" | "stamp">;
 
 const LIGHT_COLOR = "#ffd9a0";
 const SHADOW_COLOR = "#000000";
@@ -20,7 +20,7 @@ export function shadowChange(current: LightSettings, shadow: boolean): Partial<L
 }
 
 export function createLight(settings: LightSettings, from: Point, to: Point): Light {
-  return { id: newId(), ...settings, x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+  return { id: newId(), ...settings, x1: from.x, y1: from.y, x2: to.x, y2: to.y, stamp: null };
 }
 
 export const lightStart = (light: Light): Point => ({ x: light.x1, y: light.y1 });

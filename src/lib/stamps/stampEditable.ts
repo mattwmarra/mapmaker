@@ -3,9 +3,10 @@ import { actions } from "$lib/actions/actions.svelte";
 import type { EditableLayer } from "$lib/edit/editable";
 import { selectedStamps } from "$lib/edit/selection";
 import { duplicated, mirrored, moved, rotated, scaled, type Change, type StampChanges } from "$lib/edit/transform";
-import { addStamps, removeStamps, restackStamps, updateStamps } from "$lib/map/commands";
+import { addStamps, removeStamps, restackStamps, together, updateStamps } from "$lib/map/commands";
 import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
+import { carriedLights, followStamps, pasteCarried, removeCarried, type CopiedStamps } from "./stampLights";
 import { onStampLayers, usableStampLayers } from "./stampLayers";
 
 // Registered by the page, which holds the stamp selection and the asset browser's pick.
@@ -51,20 +52,26 @@ export function stampEditable(editor: Editor, layerId: string): EditableLayer {
     grab(ids) {
       // Copies, because previews change the live stamps.
       const originals = stamps(ids).map((s) => ({ ...s }));
-      return (change) => ({ command: update(stampChanges(originals, change)), ids });
+      const lights = carriedLights(editor.map, new Set(ids));
+      return (change) => {
+        const changes = stampChanges(originals, change);
+        return { command: together([update(changes), ...followStamps(lights, originals, changes)]), ids };
+      };
     },
-    remove: (ids) => onStampLayers((id) => removeStamps(id, ids)),
+    remove: (ids) =>
+      together([onStampLayers((id) => removeStamps(id, ids)), ...removeCarried(carriedLights(editor.map, new Set(ids)))]),
     // Centered on the stamps' positions rather than their images, so a paste lands where the stamps would snap.
-    copy(ids) {
+    copy(ids): CopiedStamps {
       const items = stamps(ids).map((s) => ({ ...s }));
       const xs = items.map((s) => s.x);
       const ys = items.map((s) => s.y);
       const center = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
-      return { kind: "stamps", items, center };
+      return { kind: "stamps", items, center, lights: carriedLights(editor.map, new Set(ids)) };
     },
     paste(copied, offset) {
       const pasted = duplicated(copied.items as Stamp[], offset);
-      return { command: addStamps(layerId, pasted), ids: pasted.map((s) => s.id) };
+      const lights = pasteCarried(editor.map, copied as CopiedStamps, pasted, offset);
+      return { command: together([addStamps(layerId, pasted), ...lights]), ids: pasted.map((s) => s.id) };
     },
     menu(ids) {
       const blocking = stamps(ids).every((s) => s.blocksLight);

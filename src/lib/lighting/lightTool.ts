@@ -262,7 +262,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       const half = editor.map.cellSize / 2;
       const { x1, y1, x2, y2 } = hit;
       return [
-        { label: "Duplicate", action: () => addLight({ ...hit, id: newId(), x1: x1 + half, y1: y1 + half, x2: x2 + half, y2: y2 + half }) },
+        { label: "Duplicate", action: () => addLight({ ...hit, id: newId(), stamp: null, x1: x1 + half, y1: y1 + half, x2: x2 + half, y2: y2 + half }) },
         {
           label: "Global",
           checked: hit.global,

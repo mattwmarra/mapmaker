@@ -42,6 +42,15 @@ function pick<T extends object>(source: T, keys: (keyof T)[]): Partial<T> {
   return Object.fromEntries(keys.map((key) => [key, source[key]])) as Partial<T>;
 }
 
+// One undo step for edits that belong together, such as a torch and its light. Undoes them in reverse, so each one
+// finds the map as it left it.
+export function together(commands: Command[]): Command {
+  return {
+    apply: (map) => commands.forEach((command) => command.apply(map)),
+    revert: (map) => commands.toReversed().forEach((command) => command.revert(map)),
+  };
+}
+
 // Floor edits replace the layer's areas wholesale, since one stroke can merge, cut or remove any number of them.
 export function setFloorAreas(layerId: string, areas: FloorArea[]): Command {
   let previous: FloorArea[];
