@@ -45,6 +45,8 @@ export interface Light {
   // From 0 for steady to 1: a torch's quick flicker, and a slow breathing like magic. Exported only in animations.
   flicker: number;
   pulse: number;
+  // The stamp that carries it, such as a torch. It moves, copies and goes away with the stamp.
+  stamp: string | null;
 }
 
 // Walls and doors only tell a virtual tabletop what blocks sight and movement; they are never drawn into the map image.
@@ -520,6 +522,8 @@ export function parseMap(json: string): MapDocument {
     for (const light of layer.lights) {
       light.flicker ??= 0;
       light.pulse ??= 0;
+      // And lights from before stamps carried them stand on their own.
+      light.stamp ??= null;
     }
   }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
