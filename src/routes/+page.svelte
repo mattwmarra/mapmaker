@@ -38,6 +38,8 @@
   import PaintBar from "$lib/paint/PaintBar.svelte";
   import PaintMarkPanel from "$lib/paint/PaintMarkPanel.svelte";
   import PathBar from "$lib/paths/PathBar.svelte";
+  import Palette from "$lib/palette/Palette.svelte";
+  import ToolHints from "$lib/palette/ToolHints.svelte";
   import { PathMode } from "$lib/paths/pathMode.svelte";
   import PathPanel from "$lib/paths/PathPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
@@ -484,6 +486,7 @@
         <DoorPrompt onanswer={(join) => structures.answer(join)} />
       {/if}
       <LabelEditor />
+      <ToolHints {scopes} />
       {#if activeMode === "scatter"}
         <ScatterPreview
           {editor}
@@ -550,6 +553,8 @@
 {#if exporting && mapCanvas}
   <ExportDialog map={editor.map} renderTile={mapCanvas.renderMapTile} onclose={() => (exporting = false)} />
 {/if}
+
+<Palette {editor} {scopes} onlayer={activateLayer} onpick={pick} />
 
 {#if creatingMap}
   <NewMapDialog oncreate={createNewMap} oncancel={() => (creatingMap = false)} />

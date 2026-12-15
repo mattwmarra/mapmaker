@@ -113,6 +113,16 @@ export function sizeLabel(sizes: number[], cellSize: number) {
   return `${squares.join(" × ")} sq (${squares.map((n) => tenths(n * FEET_PER_SQUARE)).join(" × ")} ft)`;
 }
 
+// A size typed while dragging, such as "30x20" in feet or "6x4sq" in squares, in map pixels. A lone number sets the
+// width and leaves the height to the drag. A unit cut short, as "6x4s" on the way to "6x4sq", already counts.
+export function typedSize(typed: string, cellSize: number) {
+  const match = /^(\d*\.?\d+)\s*(?:x\s*(\d*\.?\d+)?)?\s*(sq?|ft?)?$/.exec(typed.trim().toLowerCase());
+  if (!match) return null;
+  const [, across, down, unit] = match;
+  const pixels = (n: string) => (unit?.startsWith("s") ? Number(n) : Number(n) / FEET_PER_SQUARE) * cellSize;
+  return { width: pixels(across), height: down ? pixels(down) : null };
+}
+
 // Squares and circles come from the same drag, with the shorter side stretched to match the longer.
 export function squared(a: Point, b: Point): Point {
   const side = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));

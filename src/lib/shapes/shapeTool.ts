@@ -3,7 +3,16 @@ import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import type { Shape } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { corridorShape, ellipseShape, polygonShape, rectangleShape, sizeLabel, squared, type ShapeKind } from "./shapes";
+import {
+  corridorShape,
+  ellipseShape,
+  polygonShape,
+  rectangleShape,
+  sizeLabel,
+  squared,
+  typedSize,
+  type ShapeKind,
+} from "./shapes";
 
 const ACCENT = 0xd9a441;
 // Screen pixels, converted to map pixels at draw time so the outline and size readout look the same at any zoom.
@@ -18,9 +27,14 @@ const LASSO_STEP = 4;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const withoutRepeats = (points: Point[]) => points.filter((p, i) => i === 0 || distance(p, points[i - 1]) > 0);
 
+// A typed size as it will be taken, in feet unless it says squares, such as "30 × 20 ft".
+const typedLabel = (typed: string) =>
+  `${typed.replace(/(sq?|ft?)$/, "").replace("x", " × ").trim()} ${typed.includes("s") ? "sq" : "ft"}`;
+
 // Rectangles and ellipses are dragged corner to corner, Shift making them square. Polygons are clicked point by point,
 // like walls, and a lasso is dragged freehand and closes on release. A corridor is clicked like a polygon but left open,
-// as a path the width given in squares. What to do with the finished shape is up to the caller, so floors and rooms can
+// as a path the width given in squares. Typing while dragging a rectangle or ellipse sets its size exactly, as "30", Tab,
+// "20", Enter for 30 by 20 feet. What to do with the finished shape is up to the caller, so floors and rooms can
 // share the tool.
 export function createShapeTool(
   editor: Editor,
@@ -38,6 +52,7 @@ export function createShapeTool(
   let drag: { from: Point; to: Point; square: boolean } | null = null;
   let draft: Point[] | null = null;
   let lasso: Point[] | null = null;
+  let typed = "";
   let cursor: Point | null = null;
   let lastClick = { at: { x: 0, y: 0 }, time: 0 };
 
@@ -56,9 +71,17 @@ export function createShapeTool(
     return kind === "corridor" ? corridorShape(points, corridorWidth * editor.map.cellSize) : polygonShape(points);
   }
 
+  // A typed size grows from the start toward the side the pointer is on.
+  function corner(from: Point, to: Point, square: boolean) {
+    const size = typedSize(typed, editor.map.cellSize);
+    if (!size) return square ? squared(from, to) : to;
+    const height = size.height ?? (square ? size.width : Math.abs(to.y - from.y));
+    return { x: from.x + (to.x < from.x ? -size.width : size.width), y: from.y + (to.y < from.y ? -height : height) };
+  }
+
   function dragged() {
     if (!drag) return null;
-    const to = drag.square ? squared(drag.from, drag.to) : drag.to;
+    const to = corner(drag.from, drag.to, drag.square);
     if (to.x === drag.from.x || to.y === drag.from.y) return null;
     return kind === "ellipse" ? ellipseShape(drag.from, to) : rectangleShape(drag.from, to);
   }
@@ -66,9 +89,11 @@ export function createShapeTool(
   // A dragged shape is measured across and down, and a polygon along the side being drawn.
   function measure() {
     const cell = editor.map.cellSize;
-    if (drag && dragged()) {
-      const to = drag.square ? squared(drag.from, drag.to) : drag.to;
-      return { at: to, text: sizeLabel([Math.abs(to.x - drag.from.x), Math.abs(to.y - drag.from.y)], cell) };
+    if (drag) {
+      const to = corner(drag.from, drag.to, drag.square);
+      const size = dragged() ? sizeLabel([Math.abs(to.x - drag.from.x), Math.abs(to.y - drag.from.y)], cell) : "";
+      if (typed) return { at: to, text: `${typedLabel(typed)}\n${size}`.trim() };
+      if (size) return { at: to, text: size };
     }
     if (draft && cursor) return { at: cursor, text: sizeLabel([distance(draft[draft.length - 1], cursor)], cell) };
     return null;
@@ -122,10 +147,42 @@ export function createShapeTool(
     draw();
   }
 
-  // Caught on the way down and kept from the page while a polygon is under way, where Esc would also clear the
-  // selection and Backspace delete it.
+  function finishDrag() {
+    const shape = dragged() ?? (lasso && lasso.length >= 3 ? polygonShape(lasso) : null);
+    drag = null;
+    lasso = null;
+    typed = "";
+    if (shape) onshape(shape);
+    draw();
+  }
+
+  // Digits are read from the key rather than the character, so they type with Shift held for a square, and on layouts
+  // such as AZERTY where the top row needs Shift for them. A letter only counts once a number is under way, which
+  // leaves X to the eraser.
+  function typeSize(event: KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return false;
+    const digit = /^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1];
+    const key = event.key.toLowerCase();
+    if (digit) typed += digit;
+    else if (key === "." || (typed && /^[xsqft]$/.test(key))) typed += key;
+    else if (typed && key === "tab") typed += "x";
+    else if (typed && key === "backspace") typed = typed.slice(0, -1);
+    else if (typed && key === "escape") typed = "";
+    else if (typed && key === "enter") finishDrag();
+    else return false;
+    return true;
+  }
+
+  // Caught on the way down and kept from the page while a shape is under way, where digits would switch modes, Tab
+  // would toggle Edit mode, Esc would also clear the selection and Backspace delete it.
   function onKeyDown(event: KeyboardEvent) {
-    if (!draft || event.target instanceof HTMLInputElement) return;
+    if (event.target instanceof HTMLInputElement) return;
+    if (drag && (kind === "rectangle" || kind === "ellipse") && typeSize(event)) {
+      event.stopPropagation();
+      event.preventDefault();
+      return draw();
+    }
+    if (!draft) return;
     if (event.key === "Enter") finishPolygon(draft);
     else if (event.key === "Escape") draft = null;
     else if (event.key === "Backspace" || event.key === "Delete") draft = draft.length > 1 ? draft.slice(0, -1) : null;
@@ -156,6 +213,7 @@ export function createShapeTool(
       }
       const from = snap(point);
       drag = { from, to: from, square: event.shiftKey };
+      typed = "";
     },
     move(point, event) {
       if (lasso && distance(point, lasso[lasso.length - 1]) >= LASSO_STEP * px()) lasso.push(point);
@@ -163,13 +221,7 @@ export function createShapeTool(
       cursor = draft ? snap(point) : null;
       draw();
     },
-    up() {
-      const shape = dragged() ?? (lasso && lasso.length >= 3 ? polygonShape(lasso) : null);
-      drag = null;
-      lasso = null;
-      if (shape) onshape(shape);
-      draw();
-    },
+    up: finishDrag,
     leave() {
       cursor = null;
       draw();

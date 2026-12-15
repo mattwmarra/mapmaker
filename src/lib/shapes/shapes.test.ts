@@ -9,6 +9,7 @@ import {
   sizeLabel,
   squared,
   transformShape,
+  typedSize,
   withinMap,
 } from "./shapes";
 
@@ -99,5 +100,32 @@ describe("sizeLabel", () => {
 
   it("rounds a length off the grid to a tenth of a square", () => {
     expect(sizeLabel([141.42], 100)).toBe("1.4 sq (7 ft)");
+  });
+});
+
+describe("typedSize", () => {
+  it("reads a lone number as the width in feet", () => {
+    expect(typedSize("30", 100)).toEqual({ width: 600, height: null });
+  });
+
+  it("reads both sides in feet", () => {
+    expect(typedSize("30x20", 100)).toEqual({ width: 600, height: 400 });
+  });
+
+  it("reads squares from a trailing sq", () => {
+    expect(typedSize("6x4sq", 100)).toEqual({ width: 600, height: 400 });
+  });
+
+  it("takes fractions of a square", () => {
+    expect(typedSize("7.5", 100)).toEqual({ width: 150, height: null });
+  });
+
+  it("leaves the height to the drag until it is typed", () => {
+    expect(typedSize("30x", 100)).toEqual({ width: 600, height: null });
+  });
+
+  it("rejects anything that is not a size", () => {
+    expect(typedSize("x20", 100)).toBeNull();
+    expect(typedSize("3.0.5", 100)).toBeNull();
   });
 });

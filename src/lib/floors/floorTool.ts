@@ -13,8 +13,16 @@ export type FloorDrawing = "brush" | ShapeKind | "fill";
 
 export const floorDrawings: { id: FloorDrawing; label: string; title: string }[] = [
   { id: "brush", label: "Brush", title: "Paint freehand. [ and ] shrink and grow the brush." },
-  { id: "rectangle", label: "Rectangle", title: "Drag corner to corner. Shift makes a square." },
-  { id: "ellipse", label: "Ellipse", title: "Drag corner to corner. Shift makes a circle." },
+  {
+    id: "rectangle",
+    label: "Rectangle",
+    title: "Drag corner to corner. Shift makes a square. Typing 30, Tab, 20 while dragging makes it 30 × 20 ft.",
+  },
+  {
+    id: "ellipse",
+    label: "Ellipse",
+    title: "Drag corner to corner. Shift makes a circle. Typing 30, Tab, 20 while dragging makes it 30 × 20 ft.",
+  },
   {
     id: "polygon",
     label: "Polygon",
