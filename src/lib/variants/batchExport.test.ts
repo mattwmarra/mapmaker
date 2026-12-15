@@ -75,7 +75,8 @@ describe("exportBatch", () => {
     expect(groundShown).toEqual([true, false]);
     expect(editor.map.layers[0].visible).toBe(true);
     expect(editor.map.shownVariant).toBe(editor.map.variants[0].id);
-    const saved = invoke.mock.calls.filter(([command]) => command === "finish_image_export").map(([, args]) => args.path);
+    const finished = invoke.mock.calls.filter(([command]) => command === "finish_image_export");
+    const saved = finished.map(([, args]) => args.path);
     expect(saved).toEqual([
       "C:/maps/Tavern - Base - player - gridless - 70px.webp",
       "C:/maps/Tavern - Night - player - gridless - 70px.webp",

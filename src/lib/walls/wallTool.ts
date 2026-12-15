@@ -169,7 +169,8 @@ export function createWallTool(
       if (settings.drawing === "wall") return addPoint(point);
       const from = snap(point);
       const { blocksLight } = settings;
-      const door = { id: newId(), x1: from.x, y1: from.y, x2: from.x, y2: from.y, open: false, blocksLight, secret: false, locked: false };
+      const ends = { x1: from.x, y1: from.y, x2: from.x, y2: from.y };
+      const door = { id: newId(), ...ends, open: false, blocksLight, secret: false, locked: false };
       gesture = { kind: "door", from, door, under: hit };
     },
     move(point) {

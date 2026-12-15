@@ -17,10 +17,12 @@ function tavern() {
   const map = createMap("Tavern", 4, 3, 100);
   const lighting = createLightingLayer("Lighting");
   lighting.lights = [createLight(defaultLightSettings(), { x: 100, y: 100 }, { x: 200, y: 100 })];
-  const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, null, null);
+  const room = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null);
+  const structure = createStructure(room, null, null, null);
   structure.doors = [{ id: "back", x1: 50, y1: 0, x2: 150, y2: 0, open: false, secret: false, locked: false }];
   map.layers.push(lighting, { ...createStructureLayer("Buildings"), structures: [structure] });
-  map.doors = [{ id: "front", x1: 0, y1: 300, x2: 100, y2: 300, open: false, blocksLight: true, secret: false, locked: false }];
+  const front = { id: "front", x1: 0, y1: 300, x2: 100, y2: 300, open: false, blocksLight: true };
+  map.doors = [{ ...front, secret: false, locked: false }];
   return new Editor(map);
 }
 

@@ -24,8 +24,9 @@ export type MenuAt = (point: Point, reach: number) => MenuEntry[];
 
 // The first door or window of its kind in a structure sets the structure's art for it.
 export function withOpening(structure: Structure, kind: OpeningKind, opening: StructureWindow, look: Look | null): Structure {
+  const door = { ...opening, open: false, secret: false, locked: false };
   return kind === "door"
-    ? { ...structure, door: structure.door ?? look, doors: [...structure.doors, { ...opening, open: false, secret: false, locked: false }] }
+    ? { ...structure, door: structure.door ?? look, doors: [...structure.doors, door] }
     : { ...structure, window: structure.window ?? look, windows: [...structure.windows, opening] };
 }
 

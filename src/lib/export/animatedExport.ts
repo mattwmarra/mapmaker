@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Rect } from "$lib/edit/box";
 import type { MapDocument } from "$lib/map/document";
 import { exportSize, imageTiles, sendTile, type ExportSettings, type RenderTile } from "./exportMap";
 
@@ -30,8 +31,8 @@ export async function exportAnimation(
   try {
     for (let index = 0; index < frames; index++) {
       const moment = { time: index / settings.fps, loop: settings.loopSeconds };
-      const forGm = settings.audience === "gm";
-      for (const tile of tiles) await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, true, forGm, moment));
+      const render = (frame: Rect) => renderTile(frame, scale, settings.grid, true, settings.audience === "gm", moment);
+      for (const tile of tiles) await sendTile(tile, scale, render);
       await invoke("add_animation_frame");
       if (signal.aborted) {
         await invoke("cancel_animated_export");

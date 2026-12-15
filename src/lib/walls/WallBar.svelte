@@ -65,7 +65,13 @@
   {#if selectedDoor}
     <div class="group editing" title="Whether a virtual tabletop starts the door open. Light passes through an open door.">
       <button class:on={!selectedDoor.open} aria-pressed={!selectedDoor.open} onclick={() => changeDoor({ open: false })}>Closed</button>
-      <button class:on={selectedDoor.open} aria-pressed={selectedDoor.open} onclick={() => changeDoor({ open: true, locked: false })}>Open</button>
+      <button
+        class:on={selectedDoor.open}
+        aria-pressed={selectedDoor.open}
+        onclick={() => changeDoor({ open: true, locked: false })}
+      >
+        Open
+      </button>
     </div>
     <div class="group editing">
       <button
