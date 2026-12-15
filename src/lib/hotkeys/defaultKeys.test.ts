@@ -16,6 +16,7 @@ import { lightActions, lightShapeActions } from "$lib/lighting/lightActions";
 import { createMap } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
 import { mapActions } from "$lib/map/mapActions";
+import { paletteAction } from "$lib/palette/palette";
 import { defaultScatter } from "$lib/scatter/scatter";
 import { Orientation } from "$lib/stamps/orientation";
 import { stampActions } from "$lib/stamps/stampActions";
@@ -60,6 +61,7 @@ function registeredActions(): Action[] {
     ...stampActions(new Orientation()),
     ...lightActions(light, nothing, writable(false)),
     ...viewActions(nothing, nothing, nothing),
+    paletteAction(nothing),
   ];
 }
 
