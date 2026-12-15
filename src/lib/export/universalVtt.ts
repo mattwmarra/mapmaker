@@ -40,7 +40,7 @@ export function universalVtt(map: MapDocument, settings: ExportSettings, solids:
   const squares = ({ x, y }: Point) => ({ x: x / map.cellSize, y: y / map.cellSize });
   const lighting = visibleLighting(map);
   const baked = settings.bakeLighting && lighting.length > 0;
-  const lights = settings.includeLights ? lighting.flatMap((l) => l.lights) : [];
+  const lights = settings.includeLights ? lighting.flatMap((l) => l.lights.filter((light) => light.on)) : [];
   const structures = structureSight(map);
   const doors = [...map.doors, ...structureDoors(map)];
   const sightEdges = [...wallEdges(map.walls, map.doors), ...structures.edges, ...doors.filter((d) => d.secret)];

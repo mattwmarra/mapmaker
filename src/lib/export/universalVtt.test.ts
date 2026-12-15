@@ -15,7 +15,7 @@ import { universalVtt } from "./universalVtt";
 
 function light(fields: Partial<Light>): Light {
   const defaults = { shape: "circle", shadow: false, color: "#ffd9a0", intensity: 0.8, softness: 0.5, width: 0, spread: 45 } as const;
-  return { id: "l", ...defaults, global: false, flicker: 0, pulse: 0, x1: 200, y1: 100, x2: 500, y2: 100, ...fields };
+  return { id: "l", ...defaults, global: false, flicker: 0, pulse: 0, on: true, x1: 200, y1: 100, x2: 500, y2: 100, ...fields };
 }
 
 function settings(fields: Partial<ExportSettings> = {}): ExportSettings {

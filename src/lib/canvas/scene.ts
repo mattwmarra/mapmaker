@@ -395,6 +395,7 @@ export class MapScene {
       }
       if (lightMesh.mesh.parent !== view.container) view.container.addChild(lightMesh.mesh);
       lightMesh.mesh.zIndex = index;
+      lightMesh.mesh.visible = light.on;
     });
   }
 

@@ -44,6 +44,8 @@ export interface Light {
   // From 0 for steady to 1: a torch's quick flicker, and a slow breathing like magic. Exported only in animations.
   flicker: number;
   pulse: number;
+  // A light turned off stays on the map for the variants that turn it on.
+  on: boolean;
 }
 
 // Walls and doors only tell a virtual tabletop what blocks sight and movement; they are never drawn into the map image.
@@ -481,12 +483,13 @@ export function parseMap(json: string): MapDocument {
   map.doors ??= [];
   // Lights from before walls could block them keep lighting everything they reach.
   for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
-  // And lights from before they could flicker or pulse hold steady.
+  // And lights from before flicker and pulse hold steady, and ones from before they could be turned off are on.
   for (const layer of map.layers) {
     if (layer.kind !== "lighting") continue;
     for (const light of layer.lights) {
       light.flicker ??= 0;
       light.pulse ??= 0;
+      light.on ??= true;
     }
   }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
