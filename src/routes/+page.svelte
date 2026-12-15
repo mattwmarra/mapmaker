@@ -55,6 +55,8 @@
   import ScatterBar from "$lib/scatter/ScatterBar.svelte";
   import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
+  import { LastStroke } from "$lib/scatter/lastStroke.svelte";
+  import StrokePanel from "$lib/scatter/StrokePanel.svelte";
   import { Orientation } from "$lib/stamps/orientation";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
   import PlaceHint from "$lib/stamps/PlaceHint.svelte";
@@ -82,6 +84,7 @@
   const lightSelection = new Selection();
   const editSelection = new Selection();
   const clipboard = new Clipboard();
+  const lastStroke = new LastStroke(editor);
   const orientation = new Orientation();
   const groups = new GroupLibrary();
   const brush = new Brush();
@@ -186,7 +189,7 @@
     // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
       if (!usablePick && !scatter.erase) return createPickPrompt((point, event) => (pickPrompt = { point, event }));
-      const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter);
+      const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter, lastStroke);
       return createBrushTool(editor, brush, painter, scatter.erase, () => [
         { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
         { label: "Stop Scattering", shortcutId: "selection.escape", disabled: !usablePick, action: () => (picked = null) },
@@ -498,6 +501,7 @@
           open={showScatterPreview}
           ontoggle={() => (showScatterPreview = !showScatterPreview)}
         />
+        <StrokePanel {lastStroke} />
       {/if}
     </div>
     <div class="sidebar">
