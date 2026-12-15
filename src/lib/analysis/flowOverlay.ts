@@ -1,7 +1,7 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { Color, Container, FillGradient, Graphics, Text } from "pixi.js";
 import type { Point } from "$lib/canvas/viewport";
 import { midpoint } from "$lib/structures/structures";
-import type { Flow } from "./flow";
+import type { Flow, Passage } from "./flow";
 
 export const FLOW_COLORS = {
   link: 0xd6d8dc,
@@ -20,6 +20,8 @@ export class FlowOverlay {
   readonly root = new Container();
   private lines = new Graphics();
   private distances = new Container();
+  // Each fan's gradient is a texture of its own, freed on the next draw.
+  private gradients: FillGradient[] = [];
 
   constructor() {
     this.root.addChild(this.lines, this.distances);
@@ -28,6 +30,8 @@ export class FlowOverlay {
   draw(flow: Flow | null, focus: Point | null, cellSize: number) {
     const g = this.lines.clear();
     for (const text of this.distances.removeChildren()) text.destroy();
+    for (const gradient of this.gradients) gradient.destroy();
+    this.gradients = [];
     if (flow) this.drawFlow(flow, cellSize);
     if (focus) g.circle(focus.x, focus.y, cellSize * 0.6).stroke({ color: FLOW_COLORS.focus, width: cellSize * 0.08 });
   }
@@ -42,14 +46,14 @@ export class FlowOverlay {
       for (const id of loop.links) if (!loopColor.has(id) || !loop.fake) loopColor.set(id, color);
     });
     for (const passage of flow.passages) {
+      if (passage.kind === "window") {
+        this.drawSight(passage, centers.get(passage.from)!, passage.to ? centers.get(passage.to)! : null, cellSize);
+        continue;
+      }
       const at = midpoint(passage);
       const from = centers.get(passage.from)!;
       g.moveTo(from.x, from.y).lineTo(at.x, at.y);
       if (passage.to) g.lineTo(centers.get(passage.to)!.x, centers.get(passage.to)!.y);
-      if (passage.kind === "window") {
-        g.stroke({ color: FLOW_COLORS.window, width: width / 2, alpha: 0.6 });
-        continue;
-      }
       const choke = flow.chokeDoors.has(passage.id);
       const color = choke ? FLOW_COLORS.choke : (loopColor.get(passage.id) ?? FLOW_COLORS.link);
       g.stroke({ color, width: choke ? width * 1.6 : width });
@@ -71,6 +75,45 @@ export class FlowOverlay {
       text.anchor.set(0.5, 0);
       text.position.set(x, y + radius * 1.6);
       this.distances.addChild(text);
+    }
+  }
+
+  // What can be seen through a window spreads out from it and fades with distance, rather than running along one
+  // line, so it is drawn as a fan into the space on each side. A window out of every room looks a few squares outside.
+  private drawSight(pane: Passage, from: Point, to: Point | null, cellSize: number) {
+    const at = midpoint(pane);
+    const length = Math.hypot(pane.x2 - pane.x1, pane.y2 - pane.y1);
+    const along = { x: (pane.x2 - pane.x1) / length, y: (pane.y2 - pane.y1) / length };
+    const across = { x: -along.y, y: along.x };
+    const towards = (p: Point) => (p.x - at.x) * across.x + (p.y - at.y) * across.y;
+    const sides = [towards(from), to ? towards(to) : -cellSize * 3 * Math.sign(towards(from))];
+    for (const side of sides) {
+      const depth = Math.sign(side) * Math.max(Math.abs(side), cellSize * 2);
+      const flare = Math.abs(depth) / 2;
+      const far = { x: at.x + across.x * depth, y: at.y + across.y * depth };
+      const gradient = new FillGradient({
+        type: "linear",
+        start: at,
+        end: far,
+        colorStops: [
+          { offset: 0, color: new Color(FLOW_COLORS.window).setAlpha(0.45) },
+          { offset: 1, color: new Color(FLOW_COLORS.window).setAlpha(0) },
+        ],
+        textureSpace: "global",
+      });
+      this.gradients.push(gradient);
+      this.lines
+        .poly([
+          pane.x1,
+          pane.y1,
+          pane.x2,
+          pane.y2,
+          pane.x2 + across.x * depth + along.x * flare,
+          pane.y2 + across.y * depth + along.y * flare,
+          pane.x1 + across.x * depth - along.x * flare,
+          pane.y1 + across.y * depth - along.y * flare,
+        ])
+        .fill(gradient);
     }
   }
 }
