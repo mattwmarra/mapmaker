@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createLight, defaultLightSettings } from "$lib/lighting/light";
+import { rectangleShape } from "$lib/shapes/shapes";
 import { createStamp } from "$lib/stamps/stamp";
+import { createRoom, createStructure } from "$lib/structures/structures";
 import {
   createLightingLayer,
   createMap,
@@ -8,13 +10,16 @@ import {
   createPathLayer,
   createStampLayer,
   createWaterLayer,
+  createStructureLayer,
   parseMap,
   usedAssets,
   type Light,
   type LightingLayer,
+  type Room,
   type Stamp,
   type StampLayer,
   type WaterLayer,
+  type StructureLayer,
 } from "./document";
 
 describe("parseMap", () => {
@@ -117,6 +122,17 @@ describe("parseMap", () => {
     const parsed = parseMap(JSON.stringify({ ...map, layers: [water] })).layers[0] as WaterLayer;
 
     expect(parsed.bodies.map((b) => b.terrain)).toEqual(["difficult", "hazard"]);
+  });
+
+  it("opens rooms from before entrances as ordinary rooms", () => {
+    const map = createMap("Crypt", 20, 15);
+    const older: Partial<Room> = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null);
+    delete older.entrance;
+    map.layers.push({ ...createStructureLayer("Buildings"), structures: [createStructure(older as Room, null, null, null)] });
+
+    const layer = parseMap(JSON.stringify(map)).layers[1] as StructureLayer;
+
+    expect(layer.structures[0].rooms[0].entrance).toBe(false);
   });
 
   it("rejects maps from an unknown format version", () => {

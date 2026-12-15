@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { analysis } from "$lib/analysis/analysis.svelte";
+  import { flowViewAction } from "$lib/analysis/analysisActions";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Editor } from "$lib/map/editor";
   import TraceMenu from "$lib/trace/TraceMenu.svelte";
@@ -62,6 +64,20 @@
   >
     <svg viewBox="0 0 16 16">
       <path d="M2 13 6 5l3 5 2-3 3 6z" />
+    </svg>
+  </button>
+  <button
+    class="toggle"
+    class:on={analysis.flowShown}
+    onclick={flowViewAction.run}
+    title={hotkeys.title("Show how the rooms connect", "view.flow")}
+    aria-pressed={analysis.flowShown}
+  >
+    <svg viewBox="0 0 16 16">
+      <circle cx="3.5" cy="8" r="2" />
+      <circle cx="12.5" cy="3.5" r="2" />
+      <circle cx="12.5" cy="12.5" r="2" />
+      <path d="M5.3 7.1 10.7 4.4M5.3 8.9l5.4 2.7M12.5 5.5v5" />
     </svg>
   </button>
   <TraceMenu {editor} />

@@ -150,6 +150,8 @@ export interface Room {
   shape: Shape;
   // Unfilled until a pattern is picked.
   floor: Look | null;
+  // Where the players come in. The flow view counts distances from these and from doors out of every room.
+  entrance: boolean;
 }
 
 // Its ends lie on one of the structure's walls, where it replaces the wall between them.
@@ -530,12 +532,13 @@ export function parseMap(json: string): MapDocument {
     layer.dropShadow ??= defaultDropShadow(map.cellSize);
     for (const stamp of layer.stamps) stamp.dropShadow ??= true;
   }
-  // And structures from before windows.
+  // And structures from before windows, and rooms from before entrances.
   for (const layer of map.layers) {
     if (layer.kind !== "structure") continue;
     for (const structure of layer.structures) {
       structure.window ??= null;
       structure.windows ??= [];
+      for (const room of structure.rooms) room.entrance ??= false;
     }
   }
   // Paths from before they could block light let it through.

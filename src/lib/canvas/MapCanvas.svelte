@@ -1,7 +1,10 @@
 <script lang="ts">
   import { Application, Assets, Container, Graphics, Rectangle } from "pixi.js";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { actions } from "$lib/actions/actions.svelte";
+  import { analysis } from "$lib/analysis/analysis.svelte";
+  import { analyzeFlow } from "$lib/analysis/flow";
+  import { FlowOverlay } from "$lib/analysis/flowOverlay";
   import { GridOverlay } from "$lib/grid/gridOverlay";
   import type { Rect } from "$lib/edit/box";
   import type { LoopMoment } from "$lib/lighting/animation";
@@ -60,11 +63,14 @@
   const grid = new GridOverlay();
   const walls = new Graphics();
   const terrain = new TerrainView();
+  const flow = new FlowOverlay();
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
   // In window pixels, and turned into map pixels only when asked, so zooming or panning since does not leave it stale.
   let hover: Point | null = null;
+  // Pans the view, which onMount keeps.
+  let centerOn: ((point: Point) => void) | null = null;
 
   $effect(() => {
     if (!ready || !tool) return;
@@ -89,6 +95,27 @@
     if (terrainOverlay.shown) terrain.draw(editor.map).then(() => app.render());
     else app.render();
   });
+
+  $effect(() => {
+    void analysis.flowShown;
+    void analysis.focus;
+    if (!ready) return;
+    untrack(drawAnalysis);
+    app.render();
+  });
+
+  // A clicked finding is brought to the middle of the view.
+  $effect(() => {
+    const at = analysis.focus;
+    if (ready && at) untrack(() => centerOn?.(at));
+  });
+
+  // The flow view is worked out only while it is shown, since it takes time on every edit.
+  function drawAnalysis() {
+    const analyzed = analysis.flowShown ? analyzeFlow(editor.map) : null;
+    analysis.flow = analyzed;
+    flow.draw(analyzed, analysis.focus, editor.map.cellSize);
+  }
 
   // Frames are otherwise drawn only on request, so the animation asks for every one while it plays.
   $effect(() => {
@@ -141,6 +168,7 @@
     overlay.visible = false;
     walls.visible = false;
     terrain.graphics.visible = false;
+    flow.root.visible = false;
     trace.sprite.visible = false;
     grid.mesh.visible = withGrid && gridShown;
     scene.showLighting(withLighting);
@@ -155,6 +183,7 @@
     overlay.visible = true;
     walls.visible = sightLines.shown;
     terrain.graphics.visible = terrainOverlay.shown;
+    flow.root.visible = true;
     grid.mesh.visible = gridShown;
     trace.sprite.visible = traceShown;
     scene.showLighting(true);
@@ -231,6 +260,7 @@
       grid.update(map);
       drawSightLines(walls, map);
       if (terrainOverlay.shown) terrain.draw(map).then(requestFrame);
+      drawAnalysis();
       scheduleThumbnails();
       requestFrame();
       // A different map object means a file was opened, so frame the new map.
@@ -299,6 +329,11 @@
       applyView();
     }
 
+    centerOn = (point) => {
+      view = { ...view, x: host.clientWidth / 2 - point.x * view.zoom, y: host.clientHeight / 2 - point.y * view.zoom };
+      applyView();
+    };
+
     // Asset images come from a Tauri custom protocol, which web workers cannot be relied on to reach.
     Assets.setPreferences({ preferWorkers: false });
 
@@ -319,7 +354,7 @@
         app.destroy();
         return;
       }
-      world.addChild(background, trace.sprite, scene.root, grid.mesh, terrain.graphics, walls, overlay);
+      world.addChild(background, trace.sprite, scene.root, grid.mesh, terrain.graphics, walls, flow.root, overlay);
       app.stage.addChild(world);
       scene.onTextureLoad = () => {
         scheduleThumbnails();

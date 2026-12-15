@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CheckMapNote from "$lib/analysis/CheckMapNote.svelte";
   import { message, save } from "$lib/ui/dialogs";
   import { onMount } from "svelte";
   import type { MapDocument } from "$lib/map/document";
@@ -171,6 +172,7 @@
         {/each}
       </ul>
     {/if}
+    <CheckMapNote {map} onreview={onclose} />
     <p class="hint">
       {#if tooLarge}
         {animated ? "WebM videos" : "WEBP images"} can be at most {WEBP_LIMIT} px on a side

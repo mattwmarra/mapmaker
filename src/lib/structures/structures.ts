@@ -33,7 +33,7 @@ function piece(s: Segment, from: number, to: number): Segment {
   return { x1: s.x1 + dx * from, y1: s.y1 + dy * from, x2: s.x1 + dx * to, y2: s.y1 + dy * to };
 }
 
-function edges(shape: Shape): Segment[] {
+export function edges(shape: Shape): Segment[] {
   return shape.flatMap((polygon) =>
     polygon.flatMap((ring) => ring.slice(1).map(([x2, y2], i) => ({ x1: ring[i][0], y1: ring[i][1], x2, y2 }))),
   );
@@ -196,7 +196,7 @@ export function touchedRooms(structures: Structure[], shape: Shape): Touch[] {
 }
 
 export function createRoom(shape: Shape, floor: Look | null): Room {
-  return { id: newId(), shape, floor };
+  return { id: newId(), shape, floor, entrance: false };
 }
 
 export function createStructure(room: Room, wall: Look | null, door: Look | null, window: Look | null): Structure {
