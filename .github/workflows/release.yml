@@ -63,6 +63,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
       - run: npm ci
       # Uploads to a draft, so a platform that fails leaves nothing public.
       - uses: tauri-apps/tauri-action@v0

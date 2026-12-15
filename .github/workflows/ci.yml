@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
       - run: npm ci
       - run: npm run lint
       - run: npm run check
@@ -43,6 +45,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
       # Tauri embeds the built frontend at compile time, so it has to exist before cargo runs.
       - run: npm ci
       - run: npm run build
@@ -67,6 +71,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # The lock file is written by npm 11, which Node 22 does not ship with.
+      - run: npm install -g npm@11
       - run: npm ci
       - run: npm run tauri build
       - uses: actions/upload-artifact@v4
