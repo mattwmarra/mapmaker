@@ -9,8 +9,8 @@ import {
   createPaintLayer,
   createPathLayer,
   createStampLayer,
-  createWaterLayer,
   createStructureLayer,
+  createWaterLayer,
   parseMap,
   usedAssets,
   type Light,
@@ -18,8 +18,8 @@ import {
   type Room,
   type Stamp,
   type StampLayer,
-  type WaterLayer,
   type StructureLayer,
+  type WaterLayer,
 } from "./document";
 
 describe("parseMap", () => {
@@ -102,6 +102,25 @@ describe("parseMap", () => {
     const light = (parseMap(JSON.stringify(map)).layers[1] as LightingLayer).lights[0];
 
     expect([light.flicker, light.pulse]).toEqual([0, 0]);
+  });
+
+  it("makes doors from before secret and locked doors neither, in walls and in structures", () => {
+    const map = createMap("Crypt", 20, 15);
+    const door = { id: "d", x1: 0, y1: 0, x2: 100, y2: 0, open: false };
+    const room = { id: "r", shape: [], floor: null };
+    const structure = { id: "s", rooms: [room], wall: null, door: null, window: null, doors: [door], windows: [] };
+    const older = {
+      ...map,
+      layers: [...map.layers, { ...createStructureLayer("Structures"), structures: [structure] }],
+      doors: [{ ...door, blocksLight: true }],
+    };
+    const parsed = parseMap(JSON.stringify(older));
+    const inStructure = (parsed.layers[1] as StructureLayer).structures[0].doors[0];
+
+    expect([parsed.doors[0], inStructure]).toMatchObject([
+      { secret: false, locked: false },
+      { secret: false, locked: false },
+    ]);
   });
 
   it("gives maps saved before traits none, and their paint and path layers open ground", () => {

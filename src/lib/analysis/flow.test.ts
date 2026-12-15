@@ -17,6 +17,8 @@ const door = (id: string, x1: number, y1: number, x2: number, y2: number): Struc
   x2: x2 * CELL,
   y2: y2 * CELL,
   open: false,
+  secret: false,
+  locked: false,
 });
 
 // One structure of the rooms, named a, b, c and on in order.

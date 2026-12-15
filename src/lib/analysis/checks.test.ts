@@ -29,6 +29,8 @@ const opening = (id: string, x1: number, y1: number, x2: number, y2: number): St
   x2: x2 * CELL,
   y2: y2 * CELL,
   open: false,
+  secret: false,
+  locked: false,
 });
 
 // One structure of the rooms, with door art so its doors are doors rather than bare doorways.

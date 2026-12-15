@@ -5,7 +5,7 @@ import { cleanWallPoints, isClosed, outlineWalls, snapWallPoint, wallEdges, wall
 function mapWithWalls() {
   const map = createMap("Test", 10, 10, 100);
   const wall = { id: newId(), points: [{ x: 0, y: 0 }, { x: 300, y: 0 }], blocksLight: true };
-  const door = { id: newId(), x1: 100, y1: 0, x2: 200, y2: 0, open: false, blocksLight: true };
+  const door = { id: newId(), x1: 100, y1: 0, x2: 200, y2: 0, open: false, blocksLight: true, secret: false, locked: false };
   map.walls = [wall];
   map.doors = [door];
   return { map, wall, door };

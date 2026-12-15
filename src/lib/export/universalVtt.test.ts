@@ -20,7 +20,7 @@ function dungeon(lights = [light({}), light({ shadow: true }), light({ global: t
   const lighting = { ...createLightingLayer("Lighting"), blendMode: "multiply" as const, ambient: "#202830", lights };
   map.layers.push(lighting);
   map.walls = [{ id: "w", points: [{ x: 0, y: 0 }, { x: 400, y: 0 }], blocksLight: true }];
-  map.doors = [{ id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: true, blocksLight: true }];
+  map.doors = [{ id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: true, blocksLight: true, secret: false, locked: false }];
   return map;
 }
 
@@ -28,7 +28,7 @@ function keep(door: "art" | null) {
   const map = createMap("Keep", 4, 3, 100);
   const art = door && { asset: "door.png", scale: 1 };
   const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, art, null);
-  structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false }];
+  structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false, secret: false, locked: false }];
   map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
   return map;
 }
@@ -44,7 +44,7 @@ describe("universalVtt", () => {
     });
   });
 
-  it("cuts doors out of the walls and lists them as portals", () => {
+  it("cuts doors out of the walls and lists them as closed portals, open or not", () => {
     const vtt = vttOf(dungeon());
     expect(vtt.line_of_sight).toEqual([
       [{ x: 0, y: 0 }, { x: 1, y: 0 }],
@@ -55,7 +55,7 @@ describe("universalVtt", () => {
         position: { x: 1.5, y: 0 },
         bounds: [{ x: 1, y: 0 }, { x: 2, y: 0 }],
         rotation: 0,
-        closed: false,
+        closed: true,
         freestanding: false,
       },
     ]);
@@ -75,8 +75,9 @@ describe("universalVtt", () => {
     expect(vtt.portals[0].closed).toBe(true);
   });
 
-  it("lists a structure door with no art as an open doorway", () => {
-    expect(vttOf(keep(null)).portals[0].closed).toBe(false);
+  it("leaves a structure door with no art out of the portals, as a gap in the sight lines", () => {
+    const vtt = vttOf(keep(null));
+    expect([vtt.line_of_sight.length, vtt.portals]).toEqual([5, []]);
   });
 
   it("lists structure windows as open portals, out of the sight lines", () => {
@@ -176,6 +177,13 @@ describe("exportNotes", () => {
     const map = dungeon([]);
     map.doors[0].blocksLight = false;
     expect(exportNotes(map, settings())).toEqual(["Walls and doors that let light through will block it too (1)"]);
+  });
+
+  it("says where a Foundry scene goes and that gradients are left out of it", () => {
+    expect(exportNotes(dungeon([light({ shape: "gradient" })]), settings({ format: "foundry" }))).toEqual([
+      "Unzip into Foundry's Data folder, then import mapmaker/crypt/scene.json into a new scene",
+      "1 gradient light left out",
+    ]);
   });
 
   it("warns that an image leaves out the walls", () => {

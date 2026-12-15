@@ -1,5 +1,5 @@
 import type { Point } from "$lib/canvas/viewport";
-import { structureDoors } from "$lib/lighting/blockers";
+import { structureDoorsWithArt } from "$lib/lighting/blockers";
 import { lightReach, lightStart } from "$lib/lighting/light";
 import type { Light, LightingLayer, MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
@@ -13,7 +13,10 @@ export const visibleLighting = (map: MapDocument) =>
 // its length, one per width. A gradient lights the whole map and a shadow darkens it, which no round light can do.
 export function roundLights(light: Light): { at: Point; reach: number }[] {
   if (light.shadow || light.shape === "gradient") return [];
-  if (light.shape !== "line") return [{ at: lightStart(light), reach: lightReach(light) }];
+  return light.shape === "line" ? lightsAlong(light) : [{ at: lightStart(light), reach: lightReach(light) }];
+}
+
+export function lightsAlong(light: Light): { at: Point; reach: number }[] {
   const count = Math.max(2, Math.ceil(lightReach(light) / light.width) + 1);
   return Array.from({ length: count }, (_, i) => {
     const t = i / (count - 1);
@@ -61,9 +64,10 @@ export function universalVtt(map: MapDocument, settings: ExportSettings, solids:
     },
     line_of_sight: sightEdges.map((s) => [squares({ x: s.x1, y: s.y1 }), squares({ x: s.x2, y: s.y2 })]),
     objects_line_of_sight: solids.filter((o) => o.length >= 3).map((o) => [...o, o[0]].map(squares)),
-    // The format has no windows or doorways, and importers such as Roll20 read an open portal as one.
+    // Importers such as Foundry's and Roll20's read an open portal as a window, so every door goes in closed and a bare
+    // doorway, already a gap in the sight lines, is left out.
     portals: [
-      ...[...map.doors, ...structureDoors(map)].map((door) => portal(door, !door.open)),
+      ...[...map.doors, ...structureDoorsWithArt(map)].map((door) => portal(door, true)),
       ...structures.windows.map((window) => portal(window, false)),
     ],
     // Without the lighting in the image, the tabletop starts from the lighting layer's own darkness.

@@ -55,7 +55,7 @@ describe("wall mounting", () => {
   it("mounts on drawn walls but not across their doorways", () => {
     const map = createMap("Hall", 4, 4);
     map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 1024, y: 0 }], blocksLight: true }];
-    map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false, blocksLight: true }];
+    map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false, blocksLight: true, secret: false, locked: false }];
 
     expect(mountingWalls(map)).toEqual([
       { x1: 0, y1: 0, x2: 256, y2: 0 },

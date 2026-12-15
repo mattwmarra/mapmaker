@@ -95,7 +95,7 @@ describe("joinRoom", () => {
 
   it("drops a door left in a wall that opening up took away", () => {
     const structure = structureOf(box(0, 0, 200, 200), box(200, 0, 200, 200));
-    structure.doors = [{ id: "between", x1: 200, y1: 50, x2: 200, y2: 150, open: false }];
+    structure.doors = [{ id: "between", x1: 200, y1: 50, x2: 200, y2: 150, open: false, secret: false, locked: false }];
 
     const joined = drawAndJoin([structure], box(0, 200, 400, 100), "open");
 

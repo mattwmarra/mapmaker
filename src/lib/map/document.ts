@@ -66,6 +66,9 @@ export interface Door {
   // An open door lets light through whether or not it blocks light when closed.
   open: boolean;
   blocksLight: boolean;
+  // A secret door shows to players as plain wall. A locked door is still just a closed door to light and sight.
+  secret: boolean;
+  locked: boolean;
 }
 
 interface LayerBase {
@@ -162,6 +165,8 @@ export interface StructureDoor {
   x2: number;
   y2: number;
   open: boolean;
+  secret: boolean;
+  locked: boolean;
 }
 
 // Sits in a wall like a door, but never blocks sight or light.
@@ -545,6 +550,12 @@ export function parseMap(json: string): MapDocument {
   for (const layer of map.layers)
     if (layer.kind === "paths")
       for (const path of layer.paths) path.blocksLight ??= false;
+  // Doors from before secret and locked doors are neither.
+  const inStructures = (l: Layer) => (l.kind === "structure" ? l.structures.flatMap((s) => s.doors) : []);
+  for (const door of [...map.doors, ...map.layers.flatMap(inStructures)]) {
+    door.secret ??= false;
+    door.locked ??= false;
+  }
   // And maps from before trace images.
   map.trace ??= null;
   // And before traits. Water from then is difficult to wade through, except lava, told apart by its glowing middle.

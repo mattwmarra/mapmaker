@@ -80,6 +80,7 @@ pub fn run() {
             export::finish_image_export,
             export::finish_vtt_export,
             print::finish_print_export,
+            export::finish_foundry_export,
             animated_export::begin_animated_export,
             animated_export::add_animation_frame,
             animated_export::finish_animated_export,

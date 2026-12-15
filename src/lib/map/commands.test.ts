@@ -56,7 +56,7 @@ function mapWithStamps() {
   lighting.lights = [light(1), light(2), light(3)];
   map.layers.push(createStampLayer("Props", 256), lighting);
   map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 256, y: 0 }], blocksLight: true }];
-  map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false, blocksLight: true }];
+  map.doors = [{ id: newId(), x1: 256, y1: 0, x2: 512, y2: 0, open: false, blocksLight: true, secret: false, locked: false }];
   const ground = map.layers[0] as StampLayer;
   ground.stamps = [stamp(1), stamp(2), stamp(3), stamp(4)];
   return { map, ground, lighting };
