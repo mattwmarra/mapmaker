@@ -1,5 +1,5 @@
 import type { Trace } from "$lib/trace/trace";
-import type { AssetTraits } from "$lib/traits/traits";
+import type { AssetTraits, Terrain } from "$lib/traits/traits";
 
 export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "add" | "darken" | "lighten";
 
@@ -136,6 +136,8 @@ export interface PaintMark {
 export interface PaintLayer extends LayerBase {
   kind: "paint";
   marks: PaintMark[];
+  // Covers everything painted on the layer, such as mud or rubble.
+  terrain: Terrain | null;
 }
 
 // An image as laid on the map: its asset key, and map pixels per image pixel.
@@ -210,6 +212,8 @@ export interface Path {
 export interface PathLayer extends LayerBase {
   kind: "paths";
   paths: Path[];
+  // Covers every path on the layer, such as a hedge that blocks or a stream that is difficult.
+  terrain: Terrain | null;
 }
 
 export type LabelFont = "serif" | "fantasy" | "handwritten" | "plain";
@@ -246,6 +250,8 @@ export interface WaterLook {
   foam: boolean;
   // Light rippling over the bed, brightest in the shallows.
   ripples: boolean;
+  // Wading is difficult and lava is a hazard, so each body keeps its own.
+  terrain: Terrain | null;
 }
 
 // One unbroken stretch of water. Water drawn onto a body it touches joins it.
@@ -345,11 +351,31 @@ export function createFloorLayer(name: string): FloorLayer {
 }
 
 export function createPaintLayer(name: string): PaintLayer {
-  return { id: newId(), kind: "paint", name, blendMode: "normal", opacity: 1, visible: true, locked: false, marks: [] };
+  return {
+    id: newId(),
+    kind: "paint",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    marks: [],
+    terrain: null,
+  };
 }
 
 export function createPathLayer(name: string): PathLayer {
-  return { id: newId(), kind: "paths", name, blendMode: "normal", opacity: 1, visible: true, locked: false, paths: [] };
+  return {
+    id: newId(),
+    kind: "paths",
+    name,
+    blendMode: "normal",
+    opacity: 1,
+    visible: true,
+    locked: false,
+    paths: [],
+    terrain: null,
+  };
 }
 
 export function createWaterLayer(name: string): WaterLayer {
@@ -473,6 +499,9 @@ export function usedAssets(map: MapDocument) {
   return [...new Set(map.layers.flatMap(layerAssets))];
 }
 
+// The deep color of the water tool's Lava preset.
+const LAVA_DEEP = "#ff8a1f";
+
 export function parseMap(json: string): MapDocument {
   const map = JSON.parse(json);
   if (map.version !== 1) throw new Error(`Unsupported map version: ${map.version}`);
@@ -522,7 +551,12 @@ export function parseMap(json: string): MapDocument {
   }
   // And maps from before trace images.
   map.trace ??= null;
-  // And before traits.
+  // And before traits. Water from then is difficult to wade through, except lava, told apart by its glowing middle.
   map.traits ??= {};
+  for (const layer of map.layers) {
+    if (layer.kind === "paint" || layer.kind === "paths") layer.terrain ??= null;
+    if (layer.kind !== "water") continue;
+    for (const body of layer.bodies) body.terrain ??= body.deep === LAVA_DEEP ? "hazard" : "difficult";
+  }
   return map;
 }

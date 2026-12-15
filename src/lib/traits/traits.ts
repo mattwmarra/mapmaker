@@ -20,6 +20,14 @@ export interface StampLight extends LightSettings {
   reach: number;
 }
 
+export const terrainNames: Record<Terrain, string> = { blocks: "Blocks movement", difficult: "Difficult", hazard: "Hazard" };
+
+export const coverNames: Record<Cover, string> = {
+  half: "Half cover",
+  "three-quarters": "Three-quarters cover",
+  full: "Full cover",
+};
+
 export const noTraits = (): AssetTraits => ({ terrain: null, cover: null, wallMounted: false, light: null });
 
 // Keyed by the asset's key in the map, so the traits travel with the image inside the file.
