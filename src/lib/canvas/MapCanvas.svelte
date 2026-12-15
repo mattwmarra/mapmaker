@@ -85,8 +85,9 @@
   // The overlay is only kept up to date while it shows, so turning it on draws it afresh.
   $effect(() => {
     terrain.graphics.visible = terrainOverlay.shown;
-    if (ready && terrainOverlay.shown) terrain.draw(editor.map).then(() => app.render());
-    else if (ready) app.render();
+    if (!ready) return;
+    if (terrainOverlay.shown) terrain.draw(editor.map).then(() => app.render());
+    else app.render();
   });
 
   // Frames are otherwise drawn only on request, so the animation asks for every one while it plays.
