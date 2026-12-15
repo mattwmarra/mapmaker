@@ -59,7 +59,7 @@ function doorInto(walls: Segment[], span: number, cellSize: number): StructureDo
   const length = (s: Segment) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
   for (const wall of walls.toSorted((a, b) => length(b) - length(a))) {
     const opening = openingAlong(walls, wall, midpoint(wall), span, cellSize);
-    if (opening) return { id: newId(), ...opening, open: false };
+    if (opening) return { id: newId(), ...opening, open: false, secret: false, locked: false };
   }
   return null;
 }

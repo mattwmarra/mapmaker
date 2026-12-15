@@ -46,7 +46,7 @@ describe("wallLines", () => {
 describe("wallSegments", () => {
   it("leaves an opening where a door sits", () => {
     const structure = structureOf(box(0, 0, 100, 100));
-    structure.doors = [{ id: "door", x1: 25, y1: 0, x2: 75, y2: 0, open: false }];
+    structure.doors = [{ id: "door", x1: 25, y1: 0, x2: 75, y2: 0, open: false, secret: false, locked: false }];
 
     expect(totalLength(wallSegments(structure))).toBe(350);
   });
@@ -126,7 +126,7 @@ describe("joinRooms", () => {
 describe("withRooms", () => {
   it("drops the doors and windows of a room that is gone", () => {
     const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
-    structure.doors = [{ id: "east", x1: 200, y1: 25, x2: 200, y2: 75, open: false }];
+    structure.doors = [{ id: "east", x1: 200, y1: 25, x2: 200, y2: 75, open: false, secret: false, locked: false }];
     structure.windows = [{ id: "north", x1: 125, y1: 0, x2: 175, y2: 0 }];
 
     const changed = withRooms(structure, [structure.rooms[0]]);
@@ -137,7 +137,7 @@ describe("withRooms", () => {
 
   it("keeps a door in a wall the remaining room still has", () => {
     const structure = structureOf(box(0, 0, 100, 100), box(100, 0, 100, 100));
-    structure.doors = [{ id: "between", x1: 100, y1: 25, x2: 100, y2: 75, open: false }];
+    structure.doors = [{ id: "between", x1: 100, y1: 25, x2: 100, y2: 75, open: false, secret: false, locked: false }];
 
     expect(withRooms(structure, [structure.rooms[0]]).doors).toHaveLength(1);
   });
@@ -149,7 +149,7 @@ describe("reshapeRooms", () => {
 
   it("carries the doors and windows in a moved room's walls along with it", () => {
     const structure = structureOf(box(0, 0, 200, 200));
-    structure.doors = [{ id: "door", x1: 200, y1: 0, x2: 200, y2: 100, open: false }];
+    structure.doors = [{ id: "door", x1: 200, y1: 0, x2: 200, y2: 100, open: false, secret: false, locked: false }];
     structure.windows = [{ id: "window", x1: 0, y1: 100, x2: 0, y2: 200 }];
 
     const [moved] = reshapeRooms([structure], [structure.rooms[0].id], shift(300, 0), map)!;
@@ -163,8 +163,8 @@ describe("reshapeRooms", () => {
   it("fits a door back into a resized wall, and drops one where the wall is now too short", () => {
     const structure = structureOf(box(0, 0, 400, 200));
     structure.doors = [
-      { id: "north", x1: 100, y1: 0, x2: 200, y2: 0, open: false },
-      { id: "east", x1: 400, y1: 0, x2: 400, y2: 200, open: false },
+      { id: "north", x1: 100, y1: 0, x2: 200, y2: 0, open: false, secret: false, locked: false },
+      { id: "east", x1: 400, y1: 0, x2: 400, y2: 200, open: false, secret: false, locked: false },
     ];
     const squash = (p: { x: number; y: number }) => ({ x: p.x, y: p.y / 2 });
 
@@ -194,7 +194,7 @@ describe("reshapeRooms", () => {
 describe("slideOpening", () => {
   it("slides a door along its wall to the whole squares nearest the point", () => {
     const structure = structureOf(box(0, 0, 400, 200));
-    structure.doors = [{ id: "door", x1: 0, y1: 0, x2: 100, y2: 0, open: false }];
+    structure.doors = [{ id: "door", x1: 0, y1: 0, x2: 100, y2: 0, open: false, secret: false, locked: false }];
 
     const slid = slideOpening(structure, "door", { x: 260, y: 40 }, 100);
 
@@ -231,7 +231,7 @@ describe("openingAlong", () => {
   });
 
   it("opens the curve between the door's ends and keeps the door when the rooms are unchanged", () => {
-    const door = { id: "door", ...openingAlong(walls, side, { x: 600, y: 200 }, 100, 100)!, open: false };
+    const door = { id: "door", ...openingAlong(walls, side, { x: 600, y: 200 }, 100, 100)!, open: false, secret: false, locked: false };
     const withDoor = { ...round, doors: [door] };
 
     expect(totalLength(walls) - totalLength(wallSegments(withDoor))).toBeGreaterThan(100);
