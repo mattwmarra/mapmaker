@@ -71,7 +71,7 @@ fn header(request: &Request, name: &str) -> Result<u32, String> {
         .ok_or_else(|| format!("Tile is missing its {name}"))
 }
 
-fn take_image(image: &State<ExportImage>) -> Result<RgbaImage, String> {
+pub fn take_image(image: &State<ExportImage>) -> Result<RgbaImage, String> {
     image.0.lock().unwrap().take().ok_or_else(|| "No export in progress".to_string())
 }
 

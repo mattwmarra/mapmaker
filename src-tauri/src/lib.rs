@@ -8,6 +8,8 @@ mod keymap;
 mod library;
 mod map_file;
 mod pack;
+mod pdf;
+mod print;
 mod protocols;
 mod recent;
 mod session;
@@ -77,6 +79,7 @@ pub fn run() {
             export::export_tile,
             export::finish_image_export,
             export::finish_vtt_export,
+            print::finish_print_export,
             animated_export::begin_animated_export,
             animated_export::add_animation_frame,
             animated_export::finish_animated_export,
