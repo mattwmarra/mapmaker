@@ -179,6 +179,13 @@ describe("exportNotes", () => {
     expect(exportNotes(map, settings())).toEqual(["Walls and doors that let light through will block it too (1)"]);
   });
 
+  it("says where a Foundry scene goes and that gradients are left out of it", () => {
+    expect(exportNotes(dungeon([light({ shape: "gradient" })]), settings({ format: "foundry" }))).toEqual([
+      "Unzip into Foundry's Data folder, then import mapmaker/crypt/scene.json into a new scene",
+      "1 gradient light left out",
+    ]);
+  });
+
   it("warns that an image leaves out the walls", () => {
     expect(exportNotes(dungeon(), settings({ format: "png" }))).toEqual([
       "Walls and doors are left out of an image. UniversalVTT keeps them.",

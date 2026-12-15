@@ -28,6 +28,7 @@
     { id: "jpeg", label: "JPEG", extension: "jpg" },
     { id: "webp", label: "WEBP (lossless)", extension: "webp" },
     { id: "uvtt", label: "UniversalVTT", extension: "dd2vtt" },
+    { id: "foundry", label: "Foundry VTT scene", extension: "zip" },
     { id: "webm", label: "Animated WebM", extension: "webm" },
   ];
   const FRAME_RATES = [15, 24, 30];
@@ -41,7 +42,9 @@
 
   const size = $derived(exportSize(map, settings.pixelsPerSquare));
   const animated = $derived(settings.format === "webm");
-  const tooLarge = $derived((settings.format === "webp" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT);
+  const tooLarge = $derived(
+    (settings.format === "webp" || settings.format === "foundry" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT,
+  );
   const notes = $derived(exportNotes(map, settings));
   const hasGmOnly = $derived(map.layers.some((l) => l.kind === "labels" && l.gmOnly));
 
@@ -152,7 +155,7 @@
         <input type="checkbox" bind:checked={settings.bakeLighting} disabled={progress !== null} />
       </label>
     {/if}
-    {#if settings.format === "uvtt"}
+    {#if settings.format === "uvtt" || settings.format === "foundry"}
       <label class="row" title="Lets a virtual tabletop with dynamic lighting cast the lights itself">
         <span>Include lights in file</span>
         <input type="checkbox" bind:checked={settings.includeLights} disabled={progress !== null} />

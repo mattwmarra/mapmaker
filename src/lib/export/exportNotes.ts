@@ -1,3 +1,4 @@
+import { sceneFolder } from "$lib/foundry/foundryScene";
 import { isAnimated } from "$lib/lighting/animation";
 import type { LightShape, MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
@@ -19,8 +20,20 @@ function animationNotes(map: MapDocument, settings: ExportSettings) {
   return notes;
 }
 
+// How to bring the scene into Foundry, and what it leaves out or shows differently.
+function foundryNotes(map: MapDocument, settings: ExportSettings) {
+  const notes = [`Unzip into Foundry's Data folder, then import ${sceneFolder(map)}/scene.json into a new scene`];
+  const gradients = visibleLighting(map).flatMap((l) => l.lights).filter((l) => l.shape === "gradient").length;
+  if (settings.includeLights && gradients > 0) notes.push(`${count(gradients, "gradient light")} left out`);
+  if (settings.gmOnlyLayers && map.layers.some((l) => l.kind === "labels" && l.visible && l.gmOnly && l.labels.length > 0)) {
+    notes.push("Labels on GM-only layers become map notes that players can see too");
+  }
+  return notes;
+}
+
 // What the chosen format will leave out of the map or only come close to, shown before exporting.
 export function exportNotes(map: MapDocument, settings: ExportSettings): string[] {
+  if (settings.format === "foundry") return foundryNotes(map, settings);
   if (settings.format !== "uvtt") {
     const sight = map.walls.length + map.doors.length + structureSight(map).edges.length;
     const notes = sight > 0 ? ["Walls and doors are left out of an image. UniversalVTT keeps them."] : [];

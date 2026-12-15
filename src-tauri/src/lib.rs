@@ -77,6 +77,7 @@ pub fn run() {
             export::export_tile,
             export::finish_image_export,
             export::finish_vtt_export,
+            export::finish_foundry_export,
             animated_export::begin_animated_export,
             animated_export::add_animation_frame,
             animated_export::finish_animated_export,

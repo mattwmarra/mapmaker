@@ -13,6 +13,7 @@ pub enum ExportFormat {
     Jpeg,
     Webp,
     Uvtt,
+    Foundry,
     Webm,
 }
 
