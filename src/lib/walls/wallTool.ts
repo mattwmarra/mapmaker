@@ -5,7 +5,7 @@ import type { Selection } from "$lib/edit/selection";
 import { addDoors, addWalls, updateDoors, updateWalls } from "$lib/map/commands";
 import { newId, type Door, type Wall } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { DOOR_COLOR, WALL_COLOR } from "./sightLines.svelte";
+import { DOOR_COLOR, traceDoor, WALL_COLOR } from "./sightLines.svelte";
 import { cleanWallPoints, doorEnds, isClosed, snapWallPoint, wallOrDoorAt, type Picked, type WallSettings } from "./walls";
 
 const ACCENT = 0xd9a441;
@@ -76,7 +76,7 @@ export function createWallTool(
       lines.stroke({ color: wall === current ? ACCENT : WALL_COLOR, width, join: "round", cap: "round" });
     }
     for (const door of editor.map.doors) {
-      lines.moveTo(door.x1, door.y1).lineTo(door.x2, door.y2);
+      traceDoor(lines, door, editor.map.cellSize);
       // An open door is faint, since sight passes through it.
       const color = door === current ? ACCENT : DOOR_COLOR;
       lines.stroke({ color, width: width * 1.6, alpha: door.open ? 0.45 : 1, cap: "round" });

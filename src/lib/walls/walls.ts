@@ -89,6 +89,17 @@ export function cutOpenings(a: Point, b: Point, doors: Segment[]): Segment[] {
     .map(([start, end]) => ({ x1: a.x + dx * start, y1: a.y + dy * start, x2: a.x + dx * end, y2: a.y + dy * end }));
 }
 
+// A line broken into dashes about the length given, with gaps as long between them, starting and ending on a dash.
+export function dashes(line: Segment, dash: number): Segment[] {
+  const count = Math.max(1, Math.round((Math.hypot(line.x2 - line.x1, line.y2 - line.y1) / dash + 1) / 2));
+  const pieces = 2 * count - 1;
+  const at = (t: number) => ({ x: line.x1 + (line.x2 - line.x1) * t, y: line.y1 + (line.y2 - line.y1) * t });
+  return Array.from({ length: count }, (_, i) => {
+    const [from, to] = [at((2 * i) / pieces), at((2 * i + 1) / pieces)];
+    return { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+  });
+}
+
 // Closed walls around the outlines of stamps that block light, for a virtual tabletop to block sight with. They let
 // light through, since the stamps already cast their own shadows here.
 export function outlineWalls(outlines: Point[][]): Wall[] {
