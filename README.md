@@ -150,6 +150,17 @@ cargo clippy
 
 Before calling a change done: `npm run lint && npm run check && npm run build && npm test`, then `cargo test` and `cargo clippy` in `src-tauri`.
 
+### CI and releases
+
+GitHub Actions runs the same checks on every pull request and every push to `master` (`.github/workflows/ci.yml`): lint, typecheck, tests and the frontend build on Linux, then `cargo test` and `cargo clippy` on Windows. Once they pass on `master`, it builds the Windows installers (MSI and NSIS) and keeps them for 30 days as a build artifact on the workflow run.
+
+To publish a release:
+
+1. Set the same version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, and commit it.
+2. Tag the commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+
+The release workflow (`.github/workflows/release.yml`) checks the tag matches all three versions, runs every check again, builds for Windows, macOS and Linux into a draft release, and publishes it only once all three builds succeed. The builds are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn on first launch.
+
 ## Tech stack
 
 - [Tauri 2](https://v2.tauri.app/) desktop shell, with a Rust core for the asset library, Dungeondraft pack reading, thumbnails, map files and export encoding
