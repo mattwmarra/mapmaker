@@ -37,7 +37,7 @@ function crypt(doors: Door[] = []) {
 function lit(lights: Partial<Light>[]) {
   const map = crypt();
   const defaults = { shape: "circle", shadow: false, color: "#ffd9a0", intensity: 1, softness: 0.5, width: 0, spread: 90 } as const;
-  const base = { ...defaults, global: false, flicker: 0, pulse: 0, x1: 100, y1: 100, x2: 300, y2: 100 };
+  const base = { ...defaults, global: false, flicker: 0, pulse: 0, x1: 100, y1: 100, x2: 300, y2: 100, stamp: null };
   map.layers.push({ ...createLightingLayer("Lighting"), lights: lights.map((l, i) => ({ id: `l${i}`, ...base, ...l })) });
   return map;
 }
