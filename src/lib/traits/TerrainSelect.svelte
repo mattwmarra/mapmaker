@@ -20,7 +20,7 @@
 <style>
   select {
     min-width: 0;
-    height: 26px;
+    height: 28px;
     background: #1b1d22;
     border: 1px solid #3a3e47;
     border-radius: 4px;

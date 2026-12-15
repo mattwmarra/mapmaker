@@ -5,6 +5,7 @@
   import { selectAssets } from "$lib/assets/multiSelect";
   import { sourceFor, type Pick } from "$lib/assets/pick";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
+  import { editTraits } from "$lib/traits/editingTraits.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { GroupLibrary } from "./groupLibrary.svelte";
   import { GroupDrag } from "./groupDrag.svelte";
@@ -94,6 +95,11 @@
     library.remove(group.id);
   }
 
+  function editGroupTraits(group: AssetGroup) {
+    const paths = subtree(library.groups, group.id).flatMap((g) => g.members.map((m) => m.path));
+    editTraits(group.name, [...new Set(paths)]);
+  }
+
   function finishRename(group: AssetGroup, name: string) {
     renamingId = null;
     const trimmed = name.trim();
@@ -175,6 +181,9 @@
           {#if library.activeId === group.id}
             <button class="icon" onclick={() => addSubgroup(group)} title="New sub-group">
               <svg viewBox="0 0 16 16"><path d="M3 3v7.5h4M8 5.5h5M10.5 3v5" /></svg>
+            </button>
+            <button class="icon" onclick={() => editGroupTraits(group)} title="Set traits on every asset in the group">
+              <svg viewBox="0 0 16 16"><path d="M8 2 13 4v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z" /></svg>
             </button>
             <button class="icon" onclick={() => remove(group)} title="Delete asset group">
               <svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>

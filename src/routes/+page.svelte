@@ -66,6 +66,7 @@
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { structureActions } from "$lib/structures/structureActions";
   import { pickedFrom } from "$lib/structures/structureSelection";
+  import TraitsDialog from "$lib/traits/TraitsDialog.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
@@ -550,6 +551,8 @@
 {#if exporting && mapCanvas}
   <ExportDialog map={editor.map} renderTile={mapCanvas.renderMapTile} onclose={() => (exporting = false)} />
 {/if}
+
+<TraitsDialog {editor} />
 
 {#if creatingMap}
   <NewMapDialog oncreate={createNewMap} oncancel={() => (creatingMap = false)} />
