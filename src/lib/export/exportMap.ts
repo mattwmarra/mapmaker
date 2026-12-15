@@ -104,9 +104,10 @@ export async function exportMap(
 ) {
   const { scale, width, height } = exportSize(map, settings.pixelsPerSquare);
   const tiles = imageTiles(width, height);
+  const forGm = settings.audience === "gm";
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
-    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.audience === "gm", false));
+    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, forGm, false));
     onprogress(index + 1, tiles.length);
   }
   if (settings.format === "uvtt" || settings.format === "foundry") {

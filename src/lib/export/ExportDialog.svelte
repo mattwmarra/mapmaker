@@ -64,9 +64,8 @@
     (settings.format === "webp" || settings.format === "foundry" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT,
   );
   const notes = $derived(exportNotes(map, settings));
-  const hasGmOnly = $derived(
-    map.layers.some((l) => l.kind === "labels" && l.gmOnly) || [...map.doors, ...structureDoors(map)].some((d) => d.secret),
-  );
+  const hasSecretDoors = $derived([...map.doors, ...structureDoors(map)].some((d) => d.secret));
+  const hasGmOnly = $derived(map.layers.some((l) => l.kind === "labels" && l.gmOnly) || hasSecretDoors);
   // An animation takes minutes, so it is never batched.
   const batched = $derived(batching && !animated && !printing);
   const batchCount = $derived(batchExports(map, settings, batch).length);

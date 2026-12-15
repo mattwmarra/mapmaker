@@ -14,7 +14,8 @@ const box = (x: number, y: number, width: number, height: number) =>
 // A 200 pixel square room with a door in its east wall, on a map of 100 pixel squares.
 function built(...more: Structure[]) {
   const room = createRoom(box(0, 0, 200, 200), null);
-  const structure = { ...createStructure(room, null, null, null), doors: [{ id: "door", x1: 200, y1: 0, x2: 200, y2: 100, open: false, secret: false, locked: false }] };
+  const door = { id: "door", x1: 200, y1: 0, x2: 200, y2: 100, open: false, secret: false, locked: false };
+  const structure = { ...createStructure(room, null, null, null), doors: [door] };
   const map = createMap("Keep", 20, 20, 100);
   const layer = createStructureLayer("Structures");
   layer.structures = [structure, ...more];

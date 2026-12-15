@@ -61,7 +61,8 @@
   }
 
   function changeDoor(id: string, changes: Partial<StructureDoor>) {
-    if (structure) change({ ...structure, doors: structure.doors.map((d) => (d.id === id ? { ...d, ...changes } : d)) });
+    if (!structure) return;
+    change({ ...structure, doors: structure.doors.map((d) => (d.id === id ? { ...d, ...changes } : d)) });
   }
 
   function pickRoom(roomId: string) {
