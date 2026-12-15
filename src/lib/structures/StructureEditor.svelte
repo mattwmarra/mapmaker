@@ -3,7 +3,7 @@
   import PickerWindow from "$lib/assets/PickerWindow.svelte";
   import { structureTabs } from "$lib/assets/tabs";
   import { setStructures } from "$lib/map/commands";
-  import type { Look, Structure } from "$lib/map/document";
+  import type { Look, Structure, StructureDoor } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import type { StructureMode, StructureTool } from "./structureMode.svelte";
   import type { StructureSelection } from "./structureSelection";
@@ -58,6 +58,10 @@
     const layer = editor.map.layers.find((l) => l.id === layerId);
     if (layer?.kind !== "structure") return;
     editor.run(setStructures(layerId, layer.structures.map((s) => (s.id === next.id ? next : s))));
+  }
+
+  function changeDoor(id: string, changes: Partial<StructureDoor>) {
+    if (structure) change({ ...structure, doors: structure.doors.map((d) => (d.id === id ? { ...d, ...changes } : d)) });
   }
 
   function pickRoom(roomId: string) {
@@ -147,10 +151,27 @@
             <button
               class="toggle"
               title="Whether a virtual tabletop starts the door open. Light passes through an open door."
-              onclick={() =>
-                change({ ...structure, doors: structure.doors.map((d) => (d.id === door.id ? { ...d, open: !d.open } : d)) })}
+              onclick={() => changeDoor(door.id, { open: !door.open, locked: false })}
             >
               {door.open ? "Open" : "Closed"}
+            </button>
+            <button
+              class="toggle"
+              class:on={door.locked}
+              aria-pressed={door.locked}
+              title="A locked door starts closed"
+              onclick={() => changeDoor(door.id, { locked: !door.locked, open: false })}
+            >
+              Locked
+            </button>
+            <button
+              class="toggle"
+              class:on={door.secret}
+              aria-pressed={door.secret}
+              title="Players see a secret door as plain wall, and a virtual tabletop gets a wall"
+              onclick={() => changeDoor(door.id, { secret: !door.secret })}
+            >
+              Secret
             </button>
             <button
               class="icon"
@@ -280,6 +301,16 @@
     background: none;
     border-color: transparent;
     text-align: left;
+  }
+
+  .toggle {
+    padding: 0 5px;
+  }
+
+  .toggle.on {
+    background: #d9a441;
+    border-color: #d9a441;
+    color: #1b1d22;
   }
 
   .icon {

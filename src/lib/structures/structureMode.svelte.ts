@@ -188,7 +188,8 @@ export class StructureMode {
       selection.set({ structureId: structure.id, roomId: null, openingId: opening.id });
       const door = structure.doors.find((d) => d.id === opening.id);
       if (!door) return [remove("Delete Window")];
-      const toggle = () => save({ ...structure, doors: structure.doors.map((d) => (d === door ? { ...d, open: !d.open } : d)) });
+      const toggled = { ...door, open: !door.open, locked: false };
+      const toggle = () => save({ ...structure, doors: structure.doors.map((d) => (d === door ? toggled : d)) });
       return [{ label: door.open ? "Close Door" : "Open Door", action: toggle }, "separator", remove("Delete Door")];
     }
 
