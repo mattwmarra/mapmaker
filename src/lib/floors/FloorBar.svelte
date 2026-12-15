@@ -2,6 +2,7 @@
   import ArtButton from "$lib/assets/ArtButton.svelte";
   import type { ArtPick } from "$lib/assets/artPick.svelte";
   import type { AssetTab } from "$lib/assets/tabs";
+  import ChoiceMenu from "$lib/ui/ChoiceMenu.svelte";
   import { floorDrawings, type FloorSettings } from "./floorTool";
 
   interface Props {
@@ -15,18 +16,12 @@
 </script>
 
 <div class="floor-bar">
-  <div class="group">
-    {#each floorDrawings as drawing (drawing.id)}
-      <button
-        class:on={settings.drawing === drawing.id}
-        aria-pressed={settings.drawing === drawing.id}
-        title={drawing.title}
-        onclick={() => (settings.drawing = drawing.id)}
-      >
-        {drawing.label}
-      </button>
-    {/each}
-  </div>
+  <ChoiceMenu
+    choices={floorDrawings}
+    chosen={settings.drawing}
+    onchoose={(drawing) => (settings.drawing = drawing)}
+    title="How to draw: freehand, a shape, or a fill"
+  />
 
   <div class="group">
     <button class:on={!settings.erase} aria-pressed={!settings.erase} onclick={() => (settings.erase = false)}>Paint</button>

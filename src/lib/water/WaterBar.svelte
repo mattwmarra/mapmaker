@@ -4,6 +4,8 @@
   import type { AssetTab } from "$lib/assets/tabs";
   import { floorDrawings } from "$lib/floors/floorTool";
   import TerrainSelect from "$lib/traits/TerrainSelect.svelte";
+  import ChoiceMenu from "$lib/ui/ChoiceMenu.svelte";
+  import Dropdown from "$lib/ui/Dropdown.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { waterPresets, type WaterSettings } from "./waterTool";
 
@@ -20,18 +22,12 @@
 </script>
 
 <div class="water-bar">
-  <div class="group">
-    {#each floorDrawings as drawing (drawing.id)}
-      <button
-        class:on={settings.drawing === drawing.id}
-        aria-pressed={settings.drawing === drawing.id}
-        title={drawing.title}
-        onclick={() => (settings.drawing = drawing.id)}
-      >
-        {drawing.label}
-      </button>
-    {/each}
-  </div>
+  <ChoiceMenu
+    choices={floorDrawings}
+    chosen={settings.drawing}
+    onchoose={(drawing) => (settings.drawing = drawing)}
+    title="How to draw: freehand, a shape, or a fill"
+  />
 
   <div class="group">
     <button class:on={!settings.erase} aria-pressed={!settings.erase} onclick={() => (settings.erase = false)}>Paint</button>
@@ -39,11 +35,6 @@
   </div>
 
   {#if !settings.erase}
-    <div class="group">
-      {#each waterPresets as preset (preset.name)}
-        <button onclick={() => Object.assign(settings, preset.style)}>{preset.name}</button>
-      {/each}
-    </div>
     <div class="group">
       <button
         class:on={!settings.textured}
@@ -75,34 +66,34 @@
         <input type="color" bind:value={settings.deep} title="Deep: the color in the middle" />
       </div>
     {/if}
-    <div class="field" title="How far from the shore the water reaches its deep color, and how far its foam reaches">
-      <span>Shore</span>
-      <NumberField value={settings.shore} min={0.25} max={16} step={0.25} logarithmic oninput={setShore} onchange={setShore} />
-      <span class="unit">sq</span>
-    </div>
-    <button
-      class="toggle"
-      class:on={settings.foam}
-      aria-pressed={settings.foam}
-      title="A soft light line of foam along the shore"
-      onclick={() => (settings.foam = !settings.foam)}
-    >
-      Foam
-    </button>
-    <button
-      class="toggle"
-      class:on={settings.ripples}
-      aria-pressed={settings.ripples}
-      title="Light rippling over the bed, brightest in the shallows"
-      onclick={() => (settings.ripples = !settings.ripples)}
-    >
-      Ripples
-    </button>
-    <TerrainSelect
-      terrain={settings.terrain}
-      onchange={(terrain) => (settings.terrain = terrain)}
-      title="What new water means in a fight"
-    />
+    <Dropdown label="Style" title="Presets, the shore, foam, ripples and terrain for new water">
+      <div class="choices" title="Start from a preset">
+        {#each waterPresets as preset (preset.name)}
+          <button onclick={() => Object.assign(settings, preset.style)}>{preset.name}</button>
+        {/each}
+      </div>
+      <div class="row" title="How far from the shore the water reaches its deep color, and how far its foam reaches">
+        <span>Shore</span>
+        <NumberField value={settings.shore} min={0.25} max={16} step={0.25} logarithmic oninput={setShore} onchange={setShore} />
+        <span class="unit">sq</span>
+      </div>
+      <label class="row" title="A soft light line of foam along the shore">
+        <input type="checkbox" bind:checked={settings.foam} />
+        Foam
+      </label>
+      <label class="row" title="Light rippling over the bed, brightest in the shallows">
+        <input type="checkbox" bind:checked={settings.ripples} />
+        Ripples
+      </label>
+      <div class="row">
+        <span>Terrain</span>
+        <TerrainSelect
+          terrain={settings.terrain}
+          onchange={(terrain) => (settings.terrain = terrain)}
+          title="What new water means in a fight"
+        />
+      </div>
+    </Dropdown>
   {/if}
 </div>
 
@@ -165,21 +156,5 @@
 
   .unit {
     opacity: 0.6;
-  }
-
-  .toggle {
-    height: 28px;
-    padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
-    color: inherit;
-    font: inherit;
-  }
-
-  .toggle.on {
-    background: #d9a441;
-    border-color: #d9a441;
-    color: #1b1d22;
   }
 </style>

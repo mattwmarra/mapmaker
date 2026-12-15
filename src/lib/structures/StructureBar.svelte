@@ -7,6 +7,7 @@
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Editor } from "$lib/map/editor";
   import type { ShapeKind } from "$lib/shapes/shapes";
+  import ChoiceMenu from "$lib/ui/ChoiceMenu.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import WallBar from "$lib/walls/WallBar.svelte";
   import type { Join } from "./joining";
@@ -87,19 +88,13 @@
         <span class="unit">sq</span>
       </div>
     {/if}
-    <div class="group" role="group" aria-label="When rooms touch">
-      <span class="label">When rooms touch</span>
-      {#each joins as join (join.id)}
-        <button
-          class:on={mode.whenTouching === join.id}
-          aria-pressed={mode.whenTouching === join.id}
-          title={join.title}
-          onclick={() => (mode.whenTouching = join.id)}
-        >
-          {join.label}
-        </button>
-      {/each}
-    </div>
+    <ChoiceMenu
+      choices={joins}
+      chosen={mode.whenTouching}
+      onchoose={(join) => (mode.whenTouching = join)}
+      prefix="When rooms touch: "
+      title="What happens where a new room meets the rooms already there"
+    />
     <span class="art" title="Floor and wall art for the next room. Pick them in Assets.">
       {mode.floor.name ?? "No floor"} · {mode.wall.name ?? "Plain walls"}
     </span>
@@ -184,12 +179,6 @@
 
   .unit {
     opacity: 0.6;
-  }
-
-  .label {
-    padding: 0 6px 0 8px;
-    opacity: 0.6;
-    white-space: nowrap;
   }
 
   .notice {

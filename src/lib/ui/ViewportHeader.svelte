@@ -7,6 +7,7 @@
   import TraceMenu from "$lib/trace/TraceMenu.svelte";
   import { terrainOverlay } from "$lib/traits/terrainView.svelte";
   import { sightLines } from "$lib/walls/sightLines.svelte";
+  import Dropdown from "./Dropdown.svelte";
   import ModeBar from "./ModeBar.svelte";
   import type { Mode } from "./modes";
 
@@ -43,43 +44,24 @@
       </svg>
     </button>
   {/if}
-  <button
-    class="toggle"
-    class:on={sightLines.shown}
-    onclick={() => (sightLines.shown = !sightLines.shown)}
-    title="Show sight walls and doors in every mode"
-    aria-pressed={sightLines.shown}
+  <Dropdown
+    label="Show"
+    title="Overlays that help check the map, in every mode"
+    lit={sightLines.shown || terrainOverlay.shown || analysis.flowShown}
   >
-    <svg viewBox="0 0 16 16">
-      <path d="M6 3H2.5v10h11V3H10" />
-      <path d="M6 3 8.5 1" />
-    </svg>
-  </button>
-  <button
-    class="toggle"
-    class:on={terrainOverlay.shown}
-    onclick={() => (terrainOverlay.shown = !terrainOverlay.shown)}
-    title="Show terrain: red blocks movement, blue is difficult and orange a hazard. A pie in the corner marks cover"
-    aria-pressed={terrainOverlay.shown}
-  >
-    <svg viewBox="0 0 16 16">
-      <path d="M2 13 6 5l3 5 2-3 3 6z" />
-    </svg>
-  </button>
-  <button
-    class="toggle"
-    class:on={analysis.flowShown}
-    onclick={flowViewAction.run}
-    title={hotkeys.title("Show how the rooms connect", "view.flow")}
-    aria-pressed={analysis.flowShown}
-  >
-    <svg viewBox="0 0 16 16">
-      <circle cx="3.5" cy="8" r="2" />
-      <circle cx="12.5" cy="3.5" r="2" />
-      <circle cx="12.5" cy="12.5" r="2" />
-      <path d="M5.3 7.1 10.7 4.4M5.3 8.9l5.4 2.7M12.5 5.5v5" />
-    </svg>
-  </button>
+    <label class="row" title="Sight walls and doors, in every mode">
+      <input type="checkbox" bind:checked={sightLines.shown} />
+      Sight walls
+    </label>
+    <label class="row" title="Red blocks movement, blue is difficult and orange a hazard. A pie in the corner marks cover">
+      <input type="checkbox" bind:checked={terrainOverlay.shown} />
+      Terrain
+    </label>
+    <label class="row" title={hotkeys.title("How the rooms connect", "view.flow")}>
+      <input type="checkbox" checked={analysis.flowShown} onchange={flowViewAction.run} />
+      Room connections
+    </label>
+  </Dropdown>
   <TraceMenu {editor} />
   {@render children?.()}
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Action } from "$lib/actions/action";
+  import Dropdown from "$lib/ui/Dropdown.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { animationPreview } from "./animationPreview.svelte";
   import { shadowChange, type LightSettings } from "./light";
@@ -59,28 +60,6 @@
     </button>
   </div>
 
-  <!-- A gradient covers the whole map like the sun, so it is always global. -->
-  {#if light.shape !== "gradient"}
-    <div class="group">
-      <button
-        class:on={light.global}
-        aria-pressed={light.global}
-        title={`${hotkeys.title("Global", "light.global")}: reaches everything in range, like the sun or a magical darkness. Walls never stop it.`}
-        onclick={() => onchange({ global: true }, true)}
-      >
-        Global
-      </button>
-      <button
-        class:on={!light.global}
-        aria-pressed={!light.global}
-        title="Local: stopped by walls and closed doors that block light, like a fireplace or an acid vat."
-        onclick={() => onchange({ global: false }, true)}
-      >
-        Local
-      </button>
-    </div>
-  {/if}
-
   <div class="field">
     <input
       type="color"
@@ -99,42 +78,6 @@
       max={100}
       oninput={(v) => onchange({ intensity: v / 100 }, false)}
       onchange={(v) => onchange({ intensity: v / 100 }, true)}
-    />
-    <span class="unit">%</span>
-  </div>
-
-  <div class="field" title="How much of its reach the light spends fading out">
-    <span>Softness</span>
-    <NumberField
-      value={percent(light.softness)}
-      min={0}
-      max={100}
-      oninput={(v) => onchange({ softness: v / 100 }, false)}
-      onchange={(v) => onchange({ softness: v / 100 }, true)}
-    />
-    <span class="unit">%</span>
-  </div>
-
-  <div class="field" title="How hard it flickers, like a torch. Shown in animated exports.">
-    <span>Flicker</span>
-    <NumberField
-      value={percent(light.flicker)}
-      min={0}
-      max={100}
-      oninput={(v) => onchange({ flicker: v / 100 }, false)}
-      onchange={(v) => onchange({ flicker: v / 100 }, true)}
-    />
-    <span class="unit">%</span>
-  </div>
-
-  <div class="field" title="How deeply it slowly brightens and dims, like magic. Shown in animated exports.">
-    <span>Pulse</span>
-    <NumberField
-      value={percent(light.pulse)}
-      min={0}
-      max={100}
-      oninput={(v) => onchange({ pulse: v / 100 }, false)}
-      onchange={(v) => onchange({ pulse: v / 100 }, true)}
     />
     <span class="unit">%</span>
   </div>
@@ -180,6 +123,70 @@
       <span class="unit">sq</span>
     </div>
   {/if}
+
+  <Dropdown label="Options" title="Whether walls stop it, and how softly it fades">
+    <!-- A gradient covers the whole map like the sun, so it is always global. -->
+    {#if light.shape !== "gradient"}
+      <div class="choices">
+        <button
+          class:on={light.global}
+          aria-pressed={light.global}
+          title={`${hotkeys.title("Global", "light.global")}: reaches everything in range, like the sun or a magical darkness. Walls never stop it.`}
+          onclick={() => onchange({ global: true }, true)}
+        >
+          Global
+        </button>
+        <button
+          class:on={!light.global}
+          aria-pressed={!light.global}
+          title="Local: stopped by walls and closed doors that block light, like a fireplace or an acid vat."
+          onclick={() => onchange({ global: false }, true)}
+        >
+          Local
+        </button>
+      </div>
+    {/if}
+    <div class="row" title="How much of its reach the light spends fading out">
+      <span>Softness</span>
+      <NumberField
+        value={percent(light.softness)}
+        min={0}
+        max={100}
+        oninput={(v) => onchange({ softness: v / 100 }, false)}
+        onchange={(v) => onchange({ softness: v / 100 }, true)}
+      />
+      <span class="unit">%</span>
+    </div>
+  </Dropdown>
+
+  <Dropdown label="Animation" title="Flicker and pulse, shown in animated exports" lit={light.flicker > 0 || light.pulse > 0}>
+    <div class="row" title="How hard it flickers, like a torch. Shown in animated exports.">
+      <span>Flicker</span>
+      <NumberField
+        value={percent(light.flicker)}
+        min={0}
+        max={100}
+        oninput={(v) => onchange({ flicker: v / 100 }, false)}
+        onchange={(v) => onchange({ flicker: v / 100 }, true)}
+      />
+      <span class="unit">%</span>
+    </div>
+    <div class="row" title="How deeply it slowly brightens and dims, like magic. Shown in animated exports.">
+      <span>Pulse</span>
+      <NumberField
+        value={percent(light.pulse)}
+        min={0}
+        max={100}
+        oninput={(v) => onchange({ pulse: v / 100 }, false)}
+        onchange={(v) => onchange({ pulse: v / 100 }, true)}
+      />
+      <span class="unit">%</span>
+    </div>
+    <label class="row" title="Plays every light's flicker and pulse on the canvas, as an animated export will show them">
+      <input type="checkbox" bind:checked={animationPreview.on} />
+      Preview animation
+    </label>
+  </Dropdown>
 </div>
 
 <!-- Apart from the light bar, since it checks the map rather than editing a light. -->
@@ -189,16 +196,6 @@
 >
   <button class:on={visionCheck.on} aria-pressed={visionCheck.on} onclick={() => (visionCheck.on = !visionCheck.on)}>
     Vision
-  </button>
-</div>
-
-<div class="group" title="Plays every light's flicker and pulse on the canvas, as an animated export will show them">
-  <button
-    class:on={animationPreview.on}
-    aria-pressed={animationPreview.on}
-    onclick={() => (animationPreview.on = !animationPreview.on)}
-  >
-    Preview animation
   </button>
 </div>
 
