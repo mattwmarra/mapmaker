@@ -211,7 +211,8 @@ export function updateDropShadow(layerId: string, changes: Partial<DropShadow>):
 export function addItems<T>(list: (map: MapDocument) => T[], items: T[]): Command {
   return {
     apply: (map) => list(map).push(...items),
-    revert: (map) => list(map).splice(-items.length),
+    // Counted from the start, since splice(-0) would take every item when there were none to add.
+    revert: (map) => list(map).splice(list(map).length - items.length),
   };
 }
 

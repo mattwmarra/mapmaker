@@ -33,6 +33,8 @@ export interface ItemPoint {
 export interface EditableLayer {
   kind: Layer["kind"];
   ids(): string[];
+  // Every item a selection may hold, when it can reach past this layer, as one of stamps can.
+  selectableIds?(): string[];
   // The topmost item under the point.
   itemAt(point: Point, canvas: CanvasContext): string | null;
   // Rings around the item, for its outline, the selection's bounds and box selecting.

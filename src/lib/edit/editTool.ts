@@ -165,7 +165,7 @@ export function createEditTool(
         editor.subscribe(() => {
           // Opening another map tells this tool before the page swaps it for one on the new map's layers.
           if (!editor.map.layers.some((l) => l.id === layerId)) return;
-          selection.retain(new Set(layer.ids()));
+          selection.retain(new Set(layer.selectableIds?.() ?? layer.ids()));
           draw();
         }),
         selection.subscribe(draw),

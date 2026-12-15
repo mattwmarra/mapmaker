@@ -1,51 +1,39 @@
 import type { BrushPainter } from "$lib/brush/brushTool";
 import { loadPick, type LoadedAsset } from "$lib/assets/loadPick";
-import { drawAsset, type Pick } from "$lib/assets/pick";
+import type { Pick } from "$lib/assets/pick";
 import type { Point } from "$lib/canvas/viewport";
 import { addStamps, removeStamps } from "$lib/map/commands";
 import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
-import { createStamp, stampScale } from "$lib/stamps/stamp";
-import { roundRandomly, scatterPoints, variation, type ScatterSettings } from "./scatter";
+import type { LastStroke } from "./lastStroke.svelte";
+import { seededRandom, type ScatterSettings } from "./scatter";
+import { dabStamps, randomSeed, type ScatterStroke } from "./stroke";
 
-// Settings are read on every dab, so changes in the scatter bar apply without rebuilding the tool.
+// Settings are read at the start of each stroke, so changes in the scatter bar apply without rebuilding the tool.
 export function createScatterPainter(
   editor: Editor,
   pick: Pick | null,
   layerId: string,
   placeScale: number,
   settings: ScatterSettings,
+  lastStroke: LastStroke,
 ): BrushPainter {
   const loaded = pick ? loadPick(pick) : new Map<string, LoadedAsset>();
+  let stroke: ScatterStroke | null = null;
+  let random = Math.random;
   let placed: Stamp[] = [];
   let erased = new Set<string>();
-  let firstDab = true;
 
   const layer = () => stampLayer(editor.map, layerId);
 
   // The whole stroke so far is re-previewed on each dab, so it lands as one undo step on release.
   function scatterAt(at: Point, radius: number) {
-    if (!pick) return;
-    // A plain copy, so placing thousands of stamps does not read through the reactive proxy each time.
-    const scatter = { ...settings };
-    const cell = editor.map.cellSize;
-    // The first dab covers its whole circle; each later one adds the band swept since the dab before.
-    const area = firstDab ? Math.PI * radius * radius : 2 * radius * radius;
-    const count = roundRandomly((scatter.density * area) / (cell * cell));
+    if (!stroke) return;
+    stroke.dabs.push({ at, radius });
     // The layer already holds this stroke's stamps through the preview, so spacing applies to them too.
-    const { width, height } = editor.map;
-    const spots = scatterPoints(at, radius, count, scatter.spacing * cell, layer().stamps).filter(
-      (s) => s.x >= 0 && s.y >= 0 && s.x <= width && s.y <= height,
-    );
-    for (const spot of spots) {
-      const drawn = drawAsset(pick);
-      const asset = loaded.get(drawn.path);
-      if (!asset) continue;
-      const { scale, ...varied } = variation(scatter);
-      const size = stampScale(cell, drawn.pixelsPerCell) * placeScale * scale;
-      placed.push({ ...createStamp(asset.key, spot, size), ...varied, blocksLight: scatter.blocksLight });
-    }
-    if (spots.length > 0) editor.preview(addStamps(layerId, [...placed]));
+    const stamps = dabStamps(editor.map, stroke, stroke.dabs.length - 1, layer().stamps, random);
+    placed.push(...stamps);
+    if (stamps.length > 0) editor.preview(addStamps(layerId, [...placed]));
   }
 
   // With assets picked, only those are erased, so a pass of the tree eraser leaves the rocks alone.
@@ -65,15 +53,19 @@ export function createScatterPainter(
     begin() {
       placed = [];
       erased = new Set();
-      firstDab = true;
+      // A plain copy, so placing thousands of stamps does not read through the reactive proxy each time.
+      const scatter = { ...settings };
+      const seed = randomSeed();
+      random = seededRandom(seed);
+      stroke = pick && !scatter.erase ? { layerId, pick, loaded, placeScale, settings: scatter, seed, dabs: [] } : null;
     },
     dab(at, radius) {
       if (settings.erase) eraseAt(at, radius);
       else scatterAt(at, radius);
-      firstDab = false;
     },
     end() {
       if (placed.length > 0 || erased.size > 0) editor.commitPreview();
+      if (placed.length > 0) lastStroke.stroke = stroke;
     },
   };
 }

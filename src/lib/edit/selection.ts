@@ -37,7 +37,7 @@ export class Selection {
   }
 }
 
-export function selectedStamps(map: MapDocument, layerId: string, ids: ReadonlySet<string>) {
-  const layer = map.layers.find((l) => l.id === layerId);
-  return layer?.kind === "stamps" ? layer.stamps.filter((s) => ids.has(s.id)) : [];
+// From every stamp layer, since selecting all of one asset can reach past the layer being edited.
+export function selectedStamps(map: MapDocument, ids: ReadonlySet<string>) {
+  return map.layers.flatMap((l) => (l.kind === "stamps" ? l.stamps.filter((s) => ids.has(s.id)) : []));
 }

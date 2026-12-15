@@ -1,9 +1,20 @@
+import { menuItem } from "$lib/actions/action";
+import { actions } from "$lib/actions/actions.svelte";
 import type { EditableLayer } from "$lib/edit/editable";
 import { selectedStamps } from "$lib/edit/selection";
 import { duplicated, mirrored, moved, rotated, scaled, type Change, type StampChanges } from "$lib/edit/transform";
 import { addStamps, removeStamps, restackStamps, updateStamps } from "$lib/map/commands";
 import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
+import { onStampLayers, usableStampLayers } from "./stampLayers";
+
+// Registered by the page, which holds the stamp selection and the asset browser's pick.
+const swapActionIds = [
+  "selection.selectAssetInRoom",
+  "selection.selectAssetOnLayer",
+  "selection.selectAssetEverywhere",
+  "selection.swapArt",
+];
 
 function stampChanges(stamps: Stamp[], change: Change): StampChanges {
   switch (change.kind) {
@@ -21,13 +32,17 @@ function stampChanges(stamps: Stamp[], change: Change): StampChanges {
   }
 }
 
+// The selection may hold stamps from other stamp layers, so changes to it reach every stamp layer, while what is added
+// lands on this one.
 export function stampEditable(editor: Editor, layerId: string): EditableLayer {
   const layer = () => stampLayer(editor.map, layerId);
-  const stamps = (ids: string[]) => selectedStamps(editor.map, layerId, new Set(ids));
+  const stamps = (ids: string[]) => selectedStamps(editor.map, new Set(ids));
+  const update = (changes: StampChanges) => onStampLayers((id) => updateStamps(id, changes));
 
   return {
     kind: "stamps",
     ids: () => layer().stamps.map((s) => s.id),
+    selectableIds: () => usableStampLayers(editor.map).flatMap((l) => l.stamps.map((s) => s.id)),
     itemAt: (point, canvas) => canvas.scene.stampAt(layer(), point),
     outline(id, canvas) {
       const corners = canvas.scene.stampCorners(id);
@@ -36,9 +51,9 @@ export function stampEditable(editor: Editor, layerId: string): EditableLayer {
     grab(ids) {
       // Copies, because previews change the live stamps.
       const originals = stamps(ids).map((s) => ({ ...s }));
-      return (change) => ({ command: updateStamps(layerId, stampChanges(originals, change)), ids });
+      return (change) => ({ command: update(stampChanges(originals, change)), ids });
     },
-    remove: (ids) => removeStamps(layerId, ids),
+    remove: (ids) => onStampLayers((id) => removeStamps(id, ids)),
     // Centered on the stamps' positions rather than their images, so a paste lands where the stamps would snap.
     copy(ids) {
       const items = stamps(ids).map((s) => ({ ...s }));
@@ -53,12 +68,13 @@ export function stampEditable(editor: Editor, layerId: string): EditableLayer {
     },
     menu(ids) {
       const blocking = stamps(ids).every((s) => s.blocksLight);
-      const toggleBlocking = () =>
-        editor.run(updateStamps(layerId, new Map(ids.map((id) => [id, { blocksLight: !blocking }]))));
+      const toggleBlocking = () => editor.run(update(new Map(ids.map((id) => [id, { blocksLight: !blocking }]))));
       return [
-        { label: "Bring to Front", action: () => editor.run(restackStamps(layerId, ids, true)) },
-        { label: "Send to Back", action: () => editor.run(restackStamps(layerId, ids, false)) },
+        { label: "Bring to Front", action: () => editor.run(onStampLayers((id) => restackStamps(id, ids, true))) },
+        { label: "Send to Back", action: () => editor.run(onStampLayers((id) => restackStamps(id, ids, false))) },
         { label: "Blocks Light", checked: blocking, action: toggleBlocking },
+        "separator",
+        ...swapActionIds.flatMap((id) => actions.get(id) ?? []).map(menuItem),
       ];
     },
   };

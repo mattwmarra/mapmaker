@@ -122,6 +122,16 @@ describe("commands", () => {
     expect(ground.stamps.map((s) => s.id)).toEqual([d, c, b, a]);
   });
 
+  it("keeps every stamp when undoing an add of none", () => {
+    const { map, ground } = mapWithStamps();
+    const command = addStamps(ground.id, []);
+
+    command.apply(map);
+    command.revert(map);
+
+    expect(ground.stamps).toHaveLength(4);
+  });
+
   it("puts restacked stamps back where they were on undo", () => {
     const { map, ground } = mapWithStamps();
 
