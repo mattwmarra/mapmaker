@@ -53,3 +53,10 @@ export function mountNear(point: Point, walls: Segment[], size: Size, reach: num
   }
   return nearest && mountOn(nearest, point, size);
 }
+
+// Slides the stamp along its wall to line up with the point, such as one snapped to the grid, without crossing the wall.
+export function slideTo(mount: Mount, point: Point, size: Size): Mount {
+  const out = { x: -Math.sin(mount.rotation), y: Math.cos(mount.rotation) };
+  const across = (point.x - mount.x) * out.x + (point.y - mount.y) * out.y;
+  return mountOn(mount.wall, { x: point.x - out.x * across, y: point.y - out.y * across }, size);
+}

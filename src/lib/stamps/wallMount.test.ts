@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMap, newId } from "$lib/map/document";
 import type { Segment } from "$lib/walls/walls";
-import { mountingWalls, mountNear, mountOn, type Mount } from "./wallMount";
+import { mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
 
 const shelf = { width: 128, height: 32 };
 const northWall: Segment = { x1: 0, y1: 0, x2: 512, y2: 0 };
@@ -35,6 +35,12 @@ describe("wall mounting", () => {
     expect(mountOn(northWall, { x: 300, y: 500 }, shelf).x).toBe(300);
     expect(mountOn(northWall, { x: -40, y: 10 }, shelf).x).toBe(64);
     expect(mountOn(northWall, { x: 900, y: 10 }, shelf).x).toBe(448);
+  });
+
+  it("slides to a snapped point without crossing the wall", () => {
+    const mount = mountOn(northWall, { x: 200, y: 50 }, shelf);
+
+    expect(slideTo(mount, { x: 256, y: -100 }, shelf)).toMatchObject({ x: 256, y: 16 });
   });
 
   it("centers on a wall too short for it", () => {
