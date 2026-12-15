@@ -16,6 +16,15 @@ pub enum ExportFormat {
     Webm,
 }
 
+// Who an export is for. Settings saved before the choice existed export for the players, like a first export does.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Audience {
+    Gm,
+    #[default]
+    Player,
+}
+
 // The export dialog's choices, as last used.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,9 +35,8 @@ pub struct ExportSettings {
     grid: bool,
     bake_lighting: bool,
     include_lights: bool,
-    // Settings saved before GM-only layers existed leave them out, like a first export does.
     #[serde(default)]
-    gm_only_layers: bool,
+    audience: Audience,
     // Animated WebM only. Settings saved before it existed start from the dialog's defaults.
     #[serde(default = "default_loop_seconds")]
     loop_seconds: u32,
@@ -98,7 +106,7 @@ mod tests {
             include_lights: true,
             loop_seconds: 6,
             fps: 30,
-            gm_only_layers: true,
+            audience: Audience::Gm,
         };
         LastExport::load(path.clone()).replace(settings).unwrap();
 
@@ -106,7 +114,7 @@ mod tests {
         assert!(matches!(loaded.format, ExportFormat::Uvtt));
         assert_eq!(loaded.pixels_per_square, 100);
         assert!(!loaded.bake_lighting);
-        assert!(loaded.gm_only_layers);
+        assert!(matches!(loaded.audience, Audience::Gm));
     }
 
     #[test]
@@ -146,11 +154,11 @@ mod tests {
     }
 
     #[test]
-    fn settings_saved_before_gm_only_layers_leave_them_out() {
+    fn settings_saved_before_the_gm_and_player_choice_export_for_players() {
         let json = r#"{"format":"png","pixelsPerSquare":140,"quality":90,"grid":false,"bakeLighting":true,"includeLights":true}"#;
 
         let settings: ExportSettings = serde_json::from_str(json).unwrap();
 
-        assert!(!settings.gm_only_layers);
+        assert!(matches!(settings.audience, Audience::Player));
     }
 }

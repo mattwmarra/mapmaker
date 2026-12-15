@@ -1,6 +1,7 @@
 <script lang="ts">
   import { message, save } from "$lib/ui/dialogs";
   import { onMount } from "svelte";
+  import { structureDoors } from "$lib/lighting/blockers";
   import type { MapDocument } from "$lib/map/document";
   import NumberField from "$lib/ui/NumberField.svelte";
   import {
@@ -9,6 +10,7 @@
     exportSize,
     loadExportSettings,
     saveExportSettings,
+    type Audience,
     type ExportFormat,
     type RenderTile,
   } from "./exportMap";
@@ -30,6 +32,10 @@
     { id: "uvtt", label: "UniversalVTT", extension: "dd2vtt" },
     { id: "webm", label: "Animated WebM", extension: "webm" },
   ];
+  const audiences: { id: Audience; label: string }[] = [
+    { id: "player", label: "Players" },
+    { id: "gm", label: "GM" },
+  ];
   const FRAME_RATES = [15, 24, 30];
   // The largest side a WEBP image or a WebM video's VP8 frames can have.
   const WEBP_LIMIT = 16383;
@@ -43,7 +49,9 @@
   const animated = $derived(settings.format === "webm");
   const tooLarge = $derived((settings.format === "webp" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT);
   const notes = $derived(exportNotes(map, settings));
-  const hasGmOnly = $derived(map.layers.some((l) => l.kind === "labels" && l.gmOnly));
+  const hasGmOnly = $derived(
+    map.layers.some((l) => l.kind === "labels" && l.gmOnly) || [...map.doors, ...structureDoors(map)].some((d) => d.secret),
+  );
 
   // A video starts at a size that plays smoothly; a larger one can still be chosen, with a warning.
   function chooseFormat(format: ExportFormat) {
@@ -159,9 +167,13 @@
       </label>
     {/if}
     {#if hasGmOnly}
-      <label class="row" title="GM-only layers hold notes for the game master, so they are usually left out">
-        <span>Include GM-only layers</span>
-        <input type="checkbox" bind:checked={settings.gmOnlyLayers} disabled={progress !== null} />
+      <label class="row" title="Players see no GM-only layers, and secret doors as plain wall">
+        <span>Export for</span>
+        <select bind:value={settings.audience} disabled={progress !== null}>
+          {#each audiences as audience (audience.id)}
+            <option value={audience.id}>{audience.label}</option>
+          {/each}
+        </select>
       </label>
     {/if}
     {#if notes.length > 0}
