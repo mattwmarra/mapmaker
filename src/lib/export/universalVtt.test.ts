@@ -20,7 +20,7 @@ function dungeon(lights = [light({}), light({ shadow: true }), light({ global: t
   const lighting = { ...createLightingLayer("Lighting"), blendMode: "multiply" as const, ambient: "#202830", lights };
   map.layers.push(lighting);
   map.walls = [{ id: "w", points: [{ x: 0, y: 0 }, { x: 400, y: 0 }], blocksLight: true }];
-  map.doors = [{ id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: true, blocksLight: true }];
+  map.doors = [{ id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: true, blocksLight: true, secret: false, locked: false }];
   return map;
 }
 
@@ -28,7 +28,7 @@ function keep(door: "art" | null) {
   const map = createMap("Keep", 4, 3, 100);
   const art = door && { asset: "door.png", scale: 1 };
   const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, art, null);
-  structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false }];
+  structure.doors = [{ id: "gate", x1: 50, y1: 0, x2: 150, y2: 0, open: false, secret: false, locked: false }];
   map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
   return map;
 }
