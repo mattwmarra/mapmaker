@@ -550,7 +550,7 @@
 {/if}
 
 {#if exporting && mapCanvas}
-  <ExportDialog map={editor.map} renderTile={mapCanvas.renderMapTile} onclose={() => (exporting = false)} />
+  <ExportDialog {editor} renderTile={mapCanvas.renderMapTile} onclose={() => (exporting = false)} />
 {/if}
 
 {#if creatingMap}
