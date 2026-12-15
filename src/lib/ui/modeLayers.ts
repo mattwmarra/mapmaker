@@ -9,6 +9,7 @@ import {
   createStructureLayer,
   createWaterLayer,
   type Layer,
+  type MapDocument,
 } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 
@@ -52,14 +53,20 @@ export function topmostLayer(layers: Layer[], kinds: Layer["kind"][]) {
   return layers.findLast((l) => kinds.includes(l.kind) && l.visible && !l.locked);
 }
 
-// The topmost layer of the kinds a mode works on, or a new one of the first kind. A new layer goes above the layers
-// that belong under it and below the ones that belong over it, so a texture filled across the map never hides the props
-// and lights already placed.
+// A new layer goes above the layers that belong under it and below the ones that belong over it, so a texture filled
+// across the map never hides the props and lights already placed. Left for the caller to run, so it can land in the
+// same undo step as what goes on it.
+export function addLayerOf(map: MapDocument, kind: Layer["kind"]) {
+  const made = newLayer(kind, map.cellSize);
+  const under = map.layers.findLastIndex((l) => depth[l.kind] <= depth[made.kind]);
+  return { id: made.id, command: addLayer(made, under + 1) };
+}
+
+// The topmost layer of the kinds a mode works on, or a new one of the first kind.
 export function layerFor(editor: Editor, kinds: Layer["kind"][]) {
   const layer = topmostLayer(editor.map.layers, kinds);
   if (layer) return layer.id;
-  const made = newLayer(kinds[0], editor.map.cellSize);
-  const under = editor.map.layers.findLastIndex((l) => depth[l.kind] <= depth[made.kind]);
-  editor.run(addLayer(made, under + 1));
+  const made = addLayerOf(editor.map, kinds[0]);
+  editor.run(made.command);
   return made.id;
 }
