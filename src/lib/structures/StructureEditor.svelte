@@ -122,6 +122,15 @@
             Room {i + 1}
           </button>
           <button
+            class:on={room.entrance}
+            title="Whether the players come in here. The flow view counts distances from entrances."
+            aria-pressed={room.entrance}
+            onclick={() =>
+              change({ ...structure, rooms: structure.rooms.map((r) => (r.id === room.id ? { ...r, entrance: !r.entrance } : r)) })}
+          >
+            Entrance
+          </button>
+          <button
             class="icon"
             title="Delete room"
             onclick={() => {
@@ -341,6 +350,11 @@
     flex: 1;
     padding: 0 4px;
     white-space: nowrap;
+  }
+
+  .on {
+    border-color: #d9a441;
+    color: #d9a441;
   }
 
   .danger:hover {
