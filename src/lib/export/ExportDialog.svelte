@@ -1,8 +1,9 @@
 <script lang="ts">
   import CheckMapNote from "$lib/analysis/CheckMapNote.svelte";
-  import { message, save } from "$lib/ui/dialogs";
+  import { message, open, save } from "$lib/ui/dialogs";
   import { onMount } from "svelte";
-  import type { MapDocument } from "$lib/map/document";
+  import { structureDoors } from "$lib/lighting/blockers";
+  import type { Editor } from "$lib/map/editor";
   import PrintOptions from "$lib/print/PrintOptions.svelte";
   import { printMap } from "$lib/print/printMap";
   import NumberField from "$lib/ui/NumberField.svelte";
@@ -12,19 +13,23 @@
     exportSize,
     loadExportSettings,
     saveExportSettings,
+    type Audience,
     type ExportFormat,
     type RenderTile,
   } from "./exportMap";
   import { exportAnimation, fittingPixelsPerSquare, frameCount } from "./animatedExport";
   import { exportNotes } from "./exportNotes";
+  import BatchFields from "$lib/variants/BatchFields.svelte";
+  import { batchExports, defaultBatch, exportBatch, type Batch } from "$lib/variants/batchExport";
 
   interface Props {
-    map: MapDocument;
+    editor: Editor;
     renderTile: RenderTile;
     onclose: () => void;
   }
 
-  let { map, renderTile, onclose }: Props = $props();
+  let { editor, renderTile, onclose }: Props = $props();
+  const map = $derived(editor.map);
 
   const formats: { id: ExportFormat; label: string; extension: string }[] = [
     { id: "png", label: "PNG", extension: "png" },
@@ -35,12 +40,20 @@
     { id: "webm", label: "Animated WebM", extension: "webm" },
     { id: "pdf", label: "Print (PDF)", extension: "pdf" },
   ];
+  const audiences: { id: Audience; label: string }[] = [
+    { id: "player", label: "Players" },
+    { id: "gm", label: "GM" },
+  ];
   const FRAME_RATES = [15, 24, 30];
   // The largest side a WEBP image or a WebM video's VP8 frames can have.
   const WEBP_LIMIT = 16383;
 
   let settings = $state(defaultExportSettings());
   let progress = $state<string | null>(null);
+  // A batch exports every combination of variant, audience, grid and size it is given into one folder. It starts from
+  // the dialog's own choices when turned on.
+  let batching = $state(false);
+  let batch = $state<Batch>({ variants: [], audiences: [], grids: [], pixelsPerSquare: [] });
   // Only an animation can be cancelled, since it takes minutes where an image takes seconds.
   let cancel = $state<AbortController | null>(null);
 
@@ -51,7 +64,12 @@
     (settings.format === "webp" || settings.format === "foundry" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT,
   );
   const notes = $derived(exportNotes(map, settings));
-  const hasGmOnly = $derived(map.layers.some((l) => l.kind === "labels" && l.gmOnly));
+  const hasGmOnly = $derived(
+    map.layers.some((l) => l.kind === "labels" && l.gmOnly) || [...map.doors, ...structureDoors(map)].some((d) => d.secret),
+  );
+  // An animation takes minutes, so it is never batched.
+  const batched = $derived(batching && !animated && !printing);
+  const batchCount = $derived(batchExports(map, settings, batch).length);
 
   // A video starts at a size that plays smoothly; a larger one can still be chosen, with a warning.
   function chooseFormat(format: ExportFormat) {
@@ -66,8 +84,26 @@
     });
   });
 
+  async function startBatch() {
+    const folder = await open({ directory: true, title: "Export into folder" });
+    if (!folder) return;
+    const { extension } = formats.find((f) => f.id === settings.format)!;
+    progress = "Rendering…";
+    try {
+      const chosen = $state.snapshot(settings);
+      await exportBatch(editor, chosen, $state.snapshot(batch), folder, extension, renderTile, (done, total) => {
+        progress = done < total ? `Exported ${done} of ${total}…` : "Done";
+      });
+      onclose();
+    } catch (error) {
+      progress = null;
+      await message(String(error), { title: "Could not export maps", kind: "error" });
+    }
+  }
+
   async function start(event: SubmitEvent) {
     event.preventDefault();
+    if (batched) return startBatch();
     const { label, extension } = formats.find((f) => f.id === settings.format)!;
     const path = await save({ filters: [{ name: label, extensions: [extension] }], defaultPath: `${map.name}.${extension}` });
     if (!path) return;
@@ -143,10 +179,25 @@
         <NumberField value={settings.quality} min={1} max={100} onchange={(v) => (settings.quality = v)} />
       </div>
     {/if}
-    <label class="row" title="Virtual tabletops draw their own grid, so it is usually left out">
-      <span>Include grid</span>
-      <input type="checkbox" bind:checked={settings.grid} disabled={progress !== null} />
-    </label>
+    {#if !animated && !printing}
+      <label class="row" title="Every chosen variant, for the GM and players, with and without the grid, at each size">
+        <span>Export several at once</span>
+        <input
+          type="checkbox"
+          bind:checked={batching}
+          disabled={progress !== null}
+          onchange={() => (batch = defaultBatch(map, settings))}
+        />
+      </label>
+    {/if}
+    {#if batched}
+      <BatchFields {map} bind:batch pixelsPerSquare={settings.pixelsPerSquare} disabled={progress !== null} />
+    {:else}
+      <label class="row" title="Virtual tabletops draw their own grid, so it is usually left out">
+        <span>Include grid</span>
+        <input type="checkbox" bind:checked={settings.grid} disabled={progress !== null} />
+      </label>
+    {/if}
     {#if animated}
       <div class="row" title="Every light's flicker and pulse repeats this often, so the video loops without a jump">
         <span>Loop length (seconds)</span>
@@ -172,10 +223,14 @@
         <input type="checkbox" bind:checked={settings.includeLights} disabled={progress !== null} />
       </label>
     {/if}
-    {#if hasGmOnly}
-      <label class="row" title="GM-only layers hold notes for the game master, so they are usually left out">
-        <span>Include GM-only layers</span>
-        <input type="checkbox" bind:checked={settings.gmOnlyLayers} disabled={progress !== null} />
+    {#if hasGmOnly && !batched}
+      <label class="row" title="Players see no GM-only layers, and secret doors as plain wall">
+        <span>Export for</span>
+        <select bind:value={settings.audience} disabled={progress !== null}>
+          {#each audiences as audience (audience.id)}
+            <option value={audience.id}>{audience.label}</option>
+          {/each}
+        </select>
       </label>
     {/if}
     {#if notes.length > 0}
@@ -193,6 +248,8 @@
         {size.width} × {size.height} px, {frameCount(settings)} frames
       {:else if printing}
         Print at 100% (actual size), not "fit to page"
+      {:else if batched}
+        {batchCount} {batchCount === 1 ? "file" : "files"}
       {:else}
         {size.width} × {size.height} px
       {/if}
@@ -205,7 +262,7 @@
         {/if}
       {:else}
         <button type="button" onclick={onclose}>Cancel</button>
-        <button type="submit" class="primary" disabled={tooLarge}>Export…</button>
+        <button type="submit" class="primary" disabled={tooLarge || (batched && batchCount === 0)}>Export…</button>
       {/if}
     </div>
   </form>

@@ -23,7 +23,7 @@ export async function printMap(
   const lit = settings.bakeLighting && !settings.inkSaver;
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
-    await sendTile(tile, scale, (frame) => renderTile(frame, scale, false, lit, settings.gmOnlyLayers, settings.inkSaver));
+    await sendTile(tile, scale, (frame) => renderTile(frame, scale, false, lit, settings.audience === "gm", settings.inkSaver));
     onprogress(index + 1, tiles.length);
   }
   const sheets = { paper: settings.paper, landscape: settings.landscape, overlapMm: settings.overlapMm };

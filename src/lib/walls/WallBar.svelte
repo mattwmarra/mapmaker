@@ -65,7 +65,25 @@
   {#if selectedDoor}
     <div class="group editing" title="Whether a virtual tabletop starts the door open. Light passes through an open door.">
       <button class:on={!selectedDoor.open} aria-pressed={!selectedDoor.open} onclick={() => changeDoor({ open: false })}>Closed</button>
-      <button class:on={selectedDoor.open} aria-pressed={selectedDoor.open} onclick={() => changeDoor({ open: true })}>Open</button>
+      <button class:on={selectedDoor.open} aria-pressed={selectedDoor.open} onclick={() => changeDoor({ open: true, locked: false })}>Open</button>
+    </div>
+    <div class="group editing">
+      <button
+        class:on={selectedDoor.locked}
+        aria-pressed={selectedDoor.locked}
+        title="A locked door starts closed"
+        onclick={() => changeDoor({ locked: !selectedDoor.locked, open: false })}
+      >
+        Locked
+      </button>
+      <button
+        class:on={selectedDoor.secret}
+        aria-pressed={selectedDoor.secret}
+        title="Players see a secret door as plain wall, and a virtual tabletop gets a wall"
+        onclick={() => changeDoor({ secret: !selectedDoor.secret })}
+      >
+        Secret
+      </button>
     </div>
   {/if}
 </div>

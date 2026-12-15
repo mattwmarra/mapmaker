@@ -37,14 +37,16 @@ function ambientLight(layer: LightingLayer) {
 
 // The UniversalVTT (.dd2vtt) format, less the image, which is added once it is encoded. Positions and sizes are in grid
 // squares, so the file works at whatever scale a virtual tabletop shows it. Solids are the outlines of stamps that block
-// light. The format has one kind of wall, which blocks sight and light alike, so every wall goes in.
+// light. The format has one kind of wall, which blocks sight and light alike, so every wall goes in, and so does every
+// secret door, since a portal would give it away.
 export function universalVtt(map: MapDocument, settings: ExportSettings, solids: Point[][]) {
   const squares = ({ x, y }: Point) => ({ x: x / map.cellSize, y: y / map.cellSize });
   const lighting = visibleLighting(map);
   const baked = settings.bakeLighting && lighting.length > 0;
-  const lights = settings.includeLights ? lighting.flatMap((l) => l.lights) : [];
+  const lights = settings.includeLights ? lighting.flatMap((l) => l.lights.filter((light) => light.on)) : [];
   const structures = structureSight(map);
-  const sightEdges = [...wallEdges(map.walls, map.doors), ...structures.edges];
+  const secretDoors = [...map.doors, ...structures.doors].filter((d) => d.secret);
+  const sightEdges = [...wallEdges(map.walls, map.doors), ...structures.edges, ...secretDoors];
   const portal = (opening: Segment, closed: boolean) => {
     const [start, end] = doorEnds(opening);
     return {
@@ -67,7 +69,7 @@ export function universalVtt(map: MapDocument, settings: ExportSettings, solids:
     // Importers such as Foundry's and Roll20's read an open portal as a window, so every door goes in closed and a bare
     // doorway, already a gap in the sight lines, is left out.
     portals: [
-      ...[...map.doors, ...structureDoorsWithArt(map)].map((door) => portal(door, true)),
+      ...[...map.doors, ...structureDoorsWithArt(map)].filter((d) => !d.secret).map((door) => portal(door, true)),
       ...structures.windows.map((window) => portal(window, false)),
     ],
     // Without the lighting in the image, the tabletop starts from the lighting layer's own darkness.

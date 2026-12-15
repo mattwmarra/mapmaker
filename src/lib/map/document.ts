@@ -47,6 +47,8 @@ export interface Light {
   pulse: number;
   // The stamp that carries it, such as a torch. It moves, copies and goes away with the stamp.
   stamp: string | null;
+  // A light turned off stays on the map for the variants that turn it on.
+  on: boolean;
 }
 
 // Walls and doors only tell a virtual tabletop what blocks sight and movement; they are never drawn into the map image.
@@ -291,6 +293,18 @@ export interface Grid {
   opacity: number;
 }
 
+// One version of the map, such as by night or with the vault open. Variants share the map's walls, rooms and stamps,
+// so one only holds what shows, by id: whether each layer is visible, each light on and each door open, and each
+// lighting layer's ambient color and darkness, which is the layer's opacity.
+export interface Variant {
+  id: string;
+  name: string;
+  layers: Record<string, boolean>;
+  lights: Record<string, boolean>;
+  lighting: Record<string, { ambient: string; opacity: number }>;
+  doors: Record<string, boolean>;
+}
+
 // Size is in pixels, so changing cellSize later re-grids the map without moving anything on it.
 export interface MapDocument {
   version: 1;
@@ -306,6 +320,9 @@ export interface MapDocument {
   trace: Trace | null;
   // By asset key, for the assets given any. Keys are hashes of the image, so they stay put whichever pack it came from.
   traits: Record<string, AssetTraits>;
+  // The first is the base map. The map shows one variant at a time, and edits made to what shows belong to it.
+  variants: Variant[];
+  shownVariant: string;
 }
 
 export function defaultGrid(): Grid {
@@ -314,6 +331,10 @@ export function defaultGrid(): Grid {
 
 export function newId() {
   return crypto.randomUUID();
+}
+
+export function createVariant(name: string): Variant {
+  return { id: newId(), name, layers: {}, lights: {}, lighting: {}, doors: {} };
 }
 
 // Light from the top left, casting a shadow about as long and as soft as hand-drawn battlemaps fake.
@@ -414,6 +435,7 @@ export function createLabelLayer(name: string): LabelLayer {
 }
 
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
+  const base = createVariant("Base");
   return {
     version: 1,
     name,
@@ -427,6 +449,8 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     doors: [],
     trace: null,
     traits: {},
+    variants: [base],
+    shownVariant: base.id,
   };
 }
 
@@ -518,7 +542,7 @@ export function parseMap(json: string): MapDocument {
   map.doors ??= [];
   // Lights from before walls could block them keep lighting everything they reach.
   for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
-  // And lights from before they could flicker or pulse hold steady.
+  // And lights from before flicker and pulse hold steady, and ones from before they could be turned off are on.
   for (const layer of map.layers) {
     if (layer.kind !== "lighting") continue;
     for (const light of layer.lights) {
@@ -526,6 +550,7 @@ export function parseMap(json: string): MapDocument {
       light.pulse ??= 0;
       // And lights from before stamps carried them stand on their own.
       light.stamp ??= null;
+      light.on ??= true;
     }
   }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
@@ -565,5 +590,8 @@ export function parseMap(json: string): MapDocument {
     if (layer.kind !== "water") continue;
     for (const body of layer.bodies) body.terrain ??= body.deep === LAVA_DEEP ? "hazard" : "difficult";
   }
+  // And maps from before variants show their base map.
+  map.variants ??= [createVariant("Base")];
+  map.shownVariant ??= map.variants[0].id;
   return map;
 }

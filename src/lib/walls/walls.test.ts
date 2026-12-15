@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMap, newId } from "$lib/map/document";
-import { cleanWallPoints, isClosed, outlineWalls, snapWallPoint, wallEdges, wallOrDoorAt } from "./walls";
+import { cleanWallPoints, dashes, isClosed, outlineWalls, snapWallPoint, wallEdges, wallOrDoorAt } from "./walls";
 
 function mapWithWalls() {
   const map = createMap("Test", 10, 10, 100);
@@ -95,5 +95,19 @@ describe("outlineWalls", () => {
     expect(walls).toHaveLength(1);
     expect(isClosed(walls[0])).toBe(true);
     expect(walls[0].blocksLight).toBe(false);
+  });
+});
+
+describe("dashes", () => {
+  it("breaks a line into evenly spaced dashes that start and end on a dash", () => {
+    expect(dashes({ x1: 0, y1: 0, x2: 50, y2: 0 }, 10)).toEqual([
+      { x1: 0, y1: 0, x2: 10, y2: 0 },
+      { x1: 20, y1: 0, x2: 30, y2: 0 },
+      { x1: 40, y1: 0, x2: 50, y2: 0 },
+    ]);
+  });
+
+  it("keeps a line shorter than a dash whole", () => {
+    expect(dashes({ x1: 0, y1: 0, x2: 0, y2: 4 }, 10)).toEqual([{ x1: 0, y1: 0, x2: 0, y2: 4 }]);
   });
 });

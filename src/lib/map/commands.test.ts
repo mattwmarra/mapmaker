@@ -47,7 +47,7 @@ function stamp(x: number) {
 
 function light(x: number): Light {
   const fields = { shape: "circle", shadow: false, color: "#ffcc88", intensity: 1, softness: 0.5, width: 0, spread: 45, global: false } as const;
-  return { id: newId(), ...fields, flicker: 0, pulse: 0, x1: x, y1: 0, x2: x + 100, y2: 0, stamp: null };
+  return { id: newId(), ...fields, flicker: 0, pulse: 0, on: true, x1: x, y1: 0, x2: x + 100, y2: 0, stamp: null };
 }
 
 function mapWithStamps() {

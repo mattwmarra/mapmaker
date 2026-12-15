@@ -10,7 +10,7 @@ const LIGHT_COLOR = "#ffd9a0";
 const SHADOW_COLOR = "#000000";
 
 export function defaultLightSettings(): LightSettings {
-  return { shape: "circle", shadow: false, color: LIGHT_COLOR, intensity: 1, softness: 0.6, width: 512, spread: 45, global: false, flicker: 0, pulse: 0 };
+  return { shape: "circle", shadow: false, color: LIGHT_COLOR, intensity: 1, softness: 0.6, width: 512, spread: 45, global: false, flicker: 0, pulse: 0, on: true };
 }
 
 // Swaps an untouched default color along with the switch, since a warm shadow barely darkens anything.

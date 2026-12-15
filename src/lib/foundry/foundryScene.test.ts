@@ -21,7 +21,7 @@ function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
 }
 
 const sceneOf = (map: MapDocument, fields: Partial<ExportSettings> = {}, solids: Point[][] = [], slowing: Point[][] = []) =>
-  foundryScene(map, settings(fields), solids, slowing);
+  foundryScene(map, settings(fields), "mapmaker/crypt", solids, slowing);
 
 function door(fields: Partial<Door> = {}): Door {
   return { id: "d", x1: 100, y1: 0, x2: 200, y2: 0, open: false, blocksLight: true, secret: false, locked: false, ...fields };
@@ -37,7 +37,7 @@ function crypt(doors: Door[] = []) {
 function lit(lights: Partial<Light>[]) {
   const map = crypt();
   const defaults = { shape: "circle", shadow: false, color: "#ffd9a0", intensity: 1, softness: 0.5, width: 0, spread: 90 } as const;
-  const base = { ...defaults, global: false, flicker: 0, pulse: 0, x1: 100, y1: 100, x2: 300, y2: 100, stamp: null };
+  const base = { ...defaults, global: false, flicker: 0, pulse: 0, on: true, x1: 100, y1: 100, x2: 300, y2: 100, stamp: null };
   map.layers.push({ ...createLightingLayer("Lighting"), lights: lights.map((l, i) => ({ id: `l${i}`, ...base, ...l })) });
   return map;
 }
@@ -179,8 +179,9 @@ describe("foundryScene", () => {
     ]);
   });
 
-  it("leaves lights out when asked", () => {
+  it("leaves lights out when asked, and lights turned off always", () => {
     expect(sceneOf(lit([{}]), { includeLights: false }).lights).toEqual([]);
+    expect(sceneOf(lit([{ on: false }])).lights).toEqual([]);
   });
 
   it("pins each label as a note at its place", () => {
@@ -189,7 +190,7 @@ describe("foundryScene", () => {
 
   it("leaves GM-only labels out unless asked for, like the image does", () => {
     expect(sceneOf(labeled(true)).notes).toEqual([]);
-    expect(sceneOf(labeled(true), { gmOnlyLayers: true }).notes).toHaveLength(1);
+    expect(sceneOf(labeled(true), { audience: "gm" }).notes).toHaveLength(1);
   });
 
   it("gathers slowing stamps and difficult water into one region that doubles the cost of moving", () => {
@@ -217,7 +218,7 @@ describe("foundryScene", () => {
 });
 
 describe("sceneFolder", () => {
-  it("names the folder after the map, in letters and dashes a path can hold", () => {
-    expect(sceneFolder(createMap("The Old Crypt!", 4, 3, 100))).toBe("mapmaker/the-old-crypt");
+  it("names the folder after the zip, in letters and dashes a path can hold", () => {
+    expect(sceneFolder("C:\\Maps\\The Old Crypt - gm - 140px.zip")).toBe("mapmaker/the-old-crypt-gm-140px");
   });
 });

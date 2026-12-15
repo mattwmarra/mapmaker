@@ -41,6 +41,10 @@
     {/each}
   </div>
 
+  <div class="group" title="A light turned off stays on the map, for a variant to turn on">
+    <button class:on={light.on} aria-pressed={light.on} onclick={() => onchange({ on: !light.on }, true)}>On</button>
+  </div>
+
   <div class="group">
     <button class:on={!light.shadow} aria-pressed={!light.shadow} onclick={() => onchange(shadowChange(light, false), true)}>
       Light

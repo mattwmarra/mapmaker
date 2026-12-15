@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createLightingLayer, createMap, createStructureLayer, type Light, type MapDocument } from "$lib/map/document";
+import {
+  createLightingLayer,
+  createMap,
+  createStructureLayer,
+  type Light,
+  type MapDocument,
+  type StructureLayer,
+} from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
 import { defaultExportSettings, type ExportSettings } from "./exportMap";
@@ -8,7 +15,7 @@ import { universalVtt } from "./universalVtt";
 
 function light(fields: Partial<Light>): Light {
   const defaults = { shape: "circle", shadow: false, color: "#ffd9a0", intensity: 0.8, softness: 0.5, width: 0, spread: 45 } as const;
-  return { id: "l", ...defaults, global: false, flicker: 0, pulse: 0, x1: 200, y1: 100, x2: 500, y2: 100, stamp: null, ...fields };
+  return { id: "l", ...defaults, global: false, flicker: 0, pulse: 0, on: true, x1: 200, y1: 100, x2: 500, y2: 100, stamp: null, ...fields };
 }
 
 function settings(fields: Partial<ExportSettings> = {}): ExportSettings {
@@ -59,6 +66,24 @@ describe("universalVtt", () => {
         freestanding: false,
       },
     ]);
+  });
+
+  it("exports a secret door as a wall rather than a portal", () => {
+    const map = dungeon();
+    map.doors[0].secret = true;
+    const vtt = vttOf(map);
+
+    expect(vtt.line_of_sight).toContainEqual([{ x: 1, y: 0 }, { x: 2, y: 0 }]);
+    expect(vtt.portals).toEqual([]);
+  });
+
+  it("exports a secret structure door as a wall", () => {
+    const map = keep("art");
+    (map.layers[1] as StructureLayer).structures[0].doors[0].secret = true;
+    const vtt = vttOf(map);
+
+    expect(vtt.line_of_sight).toContainEqual([{ x: 0.5, y: 0 }, { x: 1.5, y: 0 }]);
+    expect(vtt.portals).toEqual([]);
   });
 
   it("keeps walls that let light through as sight lines", () => {
@@ -181,7 +206,7 @@ describe("exportNotes", () => {
 
   it("says where a Foundry scene goes and that gradients are left out of it", () => {
     expect(exportNotes(dungeon([light({ shape: "gradient" })]), settings({ format: "foundry" }))).toEqual([
-      "Unzip into Foundry's Data folder, then import mapmaker/crypt/scene.json into a new scene",
+      "Unzip into Foundry's Data folder, then import the scene.json inside into a new scene",
       "1 gradient light left out",
     ]);
   });

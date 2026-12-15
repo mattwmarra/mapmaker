@@ -40,16 +40,18 @@ function difficultGround(map: MapDocument) {
   });
 }
 
-// The folder under Foundry's Data folder that the scene and its image go in. The zip holds the same folders, so
-// extracting it there puts the image where the scene looks for it.
-export function sceneFolder(map: MapDocument) {
-  return `mapmaker/${map.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "map"}`;
+// The folder under Foundry's Data folder that the scene and its image go in, named after the zip so that several
+// exports of one map never overwrite each other. The zip holds the same folders, so extracting it there puts the image
+// where the scene looks for it.
+export function sceneFolder(zipPath: string) {
+  const name = zipPath.split(/[\\/]/).pop()!.replace(/\.zip$/i, "");
+  return `mapmaker/${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "map"}`;
 }
 
-// A Foundry scene for the map image. Walls, lights, notes and regions are in scene pixels, which with no padding are
-// the image's own. Solids are the outlines of stamps and paths that block light, and slowing the outlines of stamps
-// that slow movement.
-export function foundryScene(map: MapDocument, settings: ExportSettings, solids: Point[][], slowing: Point[][]) {
+// A Foundry scene for the map image in the folder given. Walls, lights, notes and regions are in scene pixels, which
+// with no padding are the image's own. Solids are the outlines of stamps and paths that block light, and slowing the
+// outlines of stamps that slow movement.
+export function foundryScene(map: MapDocument, settings: ExportSettings, folder: string, solids: Point[][], slowing: Point[][]) {
   const { scale, width, height } = exportSize(map, settings.pixelsPerSquare);
   const at = ({ x, y }: Point) => ({ x: Math.round(x * scale), y: Math.round(y * scale) });
   const feet = (pixels: number) => (pixels / map.cellSize) * FEET_PER_SQUARE;
@@ -95,7 +97,7 @@ export function foundryScene(map: MapDocument, settings: ExportSettings, solids:
     },
   });
   // A gradient lights the whole map, which no Foundry light can do.
-  const lights = (settings.includeLights ? visibleLighting(map).flatMap((l) => l.lights) : []).flatMap((light) => {
+  const lights = (settings.includeLights ? visibleLighting(map).flatMap((l) => l.lights.filter((light) => light.on)) : []).flatMap((light) => {
     if (light.shape === "gradient") return [];
     if (light.shape === "line") return lightsAlong(light).map(({ at: origin, reach }) => sceneLight(light, origin, reach));
     if (light.shape === "circle") return [sceneLight(light, lightStart(light), lightReach(light))];
@@ -107,7 +109,7 @@ export function foundryScene(map: MapDocument, settings: ExportSettings, solids:
   // A note can only be kept from players by its journal entry's permissions, and a journal's ids do not survive
   // importing, so GM-only labels follow the same choice as the image.
   const notes = map.layers
-    .filter((l): l is LabelLayer => l.kind === "labels" && l.visible && (settings.gmOnlyLayers || !l.gmOnly))
+    .filter((l): l is LabelLayer => l.kind === "labels" && l.visible && (settings.audience === "gm" || !l.gmOnly))
     .flatMap((l) => l.labels)
     .map((label) => ({
       ...at(label),
@@ -138,7 +140,7 @@ export function foundryScene(map: MapDocument, settings: ExportSettings, solids:
     height,
     padding: 0,
     backgroundColor: map.background,
-    background: { src: `${sceneFolder(map)}/map.webp` },
+    background: { src: `${folder}/map.webp` },
     grid: { type: 1, size: settings.pixelsPerSquare, distance: FEET_PER_SQUARE, units: "ft" },
     walls,
     lights,

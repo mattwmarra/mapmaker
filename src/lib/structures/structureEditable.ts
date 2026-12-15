@@ -106,7 +106,10 @@ export function structureEditable(editor: Editor, layerId: string): EditableLaye
         editor.run(
           setStructures(
             layerId,
-            structures().map((s) => ({ ...s, doors: s.doors.map((d) => (ids.includes(d.id) ? { ...d, open: !open } : d)) })),
+            structures().map((s) => ({
+              ...s,
+              doors: s.doors.map((d) => (ids.includes(d.id) ? { ...d, open: !open, locked: false } : d)),
+            })),
           ),
         );
       return [{ label: open ? "Close Door" : "Open Door", action: toggle }];
