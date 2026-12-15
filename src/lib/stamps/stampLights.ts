@@ -2,7 +2,15 @@ import type { Point } from "$lib/canvas/viewport";
 import type { Copied } from "$lib/edit/editable";
 import type { StampChanges } from "$lib/edit/transform";
 import { createLight } from "$lib/lighting/light";
-import { addLights, addStamps, removeLights, together, updateLights, type Command, type LightProps } from "$lib/map/commands";
+import {
+  addLights,
+  addStamps,
+  removeLights,
+  together,
+  updateLights,
+  type Command,
+  type LightProps,
+} from "$lib/map/commands";
 import { newId, type Light, type MapDocument, type Stamp } from "$lib/map/document";
 import { traitsOf } from "$lib/traits/traits";
 import { addLayerOf, topmostLayer } from "$lib/ui/modeLayers";
@@ -20,11 +28,11 @@ export interface CopiedStamps extends Copied {
 
 // Copies, because previews change the live lights.
 export function carriedLights(map: MapDocument, stampIds: Set<string>): CarriedLight[] {
-  return map.layers.flatMap((layer) =>
-    layer.kind === "lighting"
-      ? layer.lights.filter((l) => l.stamp !== null && stampIds.has(l.stamp)).map((l) => ({ layerId: layer.id, light: { ...l } }))
-      : [],
-  );
+  return map.layers.flatMap((layer) => {
+    if (layer.kind !== "lighting") return [];
+    const carried = layer.lights.filter((l) => l.stamp !== null && stampIds.has(l.stamp));
+    return carried.map((l) => ({ layerId: layer.id, light: { ...l } }));
+  });
 }
 
 function byLayer<T>(carried: CarriedLight[], entry: (light: Light) => T) {
