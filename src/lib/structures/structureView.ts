@@ -1,6 +1,8 @@
 import { Container, FillPattern, Graphics, Matrix, Sprite, type Texture } from "pixi.js";
 import { fillShape } from "$lib/canvas/patternFill";
-import type { Look, Structure, StructureDoor, StructureWindow } from "$lib/map/document";
+import { ItemViews } from "$lib/canvas/itemViews";
+import type { TextureLoads } from "$lib/canvas/textureLoads";
+import type { Look, Structure, StructureDoor, StructureLayer, StructureWindow } from "$lib/map/document";
 import { dashes, type Segment } from "$lib/walls/walls";
 import { midpoint, wallSegments } from "./structures";
 
@@ -142,5 +144,36 @@ export class StructureView {
   showSecretDoors(shown: boolean) {
     this.secretDoors.visible = shown;
     this.secretWalls.visible = !shown;
+  }
+}
+
+// Every structure layer's structures. Their walls go in a container apart from their floors, which the scene stands
+// over the ground laid on top of the floors.
+export class StructureViews {
+  private views = new ItemViews<StructureView>();
+
+  constructor(private loads: TextureLoads) {}
+
+  sync(floors: Container, walls: Container, layer: StructureLayer, cellSize: number) {
+    layer.structures.forEach((structure, index) => {
+      const view = this.views.take(structure.id, () => new StructureView());
+      if (view.drawn !== structure) this.loads.track(view.draw(structure, cellSize, this.loads.image));
+      if (view.floors.parent !== floors) floors.addChild(view.floors);
+      if (view.walls.parent !== walls) walls.addChild(view.walls);
+      view.floors.zIndex = index;
+      view.walls.zIndex = index;
+    });
+  }
+
+  showSecretDoors(shown: boolean) {
+    for (const view of this.views.values()) view.showSecretDoors(shown);
+  }
+
+  showFloors(shown: boolean) {
+    for (const view of this.views.values()) view.floors.visible = shown;
+  }
+
+  dropUntaken() {
+    this.views.dropUntaken();
   }
 }

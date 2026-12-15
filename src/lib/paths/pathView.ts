@@ -1,5 +1,7 @@
-import { Geometry, Mesh, Shader, Texture } from "pixi.js";
-import type { Path } from "$lib/map/document";
+import { Container, Geometry, Mesh, Shader, Texture } from "pixi.js";
+import { ItemViews } from "$lib/canvas/itemViews";
+import type { TextureLoads } from "$lib/canvas/textureLoads";
+import type { Path, PathLayer } from "$lib/map/document";
 import { pathStrip, repeatLength } from "./path";
 
 const vertex = `#version 300 es
@@ -91,5 +93,24 @@ export class PathView {
     this.mesh.geometry.destroy(true);
     this.mesh.destroy();
     this.shader.destroy();
+  }
+}
+
+export class PathLines {
+  private views = new ItemViews<PathView>();
+
+  constructor(private loads: TextureLoads) {}
+
+  sync(container: Container, layer: PathLayer) {
+    layer.paths.forEach((path, index) => {
+      const view = this.views.take(path.id, () => new PathView());
+      if (view.drawn !== path) this.loads.track(view.draw(path, this.loads.image));
+      if (view.mesh.parent !== container) container.addChild(view.mesh);
+      view.mesh.zIndex = index;
+    });
+  }
+
+  dropUntaken() {
+    this.views.dropUntaken();
   }
 }

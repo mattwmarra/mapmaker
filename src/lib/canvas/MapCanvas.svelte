@@ -362,7 +362,7 @@
       }
       world.addChild(background, trace.sprite, scene.root, grid.mesh, terrain.graphics, walls, flow.root, overlay);
       app.stage.addChild(world);
-      scene.onTextureLoad = () => {
+      scene.loads.onLoad = () => {
         scheduleThumbnails();
         requestFrame();
       };

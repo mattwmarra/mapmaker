@@ -1,5 +1,6 @@
 import { BufferImageSource, Color, Container, Geometry, Graphics, Mesh, Shader } from "pixi.js";
-import type { MapDocument, WaterBody } from "$lib/map/document";
+import { ItemViews } from "$lib/canvas/itemViews";
+import type { MapDocument, WaterBody, WaterLayer } from "$lib/map/document";
 import { shoreDistances } from "./shore";
 
 const vertex = `#version 300 es
@@ -157,5 +158,22 @@ export class WaterView {
     this.container.destroy({ children: true });
     this.shader.destroy();
     this.geometry.destroy();
+  }
+}
+
+export class WaterBodies {
+  private views = new ItemViews<WaterView>();
+
+  sync(container: Container, layer: WaterLayer, map: MapDocument) {
+    layer.bodies.forEach((body, index) => {
+      const view = this.views.take(body.id, () => new WaterView());
+      if (view.drawn !== body) view.draw(body, map);
+      if (view.container.parent !== container) container.addChild(view.container);
+      view.container.zIndex = index;
+    });
+  }
+
+  dropUntaken() {
+    this.views.dropUntaken();
   }
 }
