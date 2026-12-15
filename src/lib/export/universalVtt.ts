@@ -34,14 +34,16 @@ function ambientLight(layer: LightingLayer) {
 
 // The UniversalVTT (.dd2vtt) format, less the image, which is added once it is encoded. Positions and sizes are in grid
 // squares, so the file works at whatever scale a virtual tabletop shows it. Solids are the outlines of stamps that block
-// light. The format has one kind of wall, which blocks sight and light alike, so every wall goes in.
+// light. The format has one kind of wall, which blocks sight and light alike, so every wall goes in, and so does every
+// secret door, since a portal would give it away.
 export function universalVtt(map: MapDocument, settings: ExportSettings, solids: Point[][]) {
   const squares = ({ x, y }: Point) => ({ x: x / map.cellSize, y: y / map.cellSize });
   const lighting = visibleLighting(map);
   const baked = settings.bakeLighting && lighting.length > 0;
   const lights = settings.includeLights ? lighting.flatMap((l) => l.lights) : [];
   const structures = structureSight(map);
-  const sightEdges = [...wallEdges(map.walls, map.doors), ...structures.edges];
+  const doors = [...map.doors, ...structureDoors(map)];
+  const sightEdges = [...wallEdges(map.walls, map.doors), ...structures.edges, ...doors.filter((d) => d.secret)];
   const portal = (opening: Segment, closed: boolean) => {
     const [start, end] = doorEnds(opening);
     return {
@@ -63,7 +65,7 @@ export function universalVtt(map: MapDocument, settings: ExportSettings, solids:
     objects_line_of_sight: solids.filter((o) => o.length >= 3).map((o) => [...o, o[0]].map(squares)),
     // The format has no windows or doorways, and importers such as Roll20 read an open portal as one.
     portals: [
-      ...[...map.doors, ...structureDoors(map)].map((door) => portal(door, !door.open)),
+      ...doors.filter((d) => !d.secret).map((door) => portal(door, !door.open)),
       ...structures.windows.map((window) => portal(window, false)),
     ],
     // Without the lighting in the image, the tabletop starts from the lighting layer's own darkness.

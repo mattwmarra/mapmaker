@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createLightingLayer, createMap, createStructureLayer, type Light, type MapDocument } from "$lib/map/document";
+import {
+  createLightingLayer,
+  createMap,
+  createStructureLayer,
+  type Light,
+  type MapDocument,
+  type StructureLayer,
+} from "$lib/map/document";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createRoom, createStructure } from "$lib/structures/structures";
 import { defaultExportSettings, type ExportSettings } from "./exportMap";
@@ -59,6 +66,24 @@ describe("universalVtt", () => {
         freestanding: false,
       },
     ]);
+  });
+
+  it("exports a secret door as a wall rather than a portal", () => {
+    const map = dungeon();
+    map.doors[0].secret = true;
+    const vtt = vttOf(map);
+
+    expect(vtt.line_of_sight).toContainEqual([{ x: 1, y: 0 }, { x: 2, y: 0 }]);
+    expect(vtt.portals).toEqual([]);
+  });
+
+  it("exports a secret structure door as a wall", () => {
+    const map = keep("art");
+    (map.layers[1] as StructureLayer).structures[0].doors[0].secret = true;
+    const vtt = vttOf(map);
+
+    expect(vtt.line_of_sight).toContainEqual([{ x: 0.5, y: 0 }, { x: 1.5, y: 0 }]);
+    expect(vtt.portals).toEqual([]);
   });
 
   it("keeps walls that let light through as sight lines", () => {
