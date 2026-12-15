@@ -32,7 +32,7 @@ describe("exportMap", () => {
 
   const renderer = () => vi.fn<RenderTile>(async () => ({ pixels: new Uint8Array(4), width: 1 }));
 
-  it("leaves GM-only layers out of the image by default", async () => {
+  it("leaves GM-only content out of the image by default", async () => {
     const renderTile = renderer();
 
     await exportMap(withGmNotes(), defaultExportSettings(), "crypt.webp", renderTile, () => {});
@@ -41,9 +41,9 @@ describe("exportMap", () => {
     for (const [, , , , withGmOnly] of renderTile.mock.calls) expect(withGmOnly).toBe(false);
   });
 
-  it("keeps GM-only layers in the image when asked to", async () => {
+  it("keeps GM-only content in a GM export", async () => {
     const renderTile = renderer();
-    const settings = { ...defaultExportSettings(), gmOnlyLayers: true };
+    const settings = { ...defaultExportSettings(), audience: "gm" as const };
 
     await exportMap(withGmNotes(), settings, "crypt.webp", renderTile, () => {});
 

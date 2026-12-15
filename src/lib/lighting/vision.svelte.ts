@@ -46,6 +46,7 @@ export class VisionView {
       flicker: 0,
       pulse: 0,
       stamp: null,
+      on: true,
     };
     this.dark.clear().rect(area.x, area.y, area.width, area.height).fill({ color: 0x000000, alpha: 0.65 });
     this.sight.update(sight, area, sightBlockers(map), solids);

@@ -9,6 +9,9 @@ import { universalVtt } from "./universalVtt";
 
 export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt" | "foundry" | "webm";
 
+// A GM export keeps everything; a player export leaves out GM-only layers and shows secret doors as plain wall.
+export type Audience = "gm" | "player";
+
 export interface ExportSettings {
   format: ExportFormat;
   pixelsPerSquare: number;
@@ -23,8 +26,7 @@ export interface ExportSettings {
   // Animated WebM only.
   loopSeconds: number;
   fps: number;
-  // Left out unless asked for, since GM-only layers hold notes for the game master rather than the players.
-  gmOnlyLayers: boolean;
+  audience: Audience;
 }
 
 // Tabletops expect 70 to 140 pixels per square, and WEBP comes out smaller than PNG without losing anything.
@@ -38,7 +40,7 @@ export function defaultExportSettings(): ExportSettings {
     includeLights: true,
     loopSeconds: 4,
     fps: 24,
-    gmOnlyLayers: false,
+    audience: "player",
   };
 }
 
@@ -93,7 +95,7 @@ export async function exportMap(
   const tiles = imageTiles(width, height);
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
-    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.gmOnlyLayers));
+    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.audience === "gm"));
     onprogress(index + 1, tiles.length);
   }
   if (settings.format === "uvtt" || settings.format === "foundry") {

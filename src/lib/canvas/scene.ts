@@ -395,6 +395,7 @@ export class MapScene {
       }
       if (lightMesh.mesh.parent !== view.container) view.container.addChild(lightMesh.mesh);
       lightMesh.mesh.zIndex = index;
+      lightMesh.mesh.visible = light.on;
     });
   }
 
@@ -445,12 +446,14 @@ export class MapScene {
     }
   }
 
-  // And can leave out GM-only layers, which hold notes for the game master rather than the map the players see.
+  // And can leave out what only the game master should see: GM-only layers of notes, and secret doors, which the
+  // players see as plain wall.
   showGmOnly(shown: boolean) {
     for (const layer of this.lastMap?.layers ?? []) {
       const view = this.layers.get(layer.id);
       if (layer.kind === "labels" && layer.gmOnly && view) view.container.visible = shown && layer.visible;
     }
+    for (const structure of this.structures.values()) structure.showSecretDoors(shown);
   }
 
   // Null holds every light steady again.
