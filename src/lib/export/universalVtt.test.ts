@@ -44,7 +44,7 @@ describe("universalVtt", () => {
     });
   });
 
-  it("cuts doors out of the walls and lists them as portals", () => {
+  it("cuts doors out of the walls and lists them as closed portals, open or not", () => {
     const vtt = vttOf(dungeon());
     expect(vtt.line_of_sight).toEqual([
       [{ x: 0, y: 0 }, { x: 1, y: 0 }],
@@ -55,7 +55,7 @@ describe("universalVtt", () => {
         position: { x: 1.5, y: 0 },
         bounds: [{ x: 1, y: 0 }, { x: 2, y: 0 }],
         rotation: 0,
-        closed: false,
+        closed: true,
         freestanding: false,
       },
     ]);
@@ -75,8 +75,9 @@ describe("universalVtt", () => {
     expect(vtt.portals[0].closed).toBe(true);
   });
 
-  it("lists a structure door with no art as an open doorway", () => {
-    expect(vttOf(keep(null)).portals[0].closed).toBe(false);
+  it("leaves a structure door with no art out of the portals, as a gap in the sight lines", () => {
+    const vtt = vttOf(keep(null));
+    expect([vtt.line_of_sight.length, vtt.portals]).toEqual([5, []]);
   });
 
   it("lists structure windows as open portals, out of the sight lines", () => {
