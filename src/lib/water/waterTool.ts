@@ -6,7 +6,7 @@ import { createFillTool } from "$lib/floors/fillTool";
 import { fillRegion } from "$lib/floors/paint";
 import type { FloorSettings } from "$lib/floors/floorTool";
 import { setWaterBodies } from "$lib/map/commands";
-import { waterLayer, type Shape, type WaterBody } from "$lib/map/document";
+import { waterLayer, type Look, type Shape, type WaterBody } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { createShapeTool } from "$lib/shapes/shapeTool";
 import type { Terrain } from "$lib/traits/traits";
@@ -21,10 +21,13 @@ export interface WaterSettings extends FloorSettings {
   foam: boolean;
   ripples: boolean;
   terrain: Terrain | null;
+  // Whether new water takes Paint mode's picked texture in place of its colors.
+  textured: boolean;
 }
 
-// Wading is difficult, and lava burns.
-export const waterPresets: { name: string; style: Omit<WaterSettings, keyof FloorSettings> }[] = [
+// Wading is difficult, and lava burns. A preset leaves the choice of a texture alone, so a textured lake keeps its art
+// when it turns to swamp.
+export const waterPresets: { name: string; style: Omit<WaterSettings, keyof FloorSettings | "textured"> }[] = [
   { name: "Pond", style: { deep: "#1d4a52", shallow: "#5b9a8b", shore: 1, foam: true, ripples: true, terrain: "difficult" } },
   { name: "Sea", style: { deep: "#0d3557", shallow: "#3b93a8", shore: 2, foam: true, ripples: true, terrain: "difficult" } },
   {
@@ -42,12 +45,14 @@ export function createWaterTool(
   layerId: string,
   brush: Brush,
   settings: WaterSettings,
+  pattern: Look | null,
   snapToGrid: boolean,
 ): CanvasTool {
   const change = (water: WaterBody[], shape: Shape) => {
     if (settings.erase) return eraseWater(water, shape);
     const { deep, shallow, foam, ripples, terrain } = settings;
-    return paintWater(water, shape, { deep, shallow, shore: settings.shore * editor.map.cellSize, foam, ripples, terrain });
+    const shore = settings.shore * editor.map.cellSize;
+    return paintWater(water, shape, { deep, shallow, shore, foam, ripples, terrain, pattern });
   };
   const bodies = () => waterLayer(editor.map, layerId).bodies;
   if (settings.drawing === "brush") {

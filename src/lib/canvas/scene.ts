@@ -109,7 +109,7 @@ export class MapScene {
   });
   private floors = new FloorFills(this.loads);
   private paint = new PaintMarks(this.loads);
-  private water = new WaterBodies();
+  private water = new WaterBodies(this.loads);
   private paths = new PathLines(this.loads);
   private structures = new StructureViews(this.loads);
   private labels = new LabelTexts();

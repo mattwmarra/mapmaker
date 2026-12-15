@@ -68,6 +68,10 @@ export function parseMap(json: string): MapDocument {
     if (layer.kind !== "water") continue;
     for (const body of layer.bodies) body.terrain ??= body.deep === LAVA_DEEP ? "hazard" : "difficult";
   }
+  // And before textured water.
+  for (const layer of map.layers) {
+    if (layer.kind === "water") for (const body of layer.bodies) body.pattern ??= null;
+  }
   // And maps from before variants show their base map.
   map.variants ??= [createVariant("Base")];
   map.shownVariant ??= map.variants[0].id;

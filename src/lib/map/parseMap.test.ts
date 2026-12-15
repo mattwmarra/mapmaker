@@ -133,7 +133,7 @@ describe("parseMap", () => {
     expect(parsed.layers).toMatchObject([{ terrain: paintTerrain }, { terrain: pathTerrain }]);
   });
 
-  it("makes water saved before traits difficult, and lava a hazard", () => {
+  it("makes water saved before traits difficult, and lava a hazard, both in their own colors", () => {
     const map = createMap("Crypt", 20, 15);
     const look = { shape: [], shallow: "#4a1406", shore: 256, foam: false, ripples: true };
     const bodies = [{ ...look, id: "pond", deep: "#1d4a52" }, { ...look, id: "lava", deep: "#ff8a1f" }];
@@ -141,6 +141,7 @@ describe("parseMap", () => {
     const parsed = parseMap(JSON.stringify({ ...map, layers: [water] })).layers[0] as WaterLayer;
 
     expect(parsed.bodies.map((b) => b.terrain)).toEqual(["difficult", "hazard"]);
+    expect(parsed.bodies.map((b) => b.pattern)).toEqual([null, null]);
   });
 
   it("opens rooms from before entrances as ordinary rooms", () => {

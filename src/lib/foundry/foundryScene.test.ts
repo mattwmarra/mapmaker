@@ -195,7 +195,7 @@ describe("foundryScene", () => {
 
   it("gathers slowing stamps and difficult water into one region that doubles the cost of moving", () => {
     const map = crypt();
-    const look = { deep: "#1d4a52", shallow: "#3f8f8f", shore: 50, foam: false, ripples: false };
+    const look = { deep: "#1d4a52", shallow: "#3f8f8f", shore: 50, foam: false, ripples: false, pattern: null };
     const pond: [number, number][][][] = [[[[0, 0], [100, 0], [100, 100]]]];
     const lava = { ...look, id: "lava", shape: pond, terrain: "hazard" as const };
     map.layers.push({ ...createWaterLayer("Water"), bodies: [{ ...look, id: "pond", shape: pond, terrain: "difficult" }, lava] });

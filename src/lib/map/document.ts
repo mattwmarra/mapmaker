@@ -280,6 +280,8 @@ export interface WaterLook {
   ripples: boolean;
   // Wading is difficult and lava is a hazard, so each body keeps its own.
   terrain: Terrain | null;
+  // Tiled over the water in place of its colors, so it can match the rest of the map's art.
+  pattern: Look | null;
 }
 
 // One unbroken stretch of water. Water drawn onto a body it touches joins it.

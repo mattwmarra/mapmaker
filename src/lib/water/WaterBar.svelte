@@ -1,10 +1,20 @@
 <script lang="ts">
+  import ArtButton from "$lib/assets/ArtButton.svelte";
+  import type { ArtPick } from "$lib/assets/artPick.svelte";
+  import type { AssetTab } from "$lib/assets/tabs";
   import { floorDrawings } from "$lib/floors/floorTool";
   import TerrainSelect from "$lib/traits/TerrainSelect.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { waterPresets, type WaterSettings } from "./waterTool";
 
-  let { settings = $bindable() }: { settings: WaterSettings } = $props();
+  interface Props {
+    settings: WaterSettings;
+    tab: AssetTab;
+    // Paint mode's texture, which textured water shares so it matches the ground painted around it.
+    pattern: ArtPick;
+  }
+
+  let { settings = $bindable(), tab, pattern }: Props = $props();
 
   const setShore = (shore: number) => (settings.shore = shore);
 </script>
@@ -34,11 +44,38 @@
         <button onclick={() => Object.assign(settings, preset.style)}>{preset.name}</button>
       {/each}
     </div>
-    <div class="field">
-      <input type="color" bind:value={settings.shallow} title="Shallow: the color at the shore" />
-      <input type="color" bind:value={settings.deep} title="Deep: the color in the middle" />
+    <div class="group">
+      <button
+        class:on={!settings.textured}
+        aria-pressed={!settings.textured}
+        title="Shade the water from its shore color to its deep color"
+        onclick={() => (settings.textured = false)}
+      >
+        Colors
+      </button>
+      <button
+        class:on={settings.textured}
+        aria-pressed={settings.textured}
+        title="Tile a texture over the water, so it matches the map's art"
+        onclick={() => (settings.textured = true)}
+      >
+        Texture
+      </button>
     </div>
-    <div class="field" title="How far from the shore the water reaches its deep color">
+    {#if settings.textured}
+      <ArtButton
+        art={pattern}
+        {tab}
+        placeholder="Pick a texture"
+        message={pattern.asset ? "Pick a texture for the water." : "No texture selected. Pick one for the water."}
+      />
+    {:else}
+      <div class="field">
+        <input type="color" bind:value={settings.shallow} title="Shallow: the color at the shore" />
+        <input type="color" bind:value={settings.deep} title="Deep: the color in the middle" />
+      </div>
+    {/if}
+    <div class="field" title="How far from the shore the water reaches its deep color, and how far its foam reaches">
       <span>Shore</span>
       <NumberField value={settings.shore} min={0.25} max={16} step={0.25} logarithmic oninput={setShore} onchange={setShore} />
       <span class="unit">sq</span>

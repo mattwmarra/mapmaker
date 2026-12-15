@@ -17,7 +17,7 @@ const box = (fromColumn: number, fromRow: number, toColumn: number, toRow: numbe
 ];
 
 function pond(body: Partial<WaterBody>): WaterBody {
-  const look = { deep: "#1d4a52", shallow: "#5b9a8b", shore: 50, foam: false, ripples: false };
+  const look = { deep: "#1d4a52", shallow: "#5b9a8b", shore: 50, foam: false, ripples: false, pattern: null };
   return { id: "pond", shape: squares(0, 0, 2, 1), ...look, terrain: "difficult", ...body };
 }
 

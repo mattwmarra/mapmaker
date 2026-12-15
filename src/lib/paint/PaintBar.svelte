@@ -43,7 +43,7 @@
     </button>
   </div>
   {#if layerKind === "water"}
-    <WaterBar bind:settings={paint.waterSettings} />
+    <WaterBar bind:settings={paint.waterSettings} tab={texturesTab} pattern={paint.pattern} />
     {#if paint.waterSettings.drawing === "brush"}
       <BrushBar {brush} />
     {/if}

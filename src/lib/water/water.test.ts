@@ -3,8 +3,8 @@ import type { WaterLook } from "$lib/map/document";
 import { rectangleShape, shapeBounds } from "$lib/shapes/shapes";
 import { eraseWater, paintWater } from "./water";
 
-const pond: WaterLook = { deep: "#1d4a52", shallow: "#5b9a8b", shore: 100, foam: true, ripples: true, terrain: "difficult" };
-const lava: WaterLook = { deep: "#ff8a1f", shallow: "#4a1406", shore: 100, foam: false, ripples: true, terrain: "hazard" };
+const pond: WaterLook = { deep: "#1d4a52", shallow: "#5b9a8b", shore: 100, foam: true, ripples: true, terrain: "difficult", pattern: null };
+const lava: WaterLook = { deep: "#ff8a1f", shallow: "#4a1406", shore: 100, foam: false, ripples: true, terrain: "hazard", pattern: null };
 
 const square = (x: number, y: number, size: number) => rectangleShape({ x, y }, { x: x + size, y: y + size });
 
@@ -21,6 +21,14 @@ describe("paintWater", () => {
 
     expect(water).toHaveLength(1);
     expect(water[0].shape).toHaveLength(1);
+  });
+
+  it("lays a texture over the whole body it joins", () => {
+    const stream = { ...pond, pattern: { asset: "water.png", scale: 0.5 } };
+
+    const water = paintWater(paintWater([], square(0, 0, 100), pond), square(50, 0, 100), stream);
+
+    expect(water).toMatchObject([{ pattern: { asset: "water.png", scale: 0.5 } }]);
   });
 
   it("keeps the id of the body it joins", () => {
