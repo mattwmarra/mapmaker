@@ -453,6 +453,16 @@ export class MapScene {
     }
   }
 
+  // A print can save ink by leaving out the floors and paint that cover most of the paper. Walls, stamps, water and
+  // paths stay, so the map still reads.
+  showFloors(shown: boolean) {
+    for (const layer of this.lastMap?.layers ?? []) {
+      const view = this.layers.get(layer.id);
+      if ((layer.kind === "floor" || layer.kind === "paint") && view) view.container.visible = shown && layer.visible;
+    }
+    for (const structure of this.structures.values()) structure.floors.visible = shown;
+  }
+
   // Null holds every light steady again.
   animateLights(moment: LoopMoment | null) {
     for (const layer of this.lastMap?.layers ?? []) {

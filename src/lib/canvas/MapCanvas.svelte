@@ -64,6 +64,7 @@
   const walls = new Graphics();
   const terrain = new TerrainView();
   const flow = new FlowOverlay();
+  const background = new Graphics();
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
@@ -148,13 +149,15 @@
 
   // Renders part of the map, in map pixels, as an image of scale pixels per map pixel. The view, the tool overlay
   // and the trace image are set aside for the render, so the image holds only what the map itself shows. Lights hold
-  // steady unless the render is a moment in an animation.
+  // steady unless the render is a moment in an animation. Saving ink leaves out the background and floors, which then
+  // print as bare paper.
   export async function renderMapTile(
     frame: Rect,
     scale: number,
     withGrid: boolean,
     withLighting: boolean,
     withGmOnly: boolean,
+    inkSaver: boolean,
     moment: LoopMoment | null = null,
   ) {
     await scene.texturesLoaded();
@@ -173,6 +176,8 @@
     grid.mesh.visible = withGrid && gridShown;
     scene.showLighting(withLighting);
     scene.showGmOnly(withGmOnly);
+    scene.showFloors(!inkSaver);
+    background.visible = !inkSaver;
     const texture = app.renderer.generateTexture({
       target: world,
       frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),
@@ -189,13 +194,14 @@
     scene.showLighting(true);
     scene.animateLights(null);
     scene.showGmOnly(true);
+    scene.showFloors(true);
+    background.visible = true;
     const { pixels, width } = app.renderer.extract.pixels(texture);
     texture.destroy(true);
     return { pixels: new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength), width };
   }
 
   onMount(() => {
-    const background = new Graphics();
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: Point | null = null;

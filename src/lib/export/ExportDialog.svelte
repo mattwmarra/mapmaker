@@ -3,6 +3,8 @@
   import { message, save } from "$lib/ui/dialogs";
   import { onMount } from "svelte";
   import type { MapDocument } from "$lib/map/document";
+  import PrintOptions from "$lib/print/PrintOptions.svelte";
+  import { printMap } from "$lib/print/printMap";
   import NumberField from "$lib/ui/NumberField.svelte";
   import {
     defaultExportSettings,
@@ -30,6 +32,7 @@
     { id: "webp", label: "WEBP (lossless)", extension: "webp" },
     { id: "uvtt", label: "UniversalVTT", extension: "dd2vtt" },
     { id: "webm", label: "Animated WebM", extension: "webm" },
+    { id: "pdf", label: "Print (PDF)", extension: "pdf" },
   ];
   const FRAME_RATES = [15, 24, 30];
   // The largest side a WEBP image or a WebM video's VP8 frames can have.
@@ -42,6 +45,7 @@
 
   const size = $derived(exportSize(map, settings.pixelsPerSquare));
   const animated = $derived(settings.format === "webm");
+  const printing = $derived(settings.format === "pdf");
   const tooLarge = $derived((settings.format === "webp" || animated) && Math.max(size.width, size.height) > WEBP_LIMIT);
   const notes = $derived(exportNotes(map, settings));
   const hasGmOnly = $derived(map.layers.some((l) => l.kind === "labels" && l.gmOnly));
@@ -80,6 +84,8 @@
           cancel = null;
           return;
         }
+      } else if (printing) {
+        await printMap(map, chosen, path, renderTile, onprogress);
       } else {
         await exportMap(map, chosen, path, renderTile, onprogress);
       }
@@ -114,16 +120,20 @@
         {/each}
       </select>
     </label>
-    <div class="row" title="Virtual tabletops usually expect 70 to 140">
-      <span>Pixels per square</span>
-      <NumberField
-        value={settings.pixelsPerSquare}
-        logarithmic
-        min={16}
-        max={1024}
-        onchange={(v) => (settings.pixelsPerSquare = v)}
-      />
-    </div>
+    {#if printing}
+      <PrintOptions bind:settings disabled={progress !== null} />
+    {:else}
+      <div class="row" title="Virtual tabletops usually expect 70 to 140">
+        <span>Pixels per square</span>
+        <NumberField
+          value={settings.pixelsPerSquare}
+          logarithmic
+          min={16}
+          max={1024}
+          onchange={(v) => (settings.pixelsPerSquare = v)}
+        />
+      </div>
+    {/if}
     {#if settings.format === "jpeg"}
       <div class="row">
         <span>Quality</span>
@@ -178,6 +188,8 @@
         {animated ? "WebM videos" : "WEBP images"} can be at most {WEBP_LIMIT} px on a side
       {:else if animated}
         {size.width} × {size.height} px, {frameCount(settings)} frames
+      {:else if printing}
+        Print at 100% (actual size), not "fit to page"
       {:else}
         {size.width} × {size.height} px
       {/if}

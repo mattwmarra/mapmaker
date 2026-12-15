@@ -21,6 +21,8 @@ function animationNotes(map: MapDocument, settings: ExportSettings) {
 
 // What the chosen format will leave out of the map or only come close to, shown before exporting.
 export function exportNotes(map: MapDocument, settings: ExportSettings): string[] {
+  // Players at a table read the walls off the art, so a print misses nothing the sight lines held.
+  if (settings.format === "pdf") return [];
   if (settings.format !== "uvtt") {
     const sight = map.walls.length + map.doors.length + structureSight(map).edges.length;
     const notes = sight > 0 ? ["Walls and doors are left out of an image. UniversalVTT keeps them."] : [];

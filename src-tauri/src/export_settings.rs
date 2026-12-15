@@ -6,6 +6,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::print::Paper;
+
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ExportFormat {
@@ -14,6 +16,7 @@ pub enum ExportFormat {
     Webp,
     Uvtt,
     Webm,
+    Pdf,
 }
 
 // The export dialog's choices, as last used.
@@ -34,6 +37,15 @@ pub struct ExportSettings {
     loop_seconds: u32,
     #[serde(default = "default_fps")]
     fps: u32,
+    // Print only. Settings saved before printing existed start from the dialog's defaults.
+    #[serde(default)]
+    paper: Paper,
+    #[serde(default)]
+    landscape: bool,
+    #[serde(default = "default_overlap_mm")]
+    overlap_mm: f64,
+    #[serde(default)]
+    ink_saver: bool,
 }
 
 const fn default_loop_seconds() -> u32 {
@@ -42,6 +54,10 @@ const fn default_loop_seconds() -> u32 {
 
 const fn default_fps() -> u32 {
     24
+}
+
+const fn default_overlap_mm() -> f64 {
+    5.0
 }
 
 // Kept for the app rather than a map, since a tabletop wants the same kind of export from every map.
@@ -99,6 +115,10 @@ mod tests {
             loop_seconds: 6,
             fps: 30,
             gm_only_layers: true,
+            paper: Paper::A4,
+            landscape: true,
+            overlap_mm: 8.0,
+            ink_saver: true,
         };
         LastExport::load(path.clone()).replace(settings).unwrap();
 
@@ -107,6 +127,8 @@ mod tests {
         assert_eq!(loaded.pixels_per_square, 100);
         assert!(!loaded.bake_lighting);
         assert!(loaded.gm_only_layers);
+        assert!(matches!(loaded.paper, Paper::A4));
+        assert!(loaded.landscape && loaded.ink_saver);
     }
 
     #[test]
@@ -152,5 +174,16 @@ mod tests {
         let settings: ExportSettings = serde_json::from_str(json).unwrap();
 
         assert!(!settings.gm_only_layers);
+    }
+
+    #[test]
+    fn settings_saved_before_printing_get_its_defaults() {
+        let json = r#"{"format":"png","pixelsPerSquare":140,"quality":90,"grid":false,"bakeLighting":true,"includeLights":true}"#;
+
+        let settings: ExportSettings = serde_json::from_str(json).unwrap();
+
+        assert!(matches!(settings.paper, Paper::Letter));
+        assert_eq!(settings.overlap_mm, 5.0);
+        assert!(!settings.landscape && !settings.ink_saver);
     }
 }

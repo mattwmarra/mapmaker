@@ -4,9 +4,10 @@ import type { LoopMoment } from "$lib/lighting/animation";
 import { blockingStamps, loadOutlines } from "$lib/lighting/outlines";
 import { isSeen, pathSolids } from "$lib/lighting/seen";
 import type { MapDocument } from "$lib/map/document";
+import type { Paper } from "$lib/print/printMap";
 import { universalVtt } from "./universalVtt";
 
-export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt" | "webm";
+export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt" | "webm" | "pdf";
 
 export interface ExportSettings {
   format: ExportFormat;
@@ -24,6 +25,11 @@ export interface ExportSettings {
   fps: number;
   // Left out unless asked for, since GM-only layers hold notes for the game master rather than the players.
   gmOnlyLayers: boolean;
+  // Print only.
+  paper: Paper;
+  landscape: boolean;
+  overlapMm: number;
+  inkSaver: boolean;
 }
 
 // Tabletops expect 70 to 140 pixels per square, and WEBP comes out smaller than PNG without losing anything.
@@ -38,6 +44,10 @@ export function defaultExportSettings(): ExportSettings {
     loopSeconds: 4,
     fps: 24,
     gmOnlyLayers: false,
+    paper: "letter",
+    landscape: false,
+    overlapMm: 5,
+    inkSaver: false,
   };
 }
 
@@ -52,6 +62,7 @@ export type RenderTile = (
   withGrid: boolean,
   withLighting: boolean,
   withGmOnly: boolean,
+  inkSaver: boolean,
   moment?: LoopMoment,
 ) => Promise<{ pixels: Uint8Array; width: number }>;
 
@@ -92,7 +103,7 @@ export async function exportMap(
   const tiles = imageTiles(width, height);
   await invoke("begin_export", { width, height });
   for (const [index, tile] of tiles.entries()) {
-    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.gmOnlyLayers));
+    await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.gmOnlyLayers, false));
     onprogress(index + 1, tiles.length);
   }
   if (settings.format === "uvtt") {
