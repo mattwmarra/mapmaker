@@ -20,6 +20,7 @@ import { defaultScatter } from "$lib/scatter/scatter";
 import { Orientation } from "$lib/stamps/orientation";
 import { stampActions } from "$lib/stamps/stampActions";
 import { structureActions } from "$lib/structures/structureActions";
+import { swapActions } from "$lib/swap/swapActions";
 import { ModeSwitch } from "$lib/ui/modeSwitch.svelte";
 import { modeActions } from "$lib/ui/modes";
 import { clashes, effectiveKeys } from "./keymap";
@@ -58,6 +59,7 @@ function registeredActions(): Action[] {
       cursor: () => null,
     }),
     ...stampActions(new Orientation()),
+    ...swapActions({ editor, selection: new Selection(), layer: () => null, picked: () => null }),
     ...lightActions(light, nothing, writable(false)),
     ...viewActions(nothing, nothing, nothing),
   ];

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import type { Pick } from "$lib/assets/pick";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import { loadOutlines } from "$lib/lighting/outlines";
   import { addWalls, updateStamps, type StampProps } from "$lib/map/commands";
   import type { Editor } from "$lib/map/editor";
+  import { onStampLayers } from "$lib/stamps/stampLayers";
+  import { swapArt } from "$lib/swap/swap";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { outlineWalls } from "$lib/walls/walls";
   import { selectedStamps, type Selection } from "./selection";
@@ -11,17 +14,19 @@
   interface Props {
     editor: Editor;
     selection: Selection;
-    layerId: string;
+    // The art Swap puts in place of the selected stamps'.
+    picked: Pick | null;
   }
 
-  let { editor, selection, layerId }: Props = $props();
+  let { editor, selection, picked }: Props = $props();
 
   // With several stamps selected the fields show the first one; changing a field sets it on all of them.
-  const stamps = $derived(selectedStamps($editor.map, layerId, $selection.ids));
+  const stamps = $derived(selectedStamps($editor.map, $selection.ids));
   const first = $derived(stamps[0]);
 
   function changesFor(change: Partial<StampProps>) {
-    return updateStamps(layerId, new Map(stamps.map((s) => [s.id, change])));
+    const changes = new Map(stamps.map((s) => [s.id, change]));
+    return onStampLayers((layerId) => updateStamps(layerId, changes));
   }
 
   function preview(change: Partial<StampProps>) {
@@ -31,6 +36,11 @@
   function commit(change: Partial<StampProps>) {
     editor.preview(changesFor(change));
     editor.commitPreview();
+  }
+
+  function flip() {
+    const flipped = mirrored(stamps);
+    editor.run(onStampLayers((layerId) => updateStamps(layerId, flipped)));
   }
 
   async function traceSightWalls() {
@@ -84,8 +94,16 @@
       />
     </div>
     <div class="row">
-      <button class="wide" onclick={() => editor.run(updateStamps(layerId, mirrored(stamps)))} title={hotkeys.title("Flip horizontally", "selection.flip")}>
-        Flip
+      <button class="wide" onclick={flip} title={hotkeys.title("Flip horizontally", "selection.flip")}>Flip</button>
+      <button
+        class="wide"
+        onclick={() => picked && swapArt(editor, [...$selection.ids], picked)}
+        disabled={!picked}
+        title={picked
+          ? hotkeys.title("Replace the art with the asset or group picked in the browser", "selection.swapArt")
+          : "Pick an asset or group in the browser to swap in"}
+      >
+        Swap art
       </button>
     </div>
     <label class="row" title="Casts a shadow from local lights, from the outline of the image">

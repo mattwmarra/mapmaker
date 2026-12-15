@@ -66,6 +66,7 @@
   import { StructureMode, type StructureTool } from "$lib/structures/structureMode.svelte";
   import { structureActions } from "$lib/structures/structureActions";
   import { pickedFrom } from "$lib/structures/structureSelection";
+  import { swapActions } from "$lib/swap/swapActions";
   import type { MenuEntry } from "$lib/ui/menu";
   import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
@@ -242,6 +243,7 @@
         cursor: () => mapCanvas?.cursor() ?? null,
       }),
       ...stampActions(orientation),
+      ...swapActions({ editor, selection, layer: () => editable, picked: () => usablePick }),
       ...lightActions(() => selectedLight ?? lightSettings, changeLight, visionHeld),
     ]);
   });
@@ -302,11 +304,13 @@
     tool?.up();
   }
 
-  // Picking also moves off a layer stamps can't go on, such as the lighting layer a saved map opens on.
+  // Picking also moves off a layer stamps can't go on, such as the lighting layer a saved map opens on. With stamps
+  // selected in Edit mode the pick is art to swap in, so it stays.
   function pick(next: Pick) {
     picked = next;
     const { mode } = modeSwitch;
-    modeSwitch.choose(mode === "place" || mode === "scatter" ? mode : "place");
+    const swapping = mode === "edit" && layerKind === "stamps" && selection.ids.size > 0;
+    modeSwitch.choose(mode === "place" || mode === "scatter" || swapping ? mode : "place");
   }
 
   // Paint mode paints crisp on a texture layer, soft on a paint layer and water on a water layer, Structure mode's tools
@@ -501,7 +505,7 @@
       {#if editing && layerId && layerUsable && layerKind === "paint"}
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "stamps"}
-        <SelectionPanel {editor} {selection} {layerId} />
+        <SelectionPanel {editor} {selection} picked={usablePick} />
       {:else if editing && layerId && layerUsable && layerKind === "labels"}
         <LabelPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "paths"}
