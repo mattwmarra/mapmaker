@@ -1,5 +1,6 @@
 <script lang="ts">
   import { floorDrawings } from "$lib/floors/floorTool";
+  import TerrainSelect from "$lib/traits/TerrainSelect.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { waterPresets, type WaterSettings } from "./waterTool";
 
@@ -60,6 +61,11 @@
     >
       Ripples
     </button>
+    <TerrainSelect
+      terrain={settings.terrain}
+      onchange={(terrain) => (settings.terrain = terrain)}
+      title="What new water means in a fight"
+    />
   {/if}
 </div>
 

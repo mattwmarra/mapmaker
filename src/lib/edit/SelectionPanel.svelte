@@ -6,6 +6,7 @@
   import type { Editor } from "$lib/map/editor";
   import { onStampLayers } from "$lib/stamps/stampLayers";
   import { swapArt } from "$lib/swap/swap";
+  import StampTraits from "$lib/traits/StampTraits.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import { outlineWalls } from "$lib/walls/walls";
   import { selectedStamps, type Selection } from "./selection";
@@ -124,6 +125,7 @@
         Trace sight wall
       </button>
     </div>
+    <StampTraits {editor} {stamps} />
   </section>
 {/if}
 

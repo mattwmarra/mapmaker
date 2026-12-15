@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
+  import { editTraits } from "$lib/traits/editingTraits.svelte";
+  import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
@@ -50,6 +52,7 @@
   let query = $state("");
   let error = $state("");
   let anchor: string | null = null;
+  let assetMenu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
   // Each kind of art keeps its own folder and search: one tab's folders are missing from another, and a search for
   // barrels finds no textures.
   const browsed: Partial<Record<AssetKind, { folder: string; query: string }>> = {};
@@ -149,7 +152,21 @@
       checked: current === kind,
       action: () => treatFolderAs(f, kind),
     }));
-    return [{ label: "Treat Folder As", disabled: true, action: () => {} }, ...choices];
+    const traits = {
+      label: "Set Traits…",
+      action: () => editTraits(f || sourceName(sourcePath), filterAssets(listed, f, "").map((a) => a.path)),
+    };
+    // A pack sorts its own images by kind.
+    if (isPack(sourcePath)) return [traits];
+    return [traits, "separator", { label: "Treat Folder As", disabled: true, action: () => {} }, ...choices];
+  }
+
+  // Right-clicking a selected asset acts on the whole selection, the way a file manager does.
+  function openAssetMenu(asset: LibraryAsset, event: MouseEvent) {
+    const paths = selectedPaths.has(asset.path) ? [...selectedPaths] : [asset.path];
+    const title = paths.length === 1 ? asset.name : `${paths.length} assets`;
+    const entries = [{ label: "Set Traits…", action: () => editTraits(title, paths) }];
+    assetMenu = { x: event.clientX, y: event.clientY, entries };
   }
 
   // Images are sorted by kind while scanning, so the source is scanned again to take the new kind in.
@@ -206,7 +223,7 @@
         total={listed.length}
         rootName={sourceName(source.path)}
         bind:folder
-        menu={isPack(source.path) ? null : folderMenu}
+        menu={folderMenu}
       />
     {/key}
     <div class="row">
@@ -237,9 +254,14 @@
       onselect={pick}
       {group}
       ontogglemember={(asset) => ontogglemember(asset.path)}
+      onmenu={openAssetMenu}
     />
   {/if}
 </aside>
+
+{#if assetMenu}
+  <ContextMenu {...assetMenu} onclose={() => (assetMenu = null)} />
+{/if}
 
 <style>
   .kinds {

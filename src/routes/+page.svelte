@@ -71,6 +71,7 @@
   import { structureActions } from "$lib/structures/structureActions";
   import { pickedFrom } from "$lib/structures/structureSelection";
   import { swapActions } from "$lib/swap/swapActions";
+  import TraitsDialog from "$lib/traits/TraitsDialog.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
@@ -563,6 +564,7 @@
 {/if}
 
 <Palette {editor} {scopes} onlayer={activateLayer} onpick={pick} />
+<TraitsDialog {editor} />
 
 {#if creatingMap}
   <NewMapDialog oncreate={createNewMap} oncancel={() => (creatingMap = false)} />

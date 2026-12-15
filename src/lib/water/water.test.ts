@@ -3,8 +3,8 @@ import type { WaterLook } from "$lib/map/document";
 import { rectangleShape, shapeBounds } from "$lib/shapes/shapes";
 import { eraseWater, paintWater } from "./water";
 
-const pond: WaterLook = { deep: "#1d4a52", shallow: "#5b9a8b", shore: 100, foam: true, ripples: true };
-const lava: WaterLook = { deep: "#ff8a1f", shallow: "#4a1406", shore: 100, foam: false, ripples: true };
+const pond: WaterLook = { deep: "#1d4a52", shallow: "#5b9a8b", shore: 100, foam: true, ripples: true, terrain: "difficult" };
+const lava: WaterLook = { deep: "#ff8a1f", shallow: "#4a1406", shore: 100, foam: false, ripples: true, terrain: "hazard" };
 
 const square = (x: number, y: number, size: number) => rectangleShape({ x, y }, { x: x + size, y: y + size });
 

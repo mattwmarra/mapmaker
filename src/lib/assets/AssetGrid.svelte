@@ -8,9 +8,10 @@
     onselect: (asset: LibraryAsset, event: MouseEvent) => void;
     group: GroupMarks | null;
     ontogglemember: (asset: LibraryAsset) => void;
+    onmenu?: (asset: LibraryAsset, event: MouseEvent) => void;
   }
 
-  let { assets, selectedPaths, onselect, group, ontogglemember }: Props = $props();
+  let { assets, selectedPaths, onselect, group, ontogglemember, onmenu }: Props = $props();
 
   const cell = 84;
   let width = $state(0);
@@ -39,6 +40,7 @@
           class:selected={selectedPaths.has(asset.path)}
           title={asset.name}
           onclick={(event) => onselect(asset, event)}
+          oncontextmenu={(event) => onmenu?.(asset, event)}
         >
           <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
         </button>

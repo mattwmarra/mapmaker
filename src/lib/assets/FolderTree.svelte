@@ -10,8 +10,8 @@
     total: number;
     rootName: string;
     folder: string;
-    // What right-clicking a folder offers, if anything; "" is the root.
-    menu: ((folder: string) => MenuEntry[]) | null;
+    // What right-clicking a folder offers; "" is the root.
+    menu: (folder: string) => MenuEntry[];
   }
 
   let { folders, counts, total, rootName, folder = $bindable(), menu }: Props = $props();
@@ -27,7 +27,7 @@
   }
 
   function openMenu(event: MouseEvent, f: string) {
-    if (menu) folderMenu = { x: event.clientX, y: event.clientY, entries: menu(f) };
+    folderMenu = { x: event.clientX, y: event.clientY, entries: menu(f) };
   }
 </script>
 

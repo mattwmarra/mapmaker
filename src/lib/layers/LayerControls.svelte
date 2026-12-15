@@ -3,6 +3,7 @@
   import { setAmbient, updateDropShadow, updateLayer, type LayerProps } from "$lib/map/commands";
   import type { BlendMode, DropShadow, Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
+  import LayerTerrain from "$lib/traits/LayerTerrain.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
 
   interface Props {
@@ -120,6 +121,10 @@
       />
     </div>
   {/if}
+{/if}
+
+{#if active?.kind === "paint" || active?.kind === "paths" || active?.kind === "water"}
+  <LayerTerrain {editor} layer={active} />
 {/if}
 
 {#if active?.kind === "labels"}
