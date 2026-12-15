@@ -282,6 +282,18 @@ export interface Grid {
   opacity: number;
 }
 
+// One version of the map, such as by night or with the vault open. Variants share the map's walls, rooms and stamps,
+// so one only holds what shows, by id: whether each layer is visible, each light on and each door open, and each
+// lighting layer's ambient color and darkness, which is the layer's opacity.
+export interface Variant {
+  id: string;
+  name: string;
+  layers: Record<string, boolean>;
+  lights: Record<string, boolean>;
+  lighting: Record<string, { ambient: string; opacity: number }>;
+  doors: Record<string, boolean>;
+}
+
 // Size is in pixels, so changing cellSize later re-grids the map without moving anything on it.
 export interface MapDocument {
   version: 1;
@@ -295,6 +307,9 @@ export interface MapDocument {
   walls: Wall[];
   doors: Door[];
   trace: Trace | null;
+  // The first is the base map. The map shows one variant at a time, and edits made to what shows belong to it.
+  variants: Variant[];
+  shownVariant: string;
 }
 
 export function defaultGrid(): Grid {
@@ -303,6 +318,10 @@ export function defaultGrid(): Grid {
 
 export function newId() {
   return crypto.randomUUID();
+}
+
+export function createVariant(name: string): Variant {
+  return { id: newId(), name, layers: {}, lights: {}, lighting: {}, doors: {} };
 }
 
 // Light from the top left, casting a shadow about as long and as soft as hand-drawn battlemaps fake.
@@ -383,6 +402,7 @@ export function createLabelLayer(name: string): LabelLayer {
 }
 
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
+  const base = createVariant("Base");
   return {
     version: 1,
     name,
@@ -395,6 +415,8 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     walls: [],
     doors: [],
     trace: null,
+    variants: [base],
+    shownVariant: base.id,
   };
 }
 
@@ -521,5 +543,8 @@ export function parseMap(json: string): MapDocument {
   }
   // And maps from before trace images.
   map.trace ??= null;
+  // And maps from before variants show their base map.
+  map.variants ??= [createVariant("Base")];
+  map.shownVariant ??= map.variants[0].id;
   return map;
 }
