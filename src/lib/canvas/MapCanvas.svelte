@@ -10,6 +10,7 @@
   import { createAlignTool, createMatchGridTool } from "$lib/trace/traceTool";
   import { traceStatus } from "$lib/trace/traceStatus.svelte";
   import { TraceView } from "$lib/trace/traceView";
+  import { terrainOverlay, TerrainView } from "$lib/traits/terrainView.svelte";
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { drawSightLines, sightLines } from "$lib/walls/sightLines.svelte";
@@ -58,6 +59,7 @@
   const world = new Container();
   const grid = new GridOverlay();
   const walls = new Graphics();
+  const terrain = new TerrainView();
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
@@ -78,6 +80,13 @@
   $effect(() => {
     walls.visible = sightLines.shown;
     if (ready) app.render();
+  });
+
+  // The overlay is only kept up to date while it shows, so turning it on draws it afresh.
+  $effect(() => {
+    terrain.graphics.visible = terrainOverlay.shown;
+    if (ready && terrainOverlay.shown) terrain.draw(editor.map).then(() => app.render());
+    else if (ready) app.render();
   });
 
   // Frames are otherwise drawn only on request, so the animation asks for every one while it plays.
@@ -130,6 +139,7 @@
     world.scale.set(1);
     overlay.visible = false;
     walls.visible = false;
+    terrain.graphics.visible = false;
     trace.sprite.visible = false;
     grid.mesh.visible = withGrid && gridShown;
     scene.showLighting(withLighting);
@@ -143,6 +153,7 @@
     world.scale.set(zoom);
     overlay.visible = true;
     walls.visible = sightLines.shown;
+    terrain.graphics.visible = terrainOverlay.shown;
     grid.mesh.visible = gridShown;
     trace.sprite.visible = traceShown;
     scene.showLighting(true);
@@ -218,6 +229,7 @@
       scene.sync(map);
       grid.update(map);
       drawSightLines(walls, map);
+      if (terrainOverlay.shown) terrain.draw(map).then(requestFrame);
       scheduleThumbnails();
       requestFrame();
       // A different map object means a file was opened, so frame the new map.
@@ -306,7 +318,7 @@
         app.destroy();
         return;
       }
-      world.addChild(background, trace.sprite, scene.root, grid.mesh, walls, overlay);
+      world.addChild(background, trace.sprite, scene.root, grid.mesh, terrain.graphics, walls, overlay);
       app.stage.addChild(world);
       scene.onTextureLoad = () => {
         scheduleThumbnails();

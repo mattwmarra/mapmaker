@@ -10,7 +10,7 @@
     total: number;
     rootName: string;
     folder: string;
-    // What right-clicking a folder offers, if anything; "" is the root.
+    // What right-clicking a folder offers; "" is the root.
     menu: (folder: string) => MenuEntry[];
   }
 

@@ -3,6 +3,7 @@
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Editor } from "$lib/map/editor";
   import TraceMenu from "$lib/trace/TraceMenu.svelte";
+  import { terrainOverlay } from "$lib/traits/terrainView.svelte";
   import { sightLines } from "$lib/walls/sightLines.svelte";
   import ModeBar from "./ModeBar.svelte";
   import type { Mode } from "./modes";
@@ -50,6 +51,17 @@
     <svg viewBox="0 0 16 16">
       <path d="M6 3H2.5v10h11V3H10" />
       <path d="M6 3 8.5 1" />
+    </svg>
+  </button>
+  <button
+    class="toggle"
+    class:on={terrainOverlay.shown}
+    onclick={() => (terrainOverlay.shown = !terrainOverlay.shown)}
+    title="Show terrain: red blocks movement, blue is difficult and orange a hazard. A pie in the corner marks cover"
+    aria-pressed={terrainOverlay.shown}
+  >
+    <svg viewBox="0 0 16 16">
+      <path d="M2 13 6 5l3 5 2-3 3 6z" />
     </svg>
   </button>
   <TraceMenu {editor} />
