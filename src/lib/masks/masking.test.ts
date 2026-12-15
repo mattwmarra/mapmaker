@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createMap, createPaintLayer, parseMap } from "$lib/map/document";
+import { createMap, createPaintLayer } from "$lib/map/document";
+import { parseMap } from "$lib/map/parseMap";
 import { Editor } from "$lib/map/editor";
 import { rectangleShape } from "$lib/shapes/shapes";
 import { createMask, invertedMask, maskStroke } from "./mask";

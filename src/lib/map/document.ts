@@ -364,102 +364,48 @@ export function defaultDropShadow(cellSize: number): DropShadow {
   return { on: false, angle: 45, distance: Math.round(cellSize / 16), softness: Math.round(cellSize / 10), opacity: 0.5 };
 }
 
+// What every kind of layer starts with: shown whole, at full strength, blending normally.
+function layerBase(name: string): LayerBase {
+  return { id: newId(), name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null };
+}
+
 export function createStampLayer(name: string, cellSize: number): StampLayer {
-  return {
-    id: newId(),
-    kind: "stamps",
-    name,
-    blendMode: "normal",
-    opacity: 1,
-    visible: true,
-    locked: false,
-    mask: null,
-    stamps: [],
-    dropShadow: defaultDropShadow(cellSize),
-  };
+  return { ...layerBase(name), kind: "stamps", stamps: [], dropShadow: defaultDropShadow(cellSize) };
 }
 
 export function createLightingLayer(name: string): LightingLayer {
   return {
-    id: newId(),
+    ...layerBase(name),
     kind: "lighting",
-    name,
     // Overlay on mid grey leaves the map exactly as drawn, so lights only brighten and shadows only darken, with no tint.
     blendMode: "overlay",
-    opacity: 1,
-    visible: true,
-    locked: false,
-    mask: null,
     ambient: "#808080",
     lights: [],
   };
 }
 
 export function createFloorLayer(name: string): FloorLayer {
-  return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null, areas: [] };
+  return { ...layerBase(name), kind: "floor", areas: [] };
 }
 
 export function createPaintLayer(name: string): PaintLayer {
-  return {
-    id: newId(),
-    kind: "paint",
-    name,
-    blendMode: "normal",
-    opacity: 1,
-    visible: true,
-    locked: false,
-    mask: null,
-    marks: [],
-    terrain: null,
-  };
+  return { ...layerBase(name), kind: "paint", marks: [], terrain: null };
 }
 
 export function createPathLayer(name: string): PathLayer {
-  return {
-    id: newId(),
-    kind: "paths",
-    name,
-    blendMode: "normal",
-    opacity: 1,
-    visible: true,
-    locked: false,
-    mask: null,
-    paths: [],
-    terrain: null,
-  };
+  return { ...layerBase(name), kind: "paths", paths: [], terrain: null };
 }
 
 export function createWaterLayer(name: string): WaterLayer {
-  return { id: newId(), kind: "water", name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null, bodies: [] };
+  return { ...layerBase(name), kind: "water", bodies: [] };
 }
 
 export function createStructureLayer(name: string): StructureLayer {
-  return {
-    id: newId(),
-    kind: "structure",
-    name,
-    blendMode: "normal",
-    opacity: 1,
-    visible: true,
-    locked: false,
-    mask: null,
-    structures: [],
-  };
+  return { ...layerBase(name), kind: "structure", structures: [] };
 }
 
 export function createLabelLayer(name: string): LabelLayer {
-  return {
-    id: newId(),
-    kind: "labels",
-    name,
-    blendMode: "normal",
-    opacity: 1,
-    visible: true,
-    locked: false,
-    mask: null,
-    gmOnly: false,
-    labels: [],
-  };
+  return { ...layerBase(name), kind: "labels", gmOnly: false, labels: [] };
 }
 
 export function createMap(name: string, widthCells: number, heightCells: number, cellSize = 256): MapDocument {
@@ -482,53 +428,21 @@ export function createMap(name: string, widthCells: number, heightCells: number,
   };
 }
 
-export function stampLayer(map: MapDocument, id: string) {
+// Throws, since tools and commands only ever ask for a layer by an id they were handed for that kind.
+function layerOf<K extends Layer["kind"]>(map: MapDocument, id: string, kind: K) {
   const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "stamps") throw new Error(`No stamp layer with id ${id}`);
-  return layer;
+  if (layer?.kind !== kind) throw new Error(`No ${kind} layer with id ${id}`);
+  return layer as Extract<Layer, { kind: K }>;
 }
 
-export function lightingLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "lighting") throw new Error(`No lighting layer with id ${id}`);
-  return layer;
-}
-
-export function floorLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "floor") throw new Error(`No floor layer with id ${id}`);
-  return layer;
-}
-
-export function paintLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "paint") throw new Error(`No paint layer with id ${id}`);
-  return layer;
-}
-
-export function pathLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "paths") throw new Error(`No path layer with id ${id}`);
-  return layer;
-}
-
-export function waterLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "water") throw new Error(`No water layer with id ${id}`);
-  return layer;
-}
-
-export function structureLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "structure") throw new Error(`No structure layer with id ${id}`);
-  return layer;
-}
-
-export function labelLayer(map: MapDocument, id: string) {
-  const layer = map.layers.find((l) => l.id === id);
-  if (layer?.kind !== "labels") throw new Error(`No label layer with id ${id}`);
-  return layer;
-}
+export const stampLayer = (map: MapDocument, id: string) => layerOf(map, id, "stamps");
+export const lightingLayer = (map: MapDocument, id: string) => layerOf(map, id, "lighting");
+export const floorLayer = (map: MapDocument, id: string) => layerOf(map, id, "floor");
+export const paintLayer = (map: MapDocument, id: string) => layerOf(map, id, "paint");
+export const pathLayer = (map: MapDocument, id: string) => layerOf(map, id, "paths");
+export const waterLayer = (map: MapDocument, id: string) => layerOf(map, id, "water");
+export const structureLayer = (map: MapDocument, id: string) => layerOf(map, id, "structure");
+export const labelLayer = (map: MapDocument, id: string) => layerOf(map, id, "labels");
 
 function layerAssets(layer: Layer): string[] {
   switch (layer.kind) {
@@ -554,75 +468,4 @@ function layerAssets(layer: Layer): string[] {
 export function usedAssets(map: MapDocument) {
   return [...new Set(map.layers.flatMap(layerAssets))];
 }
-
-// The deep color of the water tool's Lava preset.
-const LAVA_DEEP = "#ff8a1f";
-
-export function parseMap(json: string): MapDocument {
-  const map = JSON.parse(json);
-  if (map.version !== 1) throw new Error(`Unsupported map version: ${map.version}`);
-  // Maps saved before grid settings existed open with the defaults.
-  map.grid ??= defaultGrid();
-  // Maps saved before lighting layers existed hold only stamp layers.
-  for (const layer of map.layers) layer.kind ??= "stamps";
-  // And before walls and doors.
-  map.walls ??= [];
-  map.doors ??= [];
-  // Lights from before walls could block them keep lighting everything they reach.
-  for (const layer of map.layers) if (layer.kind === "lighting") for (const light of layer.lights) light.global ??= true;
-  // And lights from before flicker and pulse hold steady, and ones from before they could be turned off are on.
-  for (const layer of map.layers) {
-    if (layer.kind !== "lighting") continue;
-    for (const light of layer.lights) {
-      light.flicker ??= 0;
-      light.pulse ??= 0;
-      // And lights from before stamps carried them stand on their own.
-      light.stamp ??= null;
-      light.on ??= true;
-      light.points ??= [];
-    }
-  }
-  for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
-  // Layers from before masks show whole.
-  for (const layer of map.layers) layer.mask ??= null;
-  // Stamps from before they could block light let it through.
-  for (const layer of map.layers) if (layer.kind === "stamps") for (const stamp of layer.stamps) stamp.blocksLight ??= false;
-  // Layers from before drop shadows open with theirs off, and their stamps cast one once it is turned on.
-  for (const layer of map.layers) {
-    if (layer.kind !== "stamps") continue;
-    layer.dropShadow ??= defaultDropShadow(map.cellSize);
-    for (const stamp of layer.stamps) stamp.dropShadow ??= true;
-  }
-  // And structures from before windows, and rooms from before entrances.
-  for (const layer of map.layers) {
-    if (layer.kind !== "structure") continue;
-    for (const structure of layer.structures) {
-      structure.window ??= null;
-      structure.windows ??= [];
-      for (const room of structure.rooms) room.entrance ??= false;
-    }
-  }
-  // Paths from before they could block light let it through.
-  for (const layer of map.layers)
-    if (layer.kind === "paths")
-      for (const path of layer.paths) path.blocksLight ??= false;
-  // Doors from before secret and locked doors are neither.
-  const inStructures = (l: Layer) => (l.kind === "structure" ? l.structures.flatMap((s) => s.doors) : []);
-  for (const door of [...map.doors, ...map.layers.flatMap(inStructures)]) {
-    door.secret ??= false;
-    door.locked ??= false;
-  }
-  // And maps from before trace images.
-  map.trace ??= null;
-  // And before traits. Water from then is difficult to wade through, except lava, told apart by its glowing middle.
-  map.traits ??= {};
-  for (const layer of map.layers) {
-    if (layer.kind === "paint" || layer.kind === "paths") layer.terrain ??= null;
-    if (layer.kind !== "water") continue;
-    for (const body of layer.bodies) body.terrain ??= body.deep === LAVA_DEEP ? "hazard" : "difficult";
-  }
-  // And maps from before variants show their base map.
-  map.variants ??= [createVariant("Base")];
-  map.shownVariant ??= map.variants[0].id;
-  return map;
-}
+
