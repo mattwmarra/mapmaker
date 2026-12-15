@@ -10,9 +10,10 @@ export const visibleLighting = (map: MapDocument) =>
   map.layers.filter((l): l is LightingLayer => l.kind === "lighting" && l.visible);
 
 // UniversalVTT lights are all round, so a cone shines all around its origin and a line becomes a row of lights along
-// its length, one per width. A gradient lights the whole map and a shadow darkens it, which no round light can do.
+// its length, one per width. A gradient lights the whole map, an edge one side of a drawn line, and a shadow darkens
+// it, which no round light can do.
 export function roundLights(light: Light): { at: Point; reach: number }[] {
-  if (light.shadow || light.shape === "gradient") return [];
+  if (light.shadow || light.shape === "gradient" || light.shape === "edge") return [];
   return light.shape === "line" ? lightsAlong(light) : [{ at: lightStart(light), reach: lightReach(light) }];
 }
 

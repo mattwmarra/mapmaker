@@ -165,6 +165,20 @@
       />
       <span class="unit">sq</span>
     </div>
+  {:else if light.shape === "edge"}
+    <div class="field" title="How far it casts from the edge's line">
+      <span>Length</span>
+      <NumberField
+        value={light.width / cellSize}
+        min={0.25}
+        max={32}
+        step={0.25}
+        logarithmic
+        oninput={(v) => onchange({ width: v * cellSize }, false)}
+        onchange={(v) => onchange({ width: v * cellSize }, true)}
+      />
+      <span class="unit">sq</span>
+    </div>
   {/if}
 </div>
 

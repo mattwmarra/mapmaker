@@ -6,6 +6,7 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
+import { edgeAimedAt, edgeHandle, edgeLight, edgeLine, edgeSweep } from "./edge";
 import { createLight, lightAt as lightUnder, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
 import { visionCheck, visionHeld, VisionView } from "./vision.svelte";
 
@@ -15,12 +16,15 @@ const HANDLE_SIZE = 8;
 export const HANDLE_REACH = 10;
 // A press that moves less than this, in screen pixels, places a light of the default size.
 const CLICK_SLOP = 6;
+// Screen pixels between the points kept from a traced edge.
+const TRACE_STEP = 6;
 const DEFAULT_REACH_SQUARES = 3;
 
-type Handle = "start" | "end" | "width" | "spread";
+type Handle = "start" | "end" | "width" | "spread" | "cast";
 
 type Gesture =
   | { kind: "create"; from: Point; light: Light }
+  | { kind: "trace"; id: string; line: Point[] }
   | { kind: "handle"; handle: Handle; original: Light }
   | { kind: "move"; from: Point; original: Light };
 
@@ -31,8 +35,10 @@ const along = (from: Point, angle: number, length: number) => ({
   y: from.y + Math.sin(angle) * length,
 });
 
-// Knobs for the settings a shape has beyond its two points: a line's width and a cone's spread.
+// Knobs for the settings a shape has beyond its two points: a line's width, a cone's spread, and the way and length an
+// edge casts.
 function extraHandle(light: Light): { handle: Handle; at: Point } | null {
+  if (light.shape === "edge") return { handle: "cast", at: edgeHandle(light) };
   if (light.shape === "line") {
     const middle = { x: (light.x1 + light.x2) / 2, y: (light.y1 + light.y2) / 2 };
     return { handle: "width", at: along(middle, direction(light) - Math.PI / 2, light.width) };
@@ -66,6 +72,13 @@ function outline(g: Graphics, light: Light) {
         .closePath();
       break;
     }
+    case "edge": {
+      const line = edgeLine(light);
+      const sweep = edgeSweep(light);
+      const far = line.map((p) => ({ x: p.x + sweep.x, y: p.y + sweep.y }));
+      g.poly([...line, ...far.reverse()].flatMap((p) => [p.x, p.y]));
+      break;
+    }
     case "gradient":
       g.moveTo(start.x, start.y).lineTo(end.x, end.y);
       for (const at of [start, end]) {
@@ -95,6 +108,8 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     const reach = HANDLE_REACH * px();
     const extra = extraHandle(light);
     if (extra && distance(point, extra.at) <= reach) return extra.handle;
+    // An edge's start and end only place its line and its way, which the edge's own knob and a move cover.
+    if (light.shape === "edge") return null;
     if (distance(point, lightEnd(light)) <= reach) return "end";
     if (distance(point, lightStart(light)) <= reach) return "start";
     return null;
@@ -119,7 +134,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     outline(outlines, light);
     outlines.stroke({ color: ACCENT, width: 1, pixelLine: true });
     const size = HANDLE_SIZE * px();
-    for (const at of [lightStart(light), lightEnd(light)]) {
+    for (const at of light.shape === "edge" ? [] : [lightStart(light), lightEnd(light)]) {
       outlines.rect(at.x - size / 2, at.y - size / 2, size, size);
     }
     outlines.fill(0xffffff).stroke({ color: ACCENT, width: 1, pixelLine: true });
@@ -140,6 +155,13 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
     return { ...light, x2: light.x1 + reach, y2: light.y1 };
   }
 
+  // An edge placed from the menu has no drag to trace, so it gets a straight line.
+  function placedLight(point: Point): Light {
+    const reach = DEFAULT_REACH_SQUARES * editor.map.cellSize;
+    if (settings.shape === "edge") return edgeLight(settings, [point, { x: point.x + reach, y: point.y }]);
+    return defaultLight(createLight(settings, point, point));
+  }
+
   function addLight(light: Light) {
     editor.run(addLights(layerId, [light]));
     selection.set([light.id]);
@@ -155,6 +177,8 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
         return previewChange(original.id, { x1: point.x, y1: point.y });
       case "end":
         return previewChange(original.id, { x2: point.x, y2: point.y });
+      case "cast":
+        return previewChange(original.id, edgeAimedAt(original, point));
       case "width": {
         const middle = { x: (original.x1 + original.x2) / 2, y: (original.y1 + original.y2) / 2 };
         return previewChange(original.id, { width: Math.max(distance(middle, point), px()) });
@@ -203,9 +227,12 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
         gesture = { kind: "move", from: point, original: { ...hit } };
         return;
       }
-      const created = createLight(settings, point, point);
       selection.set([]);
-      gesture = { kind: "create", from: point, light: created };
+      if (settings.shape === "edge") {
+        gesture = { kind: "trace", id: newId(), line: [point] };
+        return;
+      }
+      gesture = { kind: "create", from: point, light: createLight(settings, point, point) };
     },
     move(point, event) {
       pointer = point;
@@ -218,6 +245,12 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
         case "create":
           gesture.light = { ...gesture.light, x2: point.x, y2: point.y };
           editor.preview(addLights(layerId, [gesture.light]));
+          break;
+        case "trace":
+          // Points closer than this add nothing to the line's shape, only to what the shader has to check.
+          if (distance(point, gesture.line[gesture.line.length - 1]) < TRACE_STEP * px()) break;
+          gesture.line.push(point);
+          editor.preview(addLights(layerId, [{ ...edgeLight(settings, gesture.line), id: gesture.id }]));
           break;
         case "handle":
           dragHandle(gesture.handle, gesture.original, point);
@@ -243,6 +276,13 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
         selection.set([light.id]);
         return;
       }
+      if (finished?.kind === "trace") {
+        // A click without a drag draws no line.
+        if (finished.line.length < 2) return;
+        editor.commitPreview();
+        selection.set([finished.id]);
+        return;
+      }
       editor.commitPreview();
     },
     leave() {
@@ -254,7 +294,7 @@ export function createLightTool(editor: Editor, layerId: string, selection: Sele
       const hit = lightAt(point);
       if (!hit) {
         return [
-          { label: "Add Light Here", action: () => addLight(defaultLight(createLight(settings, point, point))) },
+          { label: "Add Light Here", action: () => addLight(placedLight(point)) },
           { label: "Deselect", shortcutId: "selection.escape", disabled: selection.ids.size === 0, action: () => selection.set([]) },
         ];
       }

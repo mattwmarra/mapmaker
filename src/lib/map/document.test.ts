@@ -92,17 +92,18 @@ describe("parseMap", () => {
     expect([parsed.walls[0].blocksLight, parsed.doors[0].blocksLight]).toEqual([true, true]);
   });
 
-  it("holds lights from before flicker and pulse steady, and turns them on", () => {
+  it("holds lights from before flicker and pulse steady, turns them on, and gives them no edge line", () => {
     const map = createMap("Crypt", 20, 15);
     const older: Partial<Light> = createLight(defaultLightSettings(), { x: 0, y: 0 }, { x: 100, y: 0 });
     delete older.flicker;
     delete older.pulse;
     delete older.on;
+    delete older.points;
     map.layers.push({ ...createLightingLayer("Lighting"), lights: [older as Light] });
 
     const light = (parseMap(JSON.stringify(map)).layers[1] as LightingLayer).lights[0];
 
-    expect([light.flicker, light.pulse, light.on]).toEqual([0, 0, true]);
+    expect([light.flicker, light.pulse, light.on, light.points]).toEqual([0, 0, true, []]);
   });
 
   it("makes doors from before secret and locked doors neither, in walls and in structures", () => {

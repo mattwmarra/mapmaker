@@ -4,10 +4,11 @@ import type { Rect } from "$lib/edit/box";
 import type { Light, LightShape } from "$lib/map/document";
 import type { Segment } from "$lib/walls/walls";
 import { blockersWithin, shadowEdges } from "./blockers";
+import { edgeSegments, edgeSweep } from "./edge";
 import { lightBounds } from "./light";
 
-const SHAPES: Record<LightShape, number> = { circle: 0, line: 1, cone: 2, gradient: 3 };
-// Blockers are packed one per texel, wrapping onto a new row after this many, to stay inside texture size limits.
+const SHAPES: Record<LightShape, number> = { circle: 0, line: 1, cone: 2, gradient: 3, edge: 4 };
+// Blockers, or an edge's drawn line, are packed one per texel, wrapping onto a new row after this many, to stay inside texture size limits.
 const BLOCKER_ROW = 1024;
 
 const vertex = `#version 300 es
@@ -37,6 +38,7 @@ uniform float uShape;
 uniform float uWidth;
 uniform float uSpread;
 uniform float uSoftness;
+uniform vec2 uSweep;
 uniform float uIntensity;
 uniform vec3 uLightColor;
 uniform float uBlockerCount;
@@ -76,6 +78,24 @@ bool blocked(vec2 source) {
   return false;
 }
 
+// How far along the sweep this pixel lies, from 0 at the edge's line to 1 at the far end, from the nearest stretch of
+// line behind it; above 1 where none is. The line's segments stand in the blocker texture.
+float swept() {
+  float nearest = 2.0;
+  int count = int(uBlockerCount);
+  for (int i = 0; i < count; i++) {
+    vec4 edge = texelFetch(uBlockers, ivec2(i % ${BLOCKER_ROW}, i / ${BLOCKER_ROW}), 0);
+    vec2 along = edge.zw - edge.xy;
+    float denominator = cross2(uSweep, along);
+    if (abs(denominator) < 0.000001) continue;
+    vec2 offset = vPosition - edge.xy;
+    float share = cross2(offset, along) / denominator;
+    float u = cross2(uSweep, offset) / denominator;
+    if (share >= 0.0 && share <= 1.0 && u >= 0.0 && u <= 1.0) nearest = min(nearest, share);
+  }
+  return nearest;
+}
+
 void main() {
   vec2 start = uEnds.xy;
   vec2 end = uEnds.zw;
@@ -91,14 +111,18 @@ void main() {
     float off = length(offset) < 0.001 ? 0.0 : acos(clamp(dot(normalize(offset), (end - start) / reach), -1.0, 1.0));
     float softEdge = min(halfSpread * (1.0 - uSoftness), halfSpread - 0.001);
     strength = fade(length(offset) / reach) * (1.0 - smoothstep(softEdge, halfSpread, off));
-  } else {
+  } else if (uShape < 3.5) {
     // Full strength up to the start, fading to nothing at the end.
     strength = 1.0 - smoothstep(0.0, 1.0, dot(offset, end - start) / (reach * reach));
+  } else {
+    float share = swept();
+    strength = share > 1.0 ? 0.0 : fade(share);
   }
   // A line light shines from its nearest point, so a wall beside it shades only what is behind the wall.
   vec2 along = end - start;
   vec2 source = uShape > 0.5 && uShape < 1.5 ? start + along * clamp(dot(offset, along) / max(dot(along, along), 0.0001), 0.0, 1.0) : start;
-  if (strength > 0.0 && blocked(source)) strength = 0.0;
+  // An edge's texture holds its own line rather than blockers, and nothing stops a cliff's shadow anyway.
+  if (uShape < 3.5 && strength > 0.0 && blocked(source)) strength = 0.0;
   float amount = strength * uIntensity;
   finalColor = vec4(uLightColor * amount, amount);
 }
@@ -144,6 +168,7 @@ export class LightMesh {
           uWidth: { value: 0, type: "f32" },
           uSpread: { value: 0, type: "f32" },
           uSoftness: { value: 0, type: "f32" },
+          uSweep: { value: new Float32Array(2), type: "vec2<f32>" },
           uIntensity: { value: 1, type: "f32" },
           uLightColor: { value: new Float32Array(3), type: "vec3<f32>" },
           uBlockerCount: { value: 0, type: "f32" },
@@ -169,6 +194,8 @@ export class LightMesh {
     uniforms.uWidth = light.width;
     uniforms.uSpread = (light.spread * Math.PI) / 180;
     uniforms.uSoftness = light.softness;
+    const sweep = light.shape === "edge" ? edgeSweep(light) : { x: 0, y: 0 };
+    uniforms.uSweep = new Float32Array([sweep.x, sweep.y]);
     this.intensity = light.intensity;
     uniforms.uIntensity = light.intensity * this.brightness;
     uniforms.uLightColor = new Float32Array([r, g, b]);
@@ -177,7 +204,8 @@ export class LightMesh {
     // A line light shines from its whole length; its middle stands in for it when choosing a solid's far side.
     const source = light.shape === "line" ? { x: (light.x1 + light.x2) / 2, y: (light.y1 + light.y2) / 2 } : { x: light.x1, y: light.y1 };
     const shadows = solids.flatMap((outline) => shadowEdges(outline, source));
-    this.setBlockers(local ? blockersWithin([...blockers, ...shadows], bounds) : []);
+    if (light.shape === "edge") this.setBlockers(edgeSegments(light));
+    else this.setBlockers(local ? blockersWithin([...blockers, ...shadows], bounds) : []);
   }
 
   // Scales the light by its flicker and pulse. The scale outlasts later updates, since an edit mid-animation refits every

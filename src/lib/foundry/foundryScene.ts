@@ -96,9 +96,9 @@ export function foundryScene(map: MapDocument, settings: ExportSettings, folder:
       animation: animation(light),
     },
   });
-  // A gradient lights the whole map, which no Foundry light can do.
+  // A gradient lights the whole map and an edge one side of a drawn line, which no Foundry light can do.
   const lights = (settings.includeLights ? visibleLighting(map).flatMap((l) => l.lights.filter((light) => light.on)) : []).flatMap((light) => {
-    if (light.shape === "gradient") return [];
+    if (light.shape === "gradient" || light.shape === "edge") return [];
     if (light.shape === "line") return lightsAlong(light).map(({ at: origin, reach }) => sceneLight(light, origin, reach));
     if (light.shape === "circle") return [sceneLight(light, lightStart(light), lightReach(light))];
     // Foundry turns a cone from facing down the screen, where the map measures from facing right.

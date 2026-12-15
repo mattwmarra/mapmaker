@@ -19,10 +19,10 @@ export interface Stamp {
   dropShadow: boolean;
 }
 
-export type LightShape = "circle" | "line" | "cone" | "gradient";
+export type LightShape = "circle" | "line" | "cone" | "gradient" | "edge";
 
 // Every shape is set by two points: a circle's center and edge, a line's ends, a cone's origin and tip,
-// and a gradient's full-strength start and faded end.
+// a gradient's full-strength start and faded end, and an edge's start and the way it casts.
 export interface Light {
   id: string;
   shape: LightShape;
@@ -40,6 +40,9 @@ export interface Light {
   width: number;
   // A cone's full angle, in degrees.
   spread: number;
+  // An edge's drawn line, such as the top of a cliff, as offsets from its start so it moves along with the start. It
+  // shines or shades from the line toward its end, as far as its width. Empty for every other shape.
+  points: { x: number; y: number }[];
   // Global light, like the sun, ignores walls; local light, like a fireplace, is stopped by walls that block light.
   global: boolean;
   // From 0 for steady to 1: a torch's quick flicker, and a slow breathing like magic. Exported only in animations.
@@ -551,6 +554,7 @@ export function parseMap(json: string): MapDocument {
       // And lights from before stamps carried them stand on their own.
       light.stamp ??= null;
       light.on ??= true;
+      light.points ??= [];
     }
   }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;

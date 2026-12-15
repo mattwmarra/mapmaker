@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CanvasContext } from "$lib/canvas/tool";
 import { createLightingLayer, createMap, lightingLayer, type Light } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
+import { edgeHandle, edgeLight, edgeLine } from "./edge";
 import { createLight, defaultLightSettings, lightReach } from "./light";
 import { lightEditable } from "./lightEditable";
 
@@ -42,6 +43,24 @@ describe("lightEditable", () => {
 
     expect(lightReach(lights()[0])).toBe(200);
     expect(lights()[0].width).toBe(80);
+  });
+
+  it("scales an edge's line and length together", () => {
+    const edge = edgeLight({ ...defaultLightSettings(), shape: "edge", width: 50 }, [
+      { x: 100, y: 100 },
+      { x: 200, y: 50 },
+      { x: 300, y: 100 },
+    ]);
+    const { editor, lighting, lights } = lit(edge);
+
+    editor.run(lighting.grab([edge.id])({ kind: "scale", center: { x: 100, y: 100 }, factor: 2 })!.command);
+
+    expect(edgeLine(lights()[0])).toEqual([
+      { x: 100, y: 100 },
+      { x: 300, y: 0 },
+      { x: 500, y: 100 },
+    ]);
+    expect(edgeHandle(lights()[0])).toEqual({ x: 300, y: 100 });
   });
 
   it("moves both of a light's points", () => {

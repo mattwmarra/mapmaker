@@ -5,6 +5,7 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { capsuleShape, shapeRings } from "$lib/shapes/shapes";
+import { edgeLine, edgeSweep } from "./edge";
 import { lightAt, lightEnd, lightReach, lightStart } from "./light";
 import { HANDLE_REACH } from "./lightTool";
 
@@ -34,6 +35,11 @@ function lightOutline(light: Light): Point[][] {
       const side = heading + Math.PI / 2;
       return [[along(start, side, reach / 2), along(end, side, reach / 2), along(end, side, -reach / 2), along(start, side, -reach / 2)]];
     }
+    case "edge": {
+      const line = edgeLine(light);
+      const sweep = edgeSweep(light);
+      return [[...line, ...line.map((p) => ({ x: p.x + sweep.x, y: p.y + sweep.y })).reverse()]];
+    }
   }
 }
 
@@ -43,8 +49,8 @@ function centerOf(lights: Light[]): Point {
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
 }
 
-// A light moves, scales and turns by its two points, and a line light's width scales along with them. Reach and spread
-// keep their own handles in Light mode.
+// A light moves, scales and turns by its two points, and a line light's width and an edge's length scale along with
+// them, as does the edge's line. Reach and spread keep their own handles in Light mode.
 export function lightEditable(editor: Editor, layerId: string): EditableLayer {
   const lights = () => lightingLayer(editor.map, layerId).lights;
   const picked = (ids: string[]) => lights().filter((l) => ids.includes(l.id));
@@ -65,7 +71,11 @@ export function lightEditable(editor: Editor, layerId: string): EditableLayer {
           originals.map((l) => {
             const start = reshape(lightStart(l));
             const end = reshape(lightEnd(l));
-            return [l.id, { x1: start.x, y1: start.y, x2: end.x, y2: end.y, width: l.width * grow }];
+            const points = edgeLine(l).map((p) => {
+              const at = reshape(p);
+              return { x: at.x - start.x, y: at.y - start.y };
+            });
+            return [l.id, { x1: start.x, y1: start.y, x2: end.x, y2: end.y, width: l.width * grow, points }];
           }),
         );
         return { command: updateLights(layerId, changes), ids };

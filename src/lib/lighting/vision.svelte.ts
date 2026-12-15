@@ -42,6 +42,7 @@ export class VisionView {
       y2: from.y,
       width: 0,
       spread: 0,
+      points: [],
       global: false,
       flicker: 0,
       pulse: 0,

@@ -22,8 +22,11 @@ function animationNotes(map: MapDocument, settings: ExportSettings) {
 // How to bring the scene into Foundry, and what it leaves out or shows differently.
 function foundryNotes(map: MapDocument, settings: ExportSettings) {
   const notes = ["Unzip into Foundry's Data folder, then import the scene.json inside into a new scene"];
-  const gradients = visibleLighting(map).flatMap((l) => l.lights).filter((l) => l.on && l.shape === "gradient").length;
+  const lights = visibleLighting(map).flatMap((l) => l.lights).filter((l) => l.on);
+  const gradients = lights.filter((l) => l.shape === "gradient").length;
+  const edges = lights.filter((l) => l.shape === "edge").length;
   if (settings.includeLights && gradients > 0) notes.push(`${count(gradients, "gradient light")} left out`);
+  if (settings.includeLights && edges > 0) notes.push(`${count(edges, "edge light")} left out`);
   if (settings.audience === "gm" && map.layers.some((l) => l.kind === "labels" && l.visible && l.gmOnly && l.labels.length > 0)) {
     notes.push("Labels on GM-only layers become map notes that players can see too");
   }
@@ -44,11 +47,12 @@ export function exportNotes(map: MapDocument, settings: ExportSettings): string[
   if (settings.includeLights) {
     const lights = visibleLighting(map).flatMap((l) => l.lights);
     const shaped = (shape: LightShape) => lights.filter((l) => !l.shadow && l.shape === shape).length;
-    const [cones, lines, gradients] = [shaped("cone"), shaped("line"), shaped("gradient")];
+    const [cones, lines, gradients, edges] = [shaped("cone"), shaped("line"), shaped("gradient"), shaped("edge")];
     const shadows = lights.filter((l) => l.shadow).length;
     if (cones > 0) notes.push(`${count(cones, "cone light")} exported as point lights`);
     if (lines > 0) notes.push(`${count(lines, "line light")} exported as rows of point lights`);
     if (gradients > 0) notes.push(`${count(gradients, "gradient light")} left out`);
+    if (edges > 0) notes.push(`${count(edges, "edge light")} left out`);
     if (shadows > 0) notes.push(`${count(shadows, "shadow")} left out`);
   }
   const seeThrough = [...map.walls, ...map.doors].filter((w) => !w.blocksLight).length;

@@ -35,6 +35,7 @@
   import LabelPanel from "$lib/labels/LabelPanel.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
+  import { edgeBetweenEnds } from "$lib/lighting/edge";
   import { lightActions, lightShapeActions } from "$lib/lighting/lightActions";
   import { animationPreview } from "$lib/lighting/animationPreview.svelte";
   import LightBar from "$lib/lighting/LightBar.svelte";
@@ -379,7 +380,9 @@
       lightSettings = { ...lightSettings, ...changes };
       return;
     }
-    editor.preview(updateLights(layerId, new Map([[selectedLight.id, changes]])));
+    const edging = changes.shape === "edge" && selectedLight.points.length === 0;
+    const full = edging ? { ...changes, ...edgeBetweenEnds(selectedLight) } : changes;
+    editor.preview(updateLights(layerId, new Map([[selectedLight.id, full]])));
     if (done) editor.commitPreview();
   }
 

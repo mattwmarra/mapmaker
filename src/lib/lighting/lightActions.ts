@@ -27,6 +27,12 @@ const shapes: { id: LightShape; label: string; description: string; icon: string
     description: "Drag from full strength to none",
     icon: "M2.5 3v10M13.5 3v10M5 8h6M9 6l2 2-2 2",
   },
+  {
+    id: "edge",
+    label: "Edge",
+    description: "Drag along an edge, such as a cliff top, then turn its knob to set which way it casts and how far",
+    icon: "M2 6c2-3 4 1 6-1s4-2 6 0M4 7.5v5M8 6v6.5M12 5.5v7",
+  },
 ];
 
 export function lightShapeActions(light: () => LightSettings, change: ChangeLight): Action[] {
