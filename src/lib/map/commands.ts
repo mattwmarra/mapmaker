@@ -26,7 +26,7 @@ export interface Command {
   revert(map: MapDocument): void;
 }
 
-export type LayerProps = Pick<Layer, "name" | "blendMode" | "opacity" | "visible" | "locked">;
+export type LayerProps = Pick<Layer, "name" | "blendMode" | "opacity" | "visible" | "locked" | "mask">;
 export type StampProps = Omit<Stamp, "id" | "asset">;
 export type LightProps = Omit<Light, "id">;
 export type WallProps = Omit<Wall, "id">;

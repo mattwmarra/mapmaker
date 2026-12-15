@@ -19,7 +19,7 @@ export function marksOverlap(a: PaintMark, b: PaintMark) {
   return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
 }
 
-function trace(context: CanvasRenderingContext2D, shape: Shape) {
+export function traceShape(context: CanvasRenderingContext2D, shape: Shape) {
   context.beginPath();
   for (const ring of shape.flat()) {
     ring.forEach(([x, y], i) => (i === 0 ? context.moveTo(x, y) : context.lineTo(x, y)));
@@ -40,7 +40,7 @@ export function drawSoftMask(mark: PaintMark, erasers: PaintMark[], cellSize: nu
   const fill = (m: PaintMark) => {
     // A blur's radius is in canvas pixels, which the transform leaves unscaled.
     context.filter = m.softness > 0 ? `blur(${(m.softness * resolution) / 2}px)` : "none";
-    trace(context, m.shape);
+    traceShape(context, m.shape);
     context.fill("evenodd");
   };
   context.fillStyle = "#ffffff";

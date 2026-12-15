@@ -83,6 +83,25 @@ interface LayerBase {
   opacity: number;
   visible: boolean;
   locked: boolean;
+  mask: LayerMask | null;
+}
+
+// Like a Photoshop layer mask: what of the layer shows, painted in soft strokes over a start of all shown or all hidden.
+// Strokes are kept rather than flattened, so the mask stays sharp at any zoom and inverts exactly.
+export interface LayerMask {
+  // Turned off, the whole layer shows and the strokes wait to be turned back on.
+  on: boolean;
+  shows: boolean;
+  strokes: MaskStroke[];
+}
+
+export interface MaskStroke {
+  id: string;
+  shape: Shape;
+  hides: boolean;
+  // In map pixels, like a paint mark's.
+  softness: number;
+  opacity: number;
 }
 
 // A soft shadow on the ground under every stamp on a layer, as if lit from one side. Distance and softness are in map
@@ -354,6 +373,7 @@ export function createStampLayer(name: string, cellSize: number): StampLayer {
     opacity: 1,
     visible: true,
     locked: false,
+    mask: null,
     stamps: [],
     dropShadow: defaultDropShadow(cellSize),
   };
@@ -369,13 +389,14 @@ export function createLightingLayer(name: string): LightingLayer {
     opacity: 1,
     visible: true,
     locked: false,
+    mask: null,
     ambient: "#808080",
     lights: [],
   };
 }
 
 export function createFloorLayer(name: string): FloorLayer {
-  return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, areas: [] };
+  return { id: newId(), kind: "floor", name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null, areas: [] };
 }
 
 export function createPaintLayer(name: string): PaintLayer {
@@ -387,6 +408,7 @@ export function createPaintLayer(name: string): PaintLayer {
     opacity: 1,
     visible: true,
     locked: false,
+    mask: null,
     marks: [],
     terrain: null,
   };
@@ -401,13 +423,14 @@ export function createPathLayer(name: string): PathLayer {
     opacity: 1,
     visible: true,
     locked: false,
+    mask: null,
     paths: [],
     terrain: null,
   };
 }
 
 export function createWaterLayer(name: string): WaterLayer {
-  return { id: newId(), kind: "water", name, blendMode: "normal", opacity: 1, visible: true, locked: false, bodies: [] };
+  return { id: newId(), kind: "water", name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null, bodies: [] };
 }
 
 export function createStructureLayer(name: string): StructureLayer {
@@ -419,6 +442,7 @@ export function createStructureLayer(name: string): StructureLayer {
     opacity: 1,
     visible: true,
     locked: false,
+    mask: null,
     structures: [],
   };
 }
@@ -432,6 +456,7 @@ export function createLabelLayer(name: string): LabelLayer {
     opacity: 1,
     visible: true,
     locked: false,
+    mask: null,
     gmOnly: false,
     labels: [],
   };
@@ -558,6 +583,8 @@ export function parseMap(json: string): MapDocument {
     }
   }
   for (const wall of [...map.walls, ...map.doors]) wall.blocksLight ??= true;
+  // Layers from before masks show whole.
+  for (const layer of map.layers) layer.mask ??= null;
   // Stamps from before they could block light let it through.
   for (const layer of map.layers) if (layer.kind === "stamps") for (const stamp of layer.stamps) stamp.blocksLight ??= false;
   // Layers from before drop shadows open with theirs off, and their stamps cast one once it is turned on.

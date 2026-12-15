@@ -2,7 +2,7 @@ import type { Action } from "$lib/actions/action";
 import type { Brush } from "./brush";
 
 // Every mode that paints with a round brush.
-const brushing = ["scatter", "paint", "structure.floor"];
+const brushing = ["scatter", "paint", "structure.floor", "mask"];
 
 export function brushActions(brush: Brush): Action[] {
   return [

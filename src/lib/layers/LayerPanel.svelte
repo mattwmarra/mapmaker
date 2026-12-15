@@ -13,6 +13,8 @@
   } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
+  import { maskMenu, masking } from "$lib/masks/masking.svelte";
+  import MaskThumb from "$lib/masks/MaskThumb.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import LayerControls from "./LayerControls.svelte";
   import { kindNames } from "./kindNames";
@@ -92,6 +94,8 @@
       { label: layer.visible ? "Hide Layer" : "Show Layer", action: () => update(layer.id, { visible: !layer.visible }) },
       { label: layer.locked ? "Unlock Layer" : "Lock Layer", action: () => update(layer.id, { locked: !layer.locked }) },
       "separator",
+      ...maskMenu(editor, layer),
+      "separator",
       { label: "Delete Layer", disabled: editor.map.layers.length <= 1, action: remove },
     ];
     menu = { x: event.clientX, y: event.clientY, entries };
@@ -159,7 +163,11 @@
         </button>
         <button
           class="body"
-          onclick={() => onactivate(layer.id)}
+          onclick={() => {
+            // As in Photoshop, clicking the layer rather than its mask goes back to working on the layer.
+            masking.layerId = null;
+            onactivate(layer.id);
+          }}
           ondblclick={() => (renamingId = layer.id)}
           onpointerdown={(e) => onPressStart(e, index)}
           onpointermove={onPressMove}
@@ -192,6 +200,9 @@
           {/if}
           <span class="kind" title={kindNames[layer.kind]}><LayerIcon kind={layer.kind} /></span>
         </button>
+        {#if layer.mask}
+          <MaskThumb {editor} layerId={layer.id} mask={layer.mask} {onactivate} />
+        {/if}
         <button
           class="icon lock"
           class:on={layer.locked}

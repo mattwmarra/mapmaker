@@ -20,6 +20,7 @@ import { assetHull, blockingStamps } from "$lib/lighting/outlines";
 import { isSeen, pathSolids } from "$lib/lighting/seen";
 import { stampOutline } from "$lib/lighting/silhouette";
 import { LightMesh } from "$lib/lighting/lightMesh";
+import { MaskView } from "$lib/masks/maskView";
 import { PaintMarkView } from "$lib/paint/paintView";
 import { marksOverlap } from "$lib/paint/softMask";
 import { PathView } from "$lib/paths/pathView";
@@ -65,12 +66,18 @@ interface LayerView {
   dropShadow?: DropShadowView;
   // Structure layers only: their walls, doors and windows, which stand over the ground laid on their floors.
   walls?: { container: Container; filter: AlphaFilter };
+  mask: MaskView;
 }
 
 // Marks keep their whole shape, since blurring a shape cut at the map's edge would fade it along the frame. The layer is
-// cut at the frame instead, crisply.
-function clipToMap(view: LayerView, map: MapDocument) {
-  view.frame ??= view.container.addChild(new Graphics());
+// cut at the frame instead, crisply. A layer mask ends at the frame too, so it takes the frame's place.
+function clipToMap(view: LayerView, layer: Layer, map: MapDocument) {
+  if (layer.mask?.on) {
+    view.frame?.removeFromParent();
+    return;
+  }
+  view.frame ??= new Graphics();
+  if (view.frame.parent !== view.container) view.container.addChild(view.frame);
   view.frame.clear().rect(0, 0, map.width, map.height).fill(0xffffff);
   view.container.mask = view.frame;
 }
@@ -94,7 +101,7 @@ function applyStamp(sprite: Sprite, stamp: Stamp) {
 
 // Flattening the layer through a filter first makes opacity and blending apply to the layer as a whole,
 // so overlapping stamps on a faded or multiplied layer do not show through or darken each other.
-function applyLayer({ container, filter }: LayerView, layer: Layer) {
+function applyLayer({ container, filter }: Pick<LayerView, "container" | "filter">, layer: Layer) {
   container.visible = layer.visible;
   if (layer.kind === "lighting" && ADVANCED_BLEND_MODES.has(layer.blendMode)) {
     filter.alpha = layer.opacity;
@@ -146,7 +153,7 @@ export class MapScene {
       liveLayers.add(layer.id);
       let view = this.layers.get(layer.id);
       if (!view) {
-        view = { container: new Container({ sortableChildren: true }), filter: new AlphaFilter() };
+        view = { container: new Container({ sortableChildren: true }), filter: new AlphaFilter(), mask: new MaskView() };
         this.layers.set(layer.id, view);
         this.root.addChild(view.container);
       }
@@ -160,12 +167,12 @@ export class MapScene {
       else if (layer.kind === "floor") this.syncFloors(view.container, layer, liveItems);
       else if (layer.kind === "paint") {
         this.syncPaint(view.container, layer, liveItems, map.cellSize);
-        clipToMap(view, map);
+        clipToMap(view, layer, map);
       }
       // Water keeps the part of a body dragged off the map, so it comes back whole, and the layer is cut at the frame.
       else if (layer.kind === "water") {
         this.syncWater(view.container, layer, liveItems, map);
-        clipToMap(view, map);
+        clipToMap(view, layer, map);
       }
       else if (layer.kind === "paths") this.syncPaths(view.container, layer, liveItems);
       else if (layer.kind === "structure") {
@@ -176,6 +183,7 @@ export class MapScene {
       }
       else if (layer.kind === "labels") this.syncLabels(view.container, layer, liveItems);
       else this.syncLights(view, layer, liveItems);
+      view.mask.sync(layer.mask, map, view.walls ? [view.container, view.walls.container] : [view.container]);
     });
     this.fitLightMaps(map);
 
@@ -222,6 +230,7 @@ export class MapScene {
     for (const [id, view] of this.layers) {
       if (liveLayers.has(id)) continue;
       view.dropShadow?.destroy();
+      view.mask.destroy();
       view.walls?.container.destroy();
       view.walls?.filter.destroy();
       view.container.destroy();

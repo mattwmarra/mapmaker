@@ -36,6 +36,8 @@
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
   import { edgeBetweenEnds } from "$lib/lighting/edge";
+  import { createMaskTool, maskActions, masking } from "$lib/masks/masking.svelte";
+  import MaskBar from "$lib/masks/MaskBar.svelte";
   import { lightActions, lightShapeActions } from "$lib/lighting/lightActions";
   import { animationPreview } from "$lib/lighting/animationPreview.svelte";
   import LightBar from "$lib/lighting/LightBar.svelte";
@@ -138,6 +140,11 @@
         : (topmostLayer($editor.map.layers, modeKinds(modeSwitch.mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
   );
   const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
+  // The active layer's mask, while it is the target of brushes and shapes in place of the layer itself.
+  const maskTarget = $derived.by(() => {
+    const layer = $editor.map.layers.find((l) => l.id === layerId);
+    return layer?.mask && masking.layerId === layer.id ? layer : null;
+  });
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
   const layerUsable = $derived.by(() => {
     const layer = $editor.map.layers.find((l) => l.id === layerId);
@@ -177,6 +184,7 @@
   // A number first, so a stroke's previews, which update the editor but not the cell size, leave the tool in place.
   const cellSize = $derived($editor.map.cellSize);
   const tool = $derived.by(() => {
+    if (maskTarget) return layerUsable ? createMaskTool(editor, maskTarget.id, brush, snapping) : null;
     if (building) {
       const kind = structures.layerKind;
       if (kind && (layerKind !== kind || !layerUsable)) return null;
@@ -213,7 +221,7 @@
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
   );
 
-  const scopes = $derived(keyScopes(activeMode, usablePick !== null, structures.tool));
+  const scopes = $derived(maskTarget ? ["global", "mask"] : keyScopes(activeMode, usablePick !== null, structures.tool));
   const map = mapActions(editor, newMap, () => (exporting = true));
   const selectionKeys = selectionActions({
     escape,
@@ -246,6 +254,7 @@
       ...lightShapes,
       ...gridActions(() => snapping, (on) => (snapping = on)),
       ...brushActions(brush),
+      ...maskActions,
       eraseAction("scatter.erase", "scatter", () => scatter),
       eraseAction("paint.erase", "paint", () => paint.settings),
       eraseAction("floor.erase", "structure.floor", () => structures.floorSettings),
@@ -459,7 +468,9 @@
         onmode={(next) => modeSwitch.choose(next)}
         onsnapping={(on) => (snapping = on)}
       >
-        {#if activeMode === "scatter"}
+        {#if maskTarget}
+          <MaskBar {brush} layerName={maskTarget.name} />
+        {:else if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter} />
           <PlaceHint hint="scattering" />
