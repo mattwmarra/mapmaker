@@ -13,7 +13,10 @@ export const visibleLighting = (map: MapDocument) =>
 // its length, one per width. A gradient lights the whole map and a shadow darkens it, which no round light can do.
 export function roundLights(light: Light): { at: Point; reach: number }[] {
   if (light.shadow || light.shape === "gradient") return [];
-  if (light.shape !== "line") return [{ at: lightStart(light), reach: lightReach(light) }];
+  return light.shape === "line" ? lightsAlong(light) : [{ at: lightStart(light), reach: lightReach(light) }];
+}
+
+export function lightsAlong(light: Light): { at: Point; reach: number }[] {
   const count = Math.max(2, Math.ceil(lightReach(light) / light.width) + 1);
   return Array.from({ length: count }, (_, i) => {
     const t = i / (count - 1);

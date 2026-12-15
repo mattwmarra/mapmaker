@@ -4,9 +4,10 @@ import type { LoopMoment } from "$lib/lighting/animation";
 import { blockingStamps, loadOutlines } from "$lib/lighting/outlines";
 import { isSeen, pathSolids } from "$lib/lighting/seen";
 import type { MapDocument } from "$lib/map/document";
+import { finishFoundryExport } from "$lib/foundry/foundryExport";
 import { universalVtt } from "./universalVtt";
 
-export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt" | "webm";
+export type ExportFormat = "png" | "jpeg" | "webp" | "uvtt" | "foundry" | "webm";
 
 export interface ExportSettings {
   format: ExportFormat;
@@ -17,7 +18,7 @@ export interface ExportSettings {
   // Lighting in the image suits a plain image or a tabletop without lighting; lights in the file let one that has its
   // own lighting cast them. A map can have both.
   bakeLighting: boolean;
-  // UniversalVTT only.
+  // UniversalVTT and Foundry only.
   includeLights: boolean;
   // Animated WebM only.
   loopSeconds: number;
@@ -95,10 +96,12 @@ export async function exportMap(
     await sendTile(tile, scale, (frame) => renderTile(frame, scale, settings.grid, settings.bakeLighting, settings.gmOnlyLayers));
     onprogress(index + 1, tiles.length);
   }
-  if (settings.format === "uvtt") {
+  if (settings.format === "uvtt" || settings.format === "foundry") {
     const stamps = blockingStamps(map);
-    const solids = (await loadOutlines(stamps)).filter((outline, i) => isSeen(map, stamps[i], outline));
-    await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings, [...solids, ...pathSolids(map)]) });
+    const seen = (await loadOutlines(stamps)).filter((outline, i) => isSeen(map, stamps[i], outline));
+    const solids = [...seen, ...pathSolids(map)];
+    if (settings.format === "foundry") await finishFoundryExport(map, settings, path, solids);
+    else await invoke("finish_vtt_export", { path, vtt: universalVtt(map, settings, solids) });
   } else {
     await invoke("finish_image_export", { path, format: settings.format, quality: settings.quality });
   }
