@@ -5,8 +5,8 @@ import { addLights, removeLights, updateLights, type LightProps } from "$lib/map
 import { lightingLayer, newId, type Light } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { capsuleShape, shapeRings } from "$lib/shapes/shapes";
-import { edgeLine, edgeSweep } from "./edge";
-import { lightAt, lightEnd, lightReach, lightStart } from "./light";
+import { edgeBetweenEnds, edgeLine, edgeSweep } from "./edge";
+import { lightAt, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
 import { HANDLE_REACH } from "./lightTool";
 
 const ARC_POINTS = 24;
@@ -101,4 +101,13 @@ export function lightEditable(editor: Editor, layerId: string): EditableLayer {
       return [{ label: "Global", checked: global, action: toggle }];
     },
   };
+}
+
+// Previewed while a bar field is dragged and kept once it is let go. A light switched to an edge gets a line to cast
+// from.
+export function editLight(editor: Editor, layerId: string, light: Light, changes: Partial<LightSettings>, done: boolean) {
+  const edging = changes.shape === "edge" && light.points.length === 0;
+  const full = edging ? { ...changes, ...edgeBetweenEnds(light) } : changes;
+  editor.preview(updateLights(layerId, new Map([[light.id, full]])));
+  if (done) editor.commitPreview();
 }

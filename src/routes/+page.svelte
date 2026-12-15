@@ -15,7 +15,6 @@
   import { Brush } from "$lib/brush/brush";
   import { brushActions, eraseAction } from "$lib/brush/brushActions";
   import BrushBar from "$lib/brush/BrushBar.svelte";
-  import { createBrushTool } from "$lib/brush/brushTool";
   import MapCanvas from "$lib/canvas/MapCanvas.svelte";
   import { editableFor } from "$lib/edit/editTarget";
   import { createEditTool } from "$lib/edit/editTool";
@@ -34,8 +33,8 @@
   import LabelEditor from "$lib/labels/LabelEditor.svelte";
   import LabelPanel from "$lib/labels/LabelPanel.svelte";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
-  import { defaultLightSettings, type LightSettings } from "$lib/lighting/light";
-  import { edgeBetweenEnds } from "$lib/lighting/edge";
+  import type { LightSettings } from "$lib/lighting/light";
+  import { LightMode } from "$lib/lighting/lightMode.svelte";
   import { createMaskTool, maskActions, masking } from "$lib/masks/masking.svelte";
   import MaskBar from "$lib/masks/MaskBar.svelte";
   import { lightActions, lightShapeActions } from "$lib/lighting/lightActions";
@@ -49,9 +48,8 @@
   import { PathMode } from "$lib/paths/pathMode.svelte";
   import PathPanel from "$lib/paths/PathPanel.svelte";
   import { PaintMode } from "$lib/paint/paintMode.svelte";
-  import { createLightTool } from "$lib/lighting/lightTool";
   import { visionHeld } from "$lib/lighting/vision.svelte";
-  import { removeLights, updateLights } from "$lib/map/commands";
+  import { removeLights } from "$lib/map/commands";
   import { createMap, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openRecentMap } from "$lib/map/file";
@@ -59,11 +57,9 @@
   import { recentMaps } from "$lib/map/recentMaps.svelte";
   import { keepRecoverable } from "$lib/map/session";
   import NewMapDialog from "$lib/map/NewMapDialog.svelte";
-  import { defaultScatter } from "$lib/scatter/scatter";
   import ScatterBar from "$lib/scatter/ScatterBar.svelte";
-  import { createScatterPainter } from "$lib/scatter/scatterPainter";
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
-  import { LastStroke } from "$lib/scatter/lastStroke.svelte";
+  import { ScatterMode } from "$lib/scatter/scatterMode.svelte";
   import StrokePanel from "$lib/scatter/StrokePanel.svelte";
   import { Orientation } from "$lib/stamps/orientation";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
@@ -81,7 +77,7 @@
   import type { MenuEntry } from "$lib/ui/menu";
   import { gridActions } from "$lib/grid/gridActions";
   import GridMenu from "$lib/grid/GridMenu.svelte";
-  import { layerFor, topmostLayer } from "$lib/ui/modeLayers";
+  import { layerFor, layerKindsFor, layerMode, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
   import { ModeSwitch } from "$lib/ui/modeSwitch.svelte";
   import { keyScopes, modeActions, type Mode } from "$lib/ui/modes";
@@ -91,16 +87,18 @@
 
   const editor = new Editor(createMap("Untitled map", 30, 20));
   const selection = new Selection();
-  const lightSelection = new Selection();
   const editSelection = new Selection();
   const clipboard = new Clipboard();
-  const lastStroke = new LastStroke(editor);
   const orientation = new Orientation();
   const groups = new GroupLibrary();
   const brush = new Brush();
   const structures = new StructureMode(editor);
   const paint = new PaintMode();
   const paths = new PathMode();
+  const lights = new LightMode();
+  const scatter = new ScatterMode(editor);
+  const lightSelection = lights.selection;
+  const modeKinds = (m: Mode) => layerKindsFor(m, structures.layerKind);
   const wallSelection = structures.wallSelection;
   const structureSelection = structures.selection;
   let picked = $state<Pick | null>(null);
@@ -117,9 +115,6 @@
   // How big new stamps land, relative to their natural size of one image square per map square.
   let placeScale = $state(1);
   let placeBlocksLight = $state(false);
-  let scatter = $state(defaultScatter());
-  let showScatterPreview = $state(true);
-  let lightSettings = $state(defaultLightSettings());
 
   const activeMode = $derived(modeSwitch.active);
   // A borrowed mode works on the topmost layer it can without making one, and the chosen layer comes back with the
@@ -192,7 +187,7 @@
     }
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
-    if (lighting) return layerKind === "lighting" ? createLightTool(editor, layerId, lightSelection, lightSettings) : null;
+    if (lighting) return layerKind === "lighting" ? lights.createTool(editor, layerId) : null;
     if (drawingPaths) {
       if (layerKind !== "paths") return null;
       const tool = paths.createTool(editor, layerId, snapping, cellSize, placeScale);
@@ -204,14 +199,9 @@
       return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
     if (layerKind !== "stamps") return null;
-    // Scatter works with nothing picked, so the eraser can clear everything under the brush.
     if (activeMode === "scatter") {
-      if (!usablePick && !scatter.erase) return createPickPrompt((point, event) => (pickPrompt = { point, event }));
-      const painter = createScatterPainter(editor, usablePick, layerId, placeScale, scatter, lastStroke);
-      return createBrushTool(editor, brush, painter, scatter.erase, () => [
-        { label: "Erase", checked: scatter.erase, action: () => (scatter = { ...scatter, erase: !scatter.erase }) },
-        { label: "Stop Scattering", shortcutId: "selection.escape", disabled: !usablePick, action: () => (picked = null) },
-      ]);
+      const tool = scatter.createTool(editor, layerId, usablePick, brush, placeScale, () => (picked = null));
+      return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
     }
     return usablePick
       ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeBlocksLight, () => (picked = null))
@@ -234,7 +224,7 @@
   // Each mode's key steps through these once the mode is active, and the bars show them.
   const paintDrawings = drawingActions("paint", "paint", () => paint.settings);
   const structureTools = structureActions(() => structures.tool, chooseStructureTool);
-  const lightShapes = lightShapeActions(() => selectedLight ?? lightSettings, changeLight);
+  const lightShapes = lightShapeActions(() => selectedLight ?? lights.settings, changeLight);
 
   onMount(() => {
     groups.load();
@@ -255,7 +245,7 @@
       ...gridActions(() => snapping, (on) => (snapping = on)),
       ...brushActions(brush),
       ...maskActions,
-      eraseAction("scatter.erase", "scatter", () => scatter),
+      eraseAction("scatter.erase", "scatter", () => scatter.settings),
       eraseAction("paint.erase", "paint", () => paint.settings),
       eraseAction("floor.erase", "structure.floor", () => structures.floorSettings),
       ...editActions({
@@ -268,7 +258,7 @@
       }),
       ...stampActions(orientation),
       ...swapActions({ editor, selection, layer: () => editable, picked: () => usablePick }),
-      ...lightActions(() => selectedLight ?? lightSettings, changeLight, visionHeld),
+      ...lightActions(() => selectedLight ?? lights.settings, changeLight, visionHeld),
     ]);
   });
 
@@ -338,17 +328,6 @@
     modeSwitch.choose(mode === "place" || mode === "scatter" || swapping ? mode : "place");
   }
 
-  // Paint mode paints crisp on a texture layer, soft on a paint layer and water on a water layer, Structure mode's tools
-  // split between structure and texture layers, sight walls belong to the map rather than a layer, and Edit mode works on
-  // any layer.
-  function modeKinds(m: Mode): Layer["kind"][] {
-    if (m === "light") return ["lighting"];
-    if (m === "paint") return ["floor", "paint", "water"];
-    if (m === "path") return ["paths"];
-    if (m === "structure") return structures.layerKind ? [structures.layerKind] : [];
-    if (m === "edit") return ["stamps", "floor", "paint", "water", "paths", "structure", "lighting", "labels"];
-    return ["stamps"];
-  }
 
   // Changing mode moves to a layer it can work on, making one if the map has none.
   function followLayer(kinds: Layer["kind"][]) {
@@ -366,33 +345,14 @@
     chosenLayerId = id;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
     const { mode, previous } = modeSwitch;
-    const next = kind ? layerMode(kind, mode === "edit" ? previous : mode) : mode;
+    const next = kind ? layerMode(kind, mode === "edit" ? previous : mode, structures.tool) : mode;
     if (kind === "structure" && structures.layerKind !== "structure") structures.tool = "room";
     if (mode === "edit" && next !== "edit") modeSwitch.previous = next;
     else modeSwitch.set(next);
   }
 
-  // Pattern, paint and water layers open Paint mode, unless Structure mode is already painting floors on a pattern layer.
-  // Labels have no mode of their own, so they open Edit mode.
-  function layerMode(kind: Layer["kind"], current: Mode): Mode {
-    if (kind === "labels") return "edit";
-    if (kind === "paths") return "path";
-    if (kind === "stamps") return current === "place" || current === "scatter" ? current : "place";
-    const paintingFloors = current === "structure" && structures.tool === "floor";
-    if (kind === "paint" || kind === "water" || (kind === "floor" && !paintingFloors)) return "paint";
-    return kind === "lighting" ? "light" : "structure";
-  }
-
-  // With a light selected the bar edits it; otherwise it sets up the next light drawn.
   function changeLight(changes: Partial<LightSettings>, done: boolean) {
-    if (!selectedLight || !layerId) {
-      lightSettings = { ...lightSettings, ...changes };
-      return;
-    }
-    const edging = changes.shape === "edge" && selectedLight.points.length === 0;
-    const full = edging ? { ...changes, ...edgeBetweenEnds(selectedLight) } : changes;
-    editor.preview(updateLights(layerId, new Map([[selectedLight.id, full]])));
-    if (done) editor.commitPreview();
+    lights.change(editor, layerId, selectedLight, changes, done);
   }
 
   function groupSelectedAssets() {
@@ -472,7 +432,7 @@
           <MaskBar {brush} layerName={maskTarget.name} />
         {:else if activeMode === "scatter"}
           <BrushBar {brush} />
-          <ScatterBar bind:settings={scatter} />
+          <ScatterBar bind:settings={scatter.settings} />
           <PlaceHint hint="scattering" />
         {:else if activeMode === "place"}
           <PlaceBar bind:blocksLight={placeBlocksLight} />
@@ -485,7 +445,7 @@
           <StructureBar mode={structures} {editor} {brush} tools={structureTools} />
         {:else if lighting || (editing && selectedLight)}
           <LightBar
-            light={selectedLight ?? lightSettings}
+            light={selectedLight ?? lights.settings}
             editing={selectedLight !== null}
             cellSize={$editor.map.cellSize}
             shapes={lightShapes}
@@ -526,12 +486,12 @@
           {editor}
           {brush}
           pick={usablePick}
-          settings={scatter}
+          settings={scatter.settings}
           {placeScale}
-          open={showScatterPreview}
-          ontoggle={() => (showScatterPreview = !showScatterPreview)}
+          open={scatter.previewOpen}
+          ontoggle={() => (scatter.previewOpen = !scatter.previewOpen)}
         />
-        <StrokePanel {lastStroke} />
+        <StrokePanel lastStroke={scatter.lastStroke} />
       {/if}
     </div>
     <div class="sidebar">
