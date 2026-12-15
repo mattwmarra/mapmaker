@@ -156,11 +156,15 @@ export function createShapeTool(
     draw();
   }
 
-  // A letter only counts once a number is under way, which leaves X to the eraser.
+  // Digits are read from the key rather than the character, so they type with Shift held for a square, and on layouts
+  // such as AZERTY where the top row needs Shift for them. A letter only counts once a number is under way, which
+  // leaves X to the eraser.
   function typeSize(event: KeyboardEvent) {
     if (event.ctrlKey || event.altKey || event.metaKey) return false;
+    const digit = /^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1];
     const key = event.key.toLowerCase();
-    if (/^[\d.]$/.test(key) || (typed && /^[xsqft]$/.test(key))) typed += key;
+    if (digit) typed += digit;
+    else if (key === "." || (typed && /^[xsqft]$/.test(key))) typed += key;
     else if (typed && key === "tab") typed += "x";
     else if (typed && key === "backspace") typed = typed.slice(0, -1);
     else if (typed && key === "escape") typed = "";
