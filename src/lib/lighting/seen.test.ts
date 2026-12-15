@@ -81,7 +81,7 @@ describe("isSeen", () => {
   it("does not see a stamp under a room's floor, but sees one in a room with no floor yet", () => {
     const rooms = (floor: boolean) => {
       const layer = createStructureLayer("Structures");
-      const room = { id: newId(), shape: square(0, 1000), floor: floor ? { asset: "boards.jpg", scale: 1 } : null };
+      const room = { id: newId(), shape: square(0, 1000), floor: floor ? { asset: "boards.jpg", scale: 1 } : null, entrance: false };
       layer.structures.push({ id: newId(), rooms: [room], wall: null, door: null, window: null, doors: [], windows: [] });
       return crateUnder(layer);
     };

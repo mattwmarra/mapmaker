@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { createLight, defaultLightSettings } from "$lib/lighting/light";
+import { rectangleShape } from "$lib/shapes/shapes";
 import { createStamp } from "$lib/stamps/stamp";
+import { createRoom, createStructure } from "$lib/structures/structures";
 import {
   createLightingLayer,
   createMap,
   createPaintLayer,
   createPathLayer,
   createStampLayer,
+  createStructureLayer,
   parseMap,
   usedAssets,
   type Light,
   type LightingLayer,
+  type Room,
   type Stamp,
   type StampLayer,
+  type StructureLayer,
 } from "./document";
 
 describe("parseMap", () => {
@@ -95,6 +100,17 @@ describe("parseMap", () => {
     const light = (parseMap(JSON.stringify(map)).layers[1] as LightingLayer).lights[0];
 
     expect([light.flicker, light.pulse]).toEqual([0, 0]);
+  });
+
+  it("opens rooms from before entrances as ordinary rooms", () => {
+    const map = createMap("Crypt", 20, 15);
+    const older: Partial<Room> = createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null);
+    delete older.entrance;
+    map.layers.push({ ...createStructureLayer("Buildings"), structures: [createStructure(older as Room, null, null, null)] });
+
+    const layer = parseMap(JSON.stringify(map)).layers[1] as StructureLayer;
+
+    expect(layer.structures[0].rooms[0].entrance).toBe(false);
   });
 
   it("rejects maps from an unknown format version", () => {
