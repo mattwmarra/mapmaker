@@ -2,6 +2,9 @@
   import { onMount, tick, untrack } from "svelte";
   import { menuItem } from "$lib/actions/action";
   import { actions } from "$lib/actions/actions.svelte";
+  import { checkMapAction, flowViewAction } from "$lib/analysis/analysisActions";
+  import CheckPanel from "$lib/analysis/CheckPanel.svelte";
+  import FlowPanel from "$lib/analysis/FlowPanel.svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick, PickedAsset } from "$lib/assets/pick";
@@ -223,6 +226,8 @@
       ...Object.values(map),
       ...Object.values(selectionKeys),
       groupAssets,
+      checkMapAction,
+      flowViewAction,
       ...modeActions(modeSwitch, { paint: paintDrawings, structure: structureTools, light: lightShapes }),
       ...paintDrawings,
       ...drawingActions("floor", "structure.floor", () => structures.floorSettings),
@@ -276,6 +281,7 @@
     menuItem(map.save),
     menuItem(map.saveAs),
     "separator",
+    menuItem(checkMapAction),
     menuItem(map.exportMap),
   ]);
 
@@ -484,6 +490,8 @@
         <DoorPrompt onanswer={(join) => structures.answer(join)} />
       {/if}
       <LabelEditor />
+      <FlowPanel />
+      <CheckPanel {editor} />
       {#if activeMode === "scatter"}
         <ScatterPreview
           {editor}
