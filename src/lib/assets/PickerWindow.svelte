@@ -73,10 +73,11 @@
   function choose(asset: LibraryAsset) {
     const source = sourceFor(asset.path, sources);
     if (!source) return;
-    onclose();
     lastSourcePath = sourcePath;
     recentAssets.use(tab.kind, [asset.path]);
+    // Chosen before closing, since callers read what the picker was opened for from the state closing clears.
     onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
+    onclose();
   }
 
   function onPointerDown(event: PointerEvent) {
