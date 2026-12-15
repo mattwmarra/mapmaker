@@ -15,6 +15,7 @@
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import LayerControls from "./LayerControls.svelte";
+  import { kindNames } from "./kindNames";
   import LayerIcon from "./LayerIcon.svelte";
   import LockIcon from "./LockIcon.svelte";
 
@@ -26,17 +27,6 @@
   }
 
   let { editor, thumbnails, activeLayerId, onactivate }: Props = $props();
-
-  const kindNames: Record<Layer["kind"], string> = {
-    stamps: "Stamp layer",
-    floor: "Texture layer",
-    paint: "Paint layer",
-    water: "Water layer",
-    paths: "Path layer",
-    structure: "Structure layer",
-    lighting: "Lighting layer",
-    labels: "Label layer",
-  };
 
   const DRAG_THRESHOLD = 4;
 
