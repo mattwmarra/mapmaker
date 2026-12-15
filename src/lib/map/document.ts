@@ -1,4 +1,5 @@
 import type { Trace } from "$lib/trace/trace";
+import type { AssetTraits } from "$lib/traits/traits";
 
 export type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "add" | "darken" | "lighten";
 
@@ -288,6 +289,8 @@ export interface MapDocument {
   walls: Wall[];
   doors: Door[];
   trace: Trace | null;
+  // By asset key, for the assets given any. Keys are hashes of the image, so they stay put whichever pack it came from.
+  traits: Record<string, AssetTraits>;
 }
 
 export function defaultGrid(): Grid {
@@ -388,6 +391,7 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     walls: [],
     doors: [],
     trace: null,
+    traits: {},
   };
 }
 
@@ -507,5 +511,7 @@ export function parseMap(json: string): MapDocument {
       for (const path of layer.paths) path.blocksLight ??= false;
   // And maps from before trace images.
   map.trace ??= null;
+  // And before traits.
+  map.traits ??= {};
   return map;
 }
