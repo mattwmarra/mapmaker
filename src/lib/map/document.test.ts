@@ -7,12 +7,14 @@ import {
   createPaintLayer,
   createPathLayer,
   createStampLayer,
+  createWaterLayer,
   parseMap,
   usedAssets,
   type Light,
   type LightingLayer,
   type Stamp,
   type StampLayer,
+  type WaterLayer,
 } from "./document";
 
 describe("parseMap", () => {
@@ -95,6 +97,26 @@ describe("parseMap", () => {
     const light = (parseMap(JSON.stringify(map)).layers[1] as LightingLayer).lights[0];
 
     expect([light.flicker, light.pulse]).toEqual([0, 0]);
+  });
+
+  it("gives maps saved before traits none, and their paint and path layers open ground", () => {
+    const { traits, ...older } = createMap("Crypt", 20, 15);
+    const { terrain: paintTerrain, ...paint } = createPaintLayer("Mud");
+    const { terrain: pathTerrain, ...paths } = createPathLayer("Roads");
+    const parsed = parseMap(JSON.stringify({ ...older, layers: [paint, paths] }));
+
+    expect(parsed.traits).toEqual(traits);
+    expect(parsed.layers).toMatchObject([{ terrain: paintTerrain }, { terrain: pathTerrain }]);
+  });
+
+  it("makes water saved before traits difficult, and lava a hazard", () => {
+    const map = createMap("Crypt", 20, 15);
+    const look = { shape: [], shallow: "#4a1406", shore: 256, foam: false, ripples: true };
+    const bodies = [{ ...look, id: "pond", deep: "#1d4a52" }, { ...look, id: "lava", deep: "#ff8a1f" }];
+    const water = { ...createWaterLayer("Water"), bodies };
+    const parsed = parseMap(JSON.stringify({ ...map, layers: [water] })).layers[0] as WaterLayer;
+
+    expect(parsed.bodies.map((b) => b.terrain)).toEqual(["difficult", "hazard"]);
   });
 
   it("rejects maps from an unknown format version", () => {
