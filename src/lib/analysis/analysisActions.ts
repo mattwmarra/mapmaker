@@ -17,5 +17,8 @@ export const flowViewAction: Action = {
   group: "View",
   scopes: ["global"],
   active: () => analysis.flowShown,
-  run: () => (analysis.flowShown = !analysis.flowShown),
+  run: () => {
+    analysis.flowShown = !analysis.flowShown;
+    analysis.focus = null;
+  },
 };

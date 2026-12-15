@@ -67,7 +67,7 @@
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
   // In window pixels, and turned into map pixels only when asked, so zooming or panning since does not leave it stale.
   let hover: Point | null = null;
-  // Set once the view is, on mount.
+  // Pans the view, which onMount keeps.
   let centerOn: ((point: Point) => void) | null = null;
 
   $effect(() => {
@@ -102,9 +102,9 @@
 
   // The flow view is worked out only while it is shown, since it takes time on every edit.
   function drawAnalysis() {
-    const shown = analysis.flowShown ? analyzeFlow(editor.map) : null;
-    analysis.flow = shown;
-    flow.draw(shown, analysis.focus, editor.map.cellSize);
+    const analyzed = analysis.flowShown ? analyzeFlow(editor.map) : null;
+    analysis.flow = analyzed;
+    flow.draw(analyzed, analysis.focus, editor.map.cellSize);
   }
 
   // Frames are otherwise drawn only on request, so the animation asks for every one while it plays.
