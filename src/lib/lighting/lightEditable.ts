@@ -81,7 +81,7 @@ export function lightEditable(editor: Editor, layerId: string): EditableLayer {
       const pasted = (copied.items as Light[]).map((l) => {
         const start = shift(lightStart(l));
         const end = shift(lightEnd(l));
-        return { ...l, id: newId(), x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+        return { ...l, id: newId(), stamp: null, x1: start.x, y1: start.y, x2: end.x, y2: end.y };
       });
       return { command: addLights(layerId, pasted), ids: pasted.map((l) => l.id) };
     },
