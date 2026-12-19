@@ -29,8 +29,8 @@ pub struct Pack {
 
 #[derive(Serialize)]
 pub struct PackTag {
-    name: String,
-    paths: Vec<PathBuf>,
+    pub name: String,
+    pub paths: Vec<PathBuf>,
 }
 
 // DungeonDraft groups tags into sets, such as a Furniture set holding Beds, Chairs and Tables.
@@ -42,7 +42,7 @@ pub struct PackSet {
 
 #[derive(Serialize)]
 pub struct PackTags {
-    tags: Vec<PackTag>,
+    pub tags: Vec<PackTag>,
     sets: Vec<PackSet>,
 }
 

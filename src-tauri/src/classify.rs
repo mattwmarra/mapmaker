@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 // What an image is for: objects are placed as stamps, patterns tile across floors, terrain blends softly in paint
 // layers, paths run along a drawn curve, walls repeat along a structure's walls and doors and windows sit in them. Other
 // covers DungeonDraft's lights and tilesets, which no tool uses.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Category {
     Objects,
