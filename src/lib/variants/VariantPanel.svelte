@@ -58,6 +58,7 @@
               class="name"
               value={variant.name}
               autofocus
+              onfocus={(e) => e.currentTarget.select()}
               onclick={(e) => e.stopPropagation()}
               onblur={(e) => finishRename(variant, e.currentTarget.value)}
               onkeydown={(e) => {

@@ -84,7 +84,7 @@
     editor.run(updateLayer(id, changes));
   }
 
-  // A new layer goes in the picked group, or the active layer's, on top.
+  // A new layer goes in the picked group, or the active layer's, on top, opening the group and ready to name.
   function add(layer: Layer) {
     if (group) {
       layer.group = group.id;
@@ -93,7 +93,9 @@
       layer.group = active?.group ?? null;
       editor.run(addLayer(layer, activeIndex + 1));
     }
+    if (layer.group) closed.delete(layer.group);
     onactivate(layer.id);
+    renamingId = layer.id;
   }
 
   // The last layer of a group takes the group with it.
@@ -118,6 +120,7 @@
     const made = createLayerGroup(`Group ${editor.map.groups.length + 1}`);
     editor.run(groupLayer(layer.id, made));
     onactivategroup(made.id);
+    renamingId = made.id;
   }
 
   // Out just above the group, as near as it can be to where it was.

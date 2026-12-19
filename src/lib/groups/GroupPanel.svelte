@@ -78,6 +78,13 @@
     else expanded.add(id);
   }
 
+  // A new group opens ready to name, and the focused name scrolls it into view.
+  function addGroup() {
+    const group = library.add([]);
+    expanded.add(group.id);
+    renamingId = group.id;
+  }
+
   function addSubgroup(parent: AssetGroup) {
     const group = library.add([], parent.id);
     expanded.add(parent.id);
@@ -118,7 +125,7 @@
           <path d="M2.5 5 8 7.5 13.5 5M8 7.5v6" />
         </svg>
       </button>
-      <button class="icon" onclick={() => library.add([])} title="New asset group">
+      <button class="icon" onclick={addGroup} title="New asset group">
         <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
       </button>
     </div>
@@ -167,6 +174,7 @@
                 class="name"
                 value={group.name}
                 autofocus
+                onfocus={(e) => e.currentTarget.select()}
                 onclick={(e) => e.stopPropagation()}
                 onblur={(e) => finishRename(group, e.currentTarget.value)}
                 onkeydown={(e) => {

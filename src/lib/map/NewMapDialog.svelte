@@ -31,7 +31,7 @@
     <label class="row">
       <span>Name</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <input type="text" bind:value={name} autofocus />
+      <input type="text" bind:value={name} autofocus onfocus={(e) => e.currentTarget.select()} />
     </label>
     <div class="row">
       <span>Width (squares)</span>

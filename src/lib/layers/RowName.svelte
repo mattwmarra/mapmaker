@@ -20,6 +20,7 @@
     class="name"
     value={name}
     autofocus
+    onfocus={(e) => e.currentTarget.select()}
     onclick={(e) => e.stopPropagation()}
     onblur={(e) => finish(e.currentTarget.value)}
     onkeydown={(e) => {
