@@ -5,10 +5,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 use walkdir::WalkDir;
 
 use crate::classify::{Category, classify};
+use crate::indexing::{LIBRARY_CHANGED, LibraryIndex};
 use crate::pack::{PackTags, Packs, TEXTURES_DIR, is_pack, split_pack_path};
 
 pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
@@ -162,7 +163,7 @@ fn pack_asset(source: &Source, inner: &str) -> LibraryAsset {
     LibraryAsset { path: source.path.join(inner), name, folder: folder.to_string(), category }
 }
 
-fn scan(source: &Source) -> Vec<LibraryAsset> {
+pub fn scan(source: &Source) -> Vec<LibraryAsset> {
     WalkDir::new(&source.path)
         .sort_by_file_name()
         .into_iter()
@@ -172,7 +173,7 @@ fn scan(source: &Source) -> Vec<LibraryAsset> {
         .collect()
 }
 
-fn scan_pack(packs: &Packs, source: &Source) -> io::Result<Vec<LibraryAsset>> {
+pub fn scan_pack(packs: &Packs, source: &Source) -> io::Result<Vec<LibraryAsset>> {
     let pack = packs.get(&source.path)?;
     Ok(pack.images(TEXTURES_DIR).into_iter().map(|inner| pack_asset(source, inner)).collect())
 }
@@ -194,8 +195,10 @@ pub fn library_sources(library: State<Library>) -> Vec<Source> {
 
 #[tauri::command]
 pub fn add_library_source(
+    app: AppHandle,
     library: State<Library>,
     packs: State<Packs>,
+    index: State<LibraryIndex>,
     path: PathBuf,
     pixels_per_cell: u32,
 ) -> Result<Vec<Source>, String> {
@@ -203,37 +206,71 @@ pub fn add_library_source(
     if is_pack(&path) {
         packs.get(&path).map_err(|e| e.to_string())?;
     }
-    library.add(&path, pixels_per_cell).map_err(|e| e.to_string())
+    let known = library.sources().len();
+    let sources = library.add(&path, pixels_per_cell).map_err(|e| e.to_string())?;
+    // Adding a source again only changes its pixels per cell, which the index does not hold.
+    if sources.len() > known
+        && let Some(source) = sources.last()
+    {
+        index.build(&app, &packs, source.clone());
+    }
+    Ok(sources)
 }
 
 #[tauri::command]
-pub fn remove_library_source(library: State<Library>, path: PathBuf) -> Result<Vec<Source>, String> {
-    library.remove(&path).map_err(|e| e.to_string())
+pub fn remove_library_source(
+    app: AppHandle,
+    library: State<Library>,
+    index: State<LibraryIndex>,
+    path: PathBuf,
+) -> Result<Vec<Source>, String> {
+    let sources = library.remove(&path).map_err(|e| e.to_string())?;
+    index.remove(&app, &path);
+    Ok(sources)
 }
 
+// The kind is worked out while indexing, so the source is indexed again.
 #[tauri::command]
 pub fn set_folder_kind(
+    app: AppHandle,
     library: State<Library>,
+    packs: State<Packs>,
+    index: State<LibraryIndex>,
     path: PathBuf,
     folder: String,
     kind: Option<Category>,
 ) -> Result<Vec<Source>, String> {
-    library.set_folder_kind(&path, folder, kind).map_err(|e| e.to_string())
+    let sources = library.set_folder_kind(&path, folder, kind).map_err(|e| e.to_string())?;
+    if let Some(source) = sources.iter().find(|s| s.path == path) {
+        index.build(&app, &packs, source.clone());
+    }
+    Ok(sources)
 }
 
+// Searches leave excluded assets out as they run, so the index stays as it is and open searches only run again.
 #[tauri::command]
-pub fn set_source_excluded(library: State<Library>, path: PathBuf, excluded: bool) -> Result<Vec<Source>, String> {
-    library.set_source_excluded(&path, excluded).map_err(|e| e.to_string())
+pub fn set_source_excluded(
+    app: AppHandle,
+    library: State<Library>,
+    path: PathBuf,
+    excluded: bool,
+) -> Result<Vec<Source>, String> {
+    let sources = library.set_source_excluded(&path, excluded).map_err(|e| e.to_string())?;
+    app.emit(LIBRARY_CHANGED, ()).map_err(|e| e.to_string())?;
+    Ok(sources)
 }
 
 #[tauri::command]
 pub fn set_folder_excluded(
+    app: AppHandle,
     library: State<Library>,
     path: PathBuf,
     folder: String,
     excluded: bool,
 ) -> Result<Vec<Source>, String> {
-    library.set_folder_excluded(&path, folder, excluded).map_err(|e| e.to_string())
+    let sources = library.set_folder_excluded(&path, folder, excluded).map_err(|e| e.to_string())?;
+    app.emit(LIBRARY_CHANGED, ()).map_err(|e| e.to_string())?;
+    Ok(sources)
 }
 
 // Every image comes back with its category, so the browser can switch between kinds without scanning again.

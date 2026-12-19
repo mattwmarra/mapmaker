@@ -4,6 +4,8 @@ mod classify;
 mod export;
 mod export_settings;
 mod groups;
+mod index;
+mod indexing;
 mod keymap;
 mod library;
 mod map_file;
@@ -11,9 +13,12 @@ mod pack;
 mod pdf;
 mod print;
 mod protocols;
+mod query;
 mod recent;
+mod search;
 mod session;
 mod thumbnails;
+mod tokens;
 
 use tauri::Manager;
 
@@ -22,6 +27,7 @@ use asset_store::AssetStore;
 use export::ExportImage;
 use export_settings::LastExport;
 use groups::AssetGroups;
+use indexing::LibraryIndex;
 use keymap::Keymap;
 use library::Library;
 use pack::Packs;
@@ -36,7 +42,15 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let cache_dir = app.path().app_cache_dir()?;
-            app.manage(Library::load(data_dir.join("library.json")));
+            let library = Library::load(data_dir.join("library.json"));
+            let packs = Packs::default();
+            let index = LibraryIndex::default();
+            for source in library.sources() {
+                index.build(app.handle(), &packs, source);
+            }
+            app.manage(library);
+            app.manage(packs);
+            app.manage(index);
             app.manage(AssetGroups::load(data_dir.join("groups.json")));
             app.manage(RecentAssets::load(data_dir.join("recent.json")));
             app.manage(Keymap::load(data_dir.join("keymap.json")));
@@ -46,7 +60,6 @@ pub fn run() {
             app.manage(Thumbnails::new(cache_dir.join("thumbnails")));
             app.manage(ExportImage::default());
             app.manage(AnimatedExport::default());
-            app.manage(Packs::default());
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol("thumb", protocols::thumbnail)
@@ -64,6 +77,11 @@ pub fn run() {
             library::scan_library_source,
             library::find_library_assets,
             library::pack_tags,
+            search::search_library,
+            search::library_range,
+            indexing::asset_variants,
+            indexing::library_folders,
+            indexing::rescan_library_source,
             groups::asset_groups,
             groups::save_asset_groups,
             recent::recent_assets,
