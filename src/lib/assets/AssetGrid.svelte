@@ -1,6 +1,7 @@
 <script lang="ts">
+  import AssetThumb from "./AssetThumb.svelte";
   import { visibleRows } from "./grid";
-  import { thumbnailUrl, type GroupMarks, type LibraryAsset } from "./library";
+  import type { GroupMarks, LibraryAsset } from "./library";
 
   interface Props {
     assets: LibraryAsset[];
@@ -42,7 +43,7 @@
           onclick={(event) => onselect(asset, event)}
           oncontextmenu={(event) => onmenu?.(asset, event)}
         >
-          <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
+          <AssetThumb path={asset.path} />
         </button>
         {#if group}
           <button
@@ -95,12 +96,6 @@
 
   .thumb.selected {
     border-color: #d9a441;
-  }
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
   }
 
   .star {

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ask } from "$lib/ui/dialogs";
   import { SvelteSet } from "svelte/reactivity";
-  import { librarySources, thumbnailUrl } from "$lib/assets/library";
+  import AssetThumb from "$lib/assets/AssetThumb.svelte";
+  import { librarySources } from "$lib/assets/library";
   import { selectAssets } from "$lib/assets/multiSelect";
   import { sourceFor, type Pick } from "$lib/assets/pick";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
@@ -204,7 +205,7 @@
               onclick={(event) => pickMember(group, member.path, event)}
               title="Place this asset. Ctrl+click or Shift+click to place from several."
             >
-              <img src={thumbnailUrl(member.path)} alt="" draggable="false" loading="lazy" />
+              <span class="swatch"><AssetThumb path={member.path} lazy /></span>
               <span class="name" title={member.path}>{fileName(member.path)}</span>
             </button>
             <NumberField
@@ -392,10 +393,10 @@
     border-color: #d9a441;
   }
 
-  .member img {
+  .member .swatch {
+    flex: none;
     width: 28px;
     height: 28px;
-    object-fit: contain;
     background: #2b2e36;
     border-radius: 3px;
   }

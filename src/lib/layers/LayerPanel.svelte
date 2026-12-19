@@ -16,6 +16,7 @@
   import { maskMenu, masking } from "$lib/masks/masking.svelte";
   import MaskThumb from "$lib/masks/MaskThumb.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
+  import Spinner from "$lib/ui/Spinner.svelte";
   import LayerControls from "./LayerControls.svelte";
   import { kindNames } from "./kindNames";
   import LayerIcon from "./LayerIcon.svelte";
@@ -177,6 +178,8 @@
           <span class="thumb" style:aspect-ratio={aspect}>
             {#if thumbnails.has(layer.id)}
               <img src={thumbnails.get(layer.id)} alt="" draggable="false" />
+            {:else}
+              <Spinner />
             {/if}
           </span>
           {#if renamingId === layer.id}
