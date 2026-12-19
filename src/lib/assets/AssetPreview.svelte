@@ -18,7 +18,14 @@
   const fileName = $derived(asset.source.split(/[\\/]/).at(-1));
 </script>
 
-<div class="preview" role="tooltip" bind:clientWidth={width} bind:clientHeight={height} style:left="{left}px" style:top="{top}px">
+<div
+  class="preview"
+  role="tooltip"
+  bind:clientWidth={width}
+  bind:clientHeight={height}
+  style:left="{left}px"
+  style:top="{top}px"
+>
   <!-- Thumbnails are made at 128 pixels, so they are shown at that size rather than blown up. -->
   <span class="image"><AssetThumb path={asset.path} /></span>
   <strong>{asset.name}</strong>

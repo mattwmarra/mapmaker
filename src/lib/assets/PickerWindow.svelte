@@ -111,7 +111,14 @@
     <p class="hint">No {tab.label.toLowerCase()} {query.query ? "match" : "in the library"}.</p>
   {/if}
   {#key results.query}
-    <AssetGrid bind:this={grid} list={results} selectedPaths={new Set()} onselect={choose} group={null} ontogglemember={() => {}} />
+    <AssetGrid
+      bind:this={grid}
+      list={results}
+      selectedPaths={new Set()}
+      onselect={choose}
+      group={null}
+      ontogglemember={() => {}}
+    />
   {/key}
 </div>
 

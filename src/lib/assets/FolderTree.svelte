@@ -148,7 +148,7 @@
         onclick={() => onscope({ source: row.source, folder: row.folder || null })}
         ondblclick={() => row.parent && toggle(row)}
         oncontextmenu={(e) => openMenu(e, row)}
-        title={row.dimmed ? `${row.folder || row.source}\nLeft out of searches across the library` : row.folder || row.source}
+        title={row.dimmed ? `${row.folder || row.source}\nLeft out of library searches` : row.folder || row.source}
       >
         <span class="name">{row.name}</span>
         <span class="count">{row.count.toLocaleString()}</span>

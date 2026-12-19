@@ -37,7 +37,8 @@
   const first = $derived(rows.first * columns);
   const last = $derived(Math.min(rows.last * columns, list.total) - 1);
   const shown = $derived(Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i));
-  const inFamily = (index: number) => family !== null && index >= family.index && index < family.index + family.variants.length;
+  const inFamily = (index: number) =>
+    family !== null && index >= family.index && index < family.index + family.variants.length;
 
   $effect(() => {
     if (last >= first) list.load(first, last);
