@@ -3,7 +3,7 @@ import { createGroup, groupPick, groupRows, moveGroup, setWeight, toggleMember, 
 
 const oak = "C:\\assets\\forest\\oak.png";
 const pine = "C:\\assets\\forest\\pine.png";
-const forestFolder = { path: "C:\\assets\\forest", pixelsPerCell: 200, folderKinds: {} };
+const forestFolder = { path: "C:\\assets\\forest", pixelsPerCell: 200, folderKinds: {}, excluded: false, excludedFolders: [] };
 
 describe("createGroup", () => {
   it("starts every member at weight 1", () => {

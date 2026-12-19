@@ -13,6 +13,10 @@ export interface Source {
   pixelsPerCell: number;
   // The kinds set on folders, keyed by the folder inside the source and "" for the source itself.
   folderKinds: Record<string, Category>;
+  // Left out of searches across the whole library, though still searchable on its own.
+  excluded: boolean;
+  // Folders inside the source left out the same way, their subfolders with them.
+  excludedFolders: string[];
 }
 
 export interface LibraryAsset {
@@ -63,3 +67,69 @@ export interface GroupMarks {
 export const importAsset = (path: string) => invoke<string>("import_asset", { path });
 
 export const assetUrl = (key: string) => convertFileSrc(key, "mapasset");
+
+// A search across the library. Plain words must all match; "size:2x3" keeps one footprint, "-word" leaves out what
+// matches it and "pack:name" keeps sources whose name holds it.
+export interface LibraryQuery {
+  categories: Category[];
+  query: string;
+  // One source, which searches it even when excluded. Null searches every source that is not excluded.
+  source: string | null;
+  // A folder inside that source, its subfolders included. Needs a source.
+  folder: string | null;
+  sort: "relevance" | "name" | "recent";
+  // Recently used paths, most recent first, which the recent sort puts ahead of the rest.
+  recent: string[];
+  // One result per family of variants, such as the A1 to A31 of a vine, rather than one per image.
+  collapse: boolean;
+}
+
+export interface FoundAsset extends LibraryAsset {
+  source: string;
+  // The footprint from the name, such as "2x3", when it has one.
+  size: string | null;
+  // How many images the family holds when collapsed, otherwise 1.
+  variants: number;
+}
+
+export interface LibraryPage {
+  total: number;
+  assets: FoundAsset[];
+  // Matches left out because their source or folder is excluded, so an empty search can say where to look.
+  excludedMatches: number;
+  // The index is still being built, so the results may be incomplete.
+  indexing: boolean;
+}
+
+export interface LibraryFolder {
+  source: string;
+  // "" for the source itself.
+  folder: string;
+  count: number;
+  excluded: boolean;
+}
+
+export const searchLibrary = (query: LibraryQuery, offset: number, limit: number) =>
+  invoke<LibraryPage>("search_library", { query, offset, limit });
+
+// Every image in the family the asset belongs to, in name order.
+export const assetVariants = (path: string, categories: Category[]) =>
+  invoke<FoundAsset[]>("asset_variants", { path, categories });
+
+// The folders holding assets of these categories, in every source, with how many each holds below it.
+export const libraryFolders = (categories: Category[]) => invoke<LibraryFolder[]>("library_folders", { categories });
+
+// The paths of a search from one result to another, both included, for Shift selecting.
+export const libraryRange = (query: LibraryQuery, from: string, to: string) =>
+  invoke<string[]>("library_range", { query, from, to });
+
+export const setSourceExcluded = (path: string, excluded: boolean) =>
+  invoke<Source[]>("set_source_excluded", { path, excluded });
+
+export const setFolderExcluded = (path: string, folder: string, excluded: boolean) =>
+  invoke<Source[]>("set_folder_excluded", { path, folder, excluded });
+
+export const rescanLibrarySource = (path: string) => invoke<void>("rescan_library_source", { path });
+
+// Sent whenever the index changes, such as when a source finishes indexing, so open searches run again.
+export const LIBRARY_CHANGED = "library-changed";
