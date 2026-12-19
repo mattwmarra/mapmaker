@@ -11,7 +11,7 @@
   );
 </script>
 
-<!-- A status line along the bottom of the canvas, so the keys for what is in hand are always in view. -->
+<!-- The status bar under the canvas, so the keys for what is in hand are always in view. -->
 <div class="hints">
   {#if hints.description}<span class="description">{hints.description}</span>{/if}
   {#each keyed as { id, key, label } (id)}
@@ -24,11 +24,6 @@
 
 <style>
   .hints {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5;
     display: flex;
     align-items: center;
     gap: 14px;

@@ -153,12 +153,10 @@
 </div>
 
 <style>
-  /* Floats over the top-right corner of the canvas. */
+  /* At the far end of the options bar. */
   .grid-menu {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 5;
+    position: relative;
+    margin-left: auto;
     color: var(--text);
     font-size: 12px;
   }
@@ -178,7 +176,6 @@
     background: var(--bg-well);
     border: 1px solid var(--border);
     border-radius: 3px;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
   }
 
   .trigger:hover,

@@ -465,7 +465,6 @@
       />
     </LibraryColumn>
     <div class="workspace">
-      <MapCanvas bind:this={mapCanvas} {editor} {tool} animating={lighting && animationPreview.on} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
         {editor}
         mode={activeMode}
@@ -507,39 +506,42 @@
             onlayer={(id) => (chosenLayerId = id)}
           />
         {/if}
+        <GridMenu {editor} />
       </ViewportHeader>
-      <GridMenu {editor} />
-      {#if (building || editing) && layerId && layerKind === "structure"}
-        <StructureEditor
-          {editor}
-          {layerId}
-          mode={structures}
-          selection={structureSelection}
-          {editing}
-          scale={placeScale}
-          onkind={(kind) => (structures.browsing = kind)}
-          ontool={chooseStructureTool}
-        />
-      {/if}
-      {#if building && structures.question}
-        <DoorPrompt onanswer={(join) => structures.answer(join)} />
-      {/if}
-      <LabelEditor />
+      <div class="viewport">
+        <MapCanvas bind:this={mapCanvas} {editor} {tool} animating={lighting && animationPreview.on} onthumbnails={(t) => (thumbnails = t)} />
+        {#if (building || editing) && layerId && layerKind === "structure"}
+          <StructureEditor
+            {editor}
+            {layerId}
+            mode={structures}
+            selection={structureSelection}
+            {editing}
+            scale={placeScale}
+            onkind={(kind) => (structures.browsing = kind)}
+            ontool={chooseStructureTool}
+          />
+        {/if}
+        {#if building && structures.question}
+          <DoorPrompt onanswer={(join) => structures.answer(join)} />
+        {/if}
+        <LabelEditor />
+        <FlowPanel />
+        <CheckPanel {editor} />
+        {#if activeMode === "scatter"}
+          <ScatterPreview
+            {editor}
+            {brush}
+            pick={usablePick}
+            settings={scatter.settings}
+            {placeScale}
+            open={scatter.previewOpen}
+            ontoggle={() => (scatter.previewOpen = !scatter.previewOpen)}
+          />
+          <StrokePanel lastStroke={scatter.lastStroke} />
+        {/if}
+      </div>
       <ToolHints {scopes} />
-      <FlowPanel />
-      <CheckPanel {editor} />
-      {#if activeMode === "scatter"}
-        <ScatterPreview
-          {editor}
-          {brush}
-          pick={usablePick}
-          settings={scatter.settings}
-          {placeScale}
-          open={scatter.previewOpen}
-          ontoggle={() => (scatter.previewOpen = !scatter.previewOpen)}
-        />
-        <StrokePanel lastStroke={scatter.lastStroke} />
-      {/if}
     </div>
     <div class="sidebar">
       <LayerPanel
@@ -615,7 +617,15 @@
   }
 
   .workspace {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .viewport {
     position: relative;
     flex: 1;
+    min-height: 0;
   }
 </style>

@@ -254,7 +254,7 @@
 <style>
   .structure-editor {
     position: absolute;
-    top: 48px;
+    top: 8px;
     left: 8px;
     z-index: 5;
     display: flex;

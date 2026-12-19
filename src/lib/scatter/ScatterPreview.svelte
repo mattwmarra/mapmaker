@@ -128,7 +128,7 @@
   .scatter-preview {
     position: absolute;
     top: 8px;
-    right: 46px;
+    right: 8px;
     z-index: 5;
     display: flex;
     flex-direction: column;

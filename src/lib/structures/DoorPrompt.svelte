@@ -24,7 +24,7 @@
 <style>
   .prompt {
     position: absolute;
-    top: 48px;
+    top: 8px;
     left: 50%;
     z-index: 6;
     transform: translateX(-50%);

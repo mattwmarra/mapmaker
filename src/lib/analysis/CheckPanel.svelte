@@ -85,7 +85,7 @@
 <style>
   .check-panel {
     position: absolute;
-    top: 48px;
+    top: 8px;
     right: 8px;
     z-index: 5;
     display: flex;

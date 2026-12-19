@@ -27,7 +27,7 @@
   let { editor, mode, chosenMode, snapping, onmode, onsnapping, children }: Props = $props();
 </script>
 
-<!-- Floats over the canvas like Blender's viewport header. -->
+<!-- Docked above the canvas like Photoshop's options bar. -->
 <div class="header">
   <ModeBar chosen={chosenMode} active={mode} {onmode} />
   <!-- Scattering places at random on purpose and lights are drawn freehand, so neither snaps. -->
@@ -73,24 +73,18 @@
 
 <style>
   .header {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    /* Leaves room for the grid button in the corner; a long bar wraps under itself instead of running over it. */
-    right: 56px;
+    position: relative;
     z-index: 5;
     display: flex;
     flex-wrap: wrap;
-    pointer-events: none;
     align-items: center;
     gap: 6px;
+    min-height: 28px;
+    padding: 4px 6px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--divider);
     color: var(--text);
     font-size: 12px;
-  }
-
-  .header > :global(*) {
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
-    pointer-events: auto;
   }
 
   .toggle {
