@@ -304,6 +304,7 @@
 
     function onWheel(event: WheelEvent) {
       event.preventDefault();
+      if (tool?.wheel?.(event)) return;
       const rect = host.getBoundingClientRect();
       const factor = Math.exp(-event.deltaY * 0.0015);
       view = zoomAt(view, { x: event.clientX - rect.left, y: event.clientY - rect.top }, factor);

@@ -6,7 +6,7 @@ const selecting = ["Shift+click adds", "Shift turns by 15°, Alt by 90°"];
 const pointerHints: Record<string, string[]> = {
   edit: selecting,
   "place.selecting": selecting,
-  "place.placing": ["Shift+click places the same asset again"],
+  "place.placing": ["Shift+click places the same asset again", "Shift+scroll turns by 15°"],
   light: ["Alt draws over a light"],
   scatter: ["Alt+right-drag sizes the brush"],
   "edit.group": ["Drag anywhere to move the whole group"],

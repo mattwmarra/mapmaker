@@ -4,7 +4,7 @@ import type { Pick } from "$lib/assets/pick";
 import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
-import { QUARTER_TURN } from "$lib/edit/transform";
+import { QUARTER_TURN, ROTATION_SNAP } from "$lib/edit/transform";
 import { snapPoint } from "$lib/grid/snap";
 import type { Editor } from "$lib/map/editor";
 import { traitsOf } from "$lib/traits/traits";
@@ -14,6 +14,9 @@ import type { PlaceOrder } from "./placeOrder";
 import { createStamp, stampScale } from "./stamp";
 import { placeStamps } from "./stampLights";
 import { mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
+
+// What one notch of a mouse wheel scrolls. A trackpad sends many smaller steps, which add up to a notch before turning.
+const NOTCH = 100;
 
 export function createStampTool(
   editor: Editor,
@@ -34,6 +37,7 @@ export function createStampTool(
   let free = false;
   // A group draws a new asset after each stamp, but Shift keeps one worth placing again.
   let keeping = false;
+  let spin = 0;
   // The wall a press slides the stamp along until it is let go.
   let sliding: Segment | null = null;
   // Found again only after the map changes, rather than on every move.
@@ -148,6 +152,17 @@ export function createStampTool(
       const mount = sliding && pointer && mountAt(pointer);
       sliding = null;
       if (asset && mount) place(asset.key, mount, mount.rotation);
+    },
+    // Windows sends Shift+scroll as sideways scrolling.
+    wheel: (event) => {
+      if (!event.shiftKey) return false;
+      spin += event.deltaY || event.deltaX;
+      const notches = Math.trunc(spin / NOTCH);
+      if (notches !== 0) {
+        orientation.turn(notches * ROTATION_SNAP);
+        spin -= notches * NOTCH;
+      }
+      return true;
     },
     viewChanged: showNext,
   };
