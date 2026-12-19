@@ -1,10 +1,13 @@
 import { message } from "$lib/ui/dialogs";
-import { findLibraryAssets, type AssetKind, type Category, type LibraryAsset } from "./library";
+import { findLibraryAssets, type AssetKind, type Category, type LibraryAsset, type LibraryQuery } from "./library";
 import { addRecent, loadRecent, recentFirst, saveRecent, type AssetSort, type Recent } from "./recent";
 
 // Shared by the asset browser and every picker window, so a pick in one moves up in the other.
 class RecentAssets {
   sort = $state<AssetSort>("name");
+  // A search ranks by relevance until another sort is chosen during one. Kept for the session only, since the saved
+  // sort is the one for browsing.
+  relevance = $state(true);
   // Not reactive: a pick should not reshuffle the grid under the pointer.
   private kinds: Recent["kinds"] = {};
   private loading: Promise<void> | null = null;
@@ -15,6 +18,10 @@ class RecentAssets {
       this.sort = recent.sort;
     });
     return this.loading;
+  }
+
+  sortFor(searching: boolean): LibraryQuery["sort"] {
+    return searching && this.relevance ? "relevance" : this.sort;
   }
 
   paths(kind: AssetKind) {
