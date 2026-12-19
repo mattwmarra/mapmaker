@@ -74,14 +74,28 @@
   let hover: Point | null = null;
   // Pans the view, which onMount keeps.
   let centerOn: ((point: Point) => void) | null = null;
+  let toolCursor = "";
+  // Space and the middle button pan whatever the tool, so their hand wins over the tool's cursor.
+  let panCursor: "" | "grab" | "grabbing" = "";
+
+  // With no tool the layer can't take the mode's work, such as a locked layer, so a click would do nothing.
+  function showCursor() {
+    host.style.cursor = panCursor || (tool ? toolCursor : "not-allowed");
+  }
 
   $effect(() => {
-    if (!ready || !tool) return;
+    if (!ready) return;
+    if (!tool) return showCursor();
     const active = tool;
-    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor), toScreen });
+    const setCursor = (cursor: string) => {
+      toolCursor = cursor;
+      showCursor();
+    };
+    active.attach({ overlay, scene, zoom: () => zoom, setCursor, toScreen });
+    showCursor();
     return () => {
       active.detach();
-      host.style.cursor = "";
+      toolCursor = "";
       menu = null;
     };
   });
@@ -300,6 +314,11 @@
       focusedAt = event.timeStamp;
     }
 
+    function panning() {
+      panCursor = panFrom ? "grabbing" : spaceHeld ? "grab" : "";
+      showCursor();
+    }
+
     function onPointerDown(event: PointerEvent) {
       // Clicking into the window from another app only brings it forward; it should not place, paint or select.
       if (event.timeStamp - focusedAt < REFOCUS_MS) return;
@@ -309,6 +328,7 @@
       if (isPan) {
         panFrom = { x: event.clientX, y: event.clientY };
         host.setPointerCapture(event.pointerId);
+        panning();
       } else if (event.button === 0 && tool) {
         toolDragging = true;
         host.setPointerCapture(event.pointerId);
@@ -344,6 +364,7 @@
       panFrom = null;
       brushFrom = null;
       toolDragging = false;
+      panning();
       if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }
 
@@ -412,7 +433,10 @@
     resizing.observe(host);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
     for (const type of INPUT_EVENTS) window.addEventListener(type, requestFrame, true);
-    const unregister = actions.register(viewActions(zoomCentered, fit, (held) => (spaceHeld = held)));
+    const unregister = actions.register(viewActions(zoomCentered, fit, (held) => {
+      spaceHeld = held;
+      panning();
+    }));
 
     return () => {
       destroyed = true;

@@ -432,6 +432,11 @@
     opacity: 0.6;
   }
 
+  li.dragging,
+  li.dragging :global(*) {
+    cursor: grabbing;
+  }
+
   /* A dragged row lands above its target when moving up the stack and below it when moving down. */
   li.drop-above {
     box-shadow: inset 0 2px 0 var(--accent);

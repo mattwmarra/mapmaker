@@ -190,6 +190,7 @@ export function createEditTool(
       const grip = box && gripAt(box, point, px(), handles(), rotates());
       if (box && grip) {
         gesture = startGrip(grip, box, point);
+        if (gesture.kind === "rotate") context.setCursor("grabbing");
         return;
       }
 
@@ -206,6 +207,7 @@ export function createEditTool(
       } else {
         if (!event.shiftKey) selection.set([]);
         gesture = { kind: "box", from: point, to: point, additive: event.shiftKey };
+        context.setCursor("crosshair");
       }
     },
     move(point, event) {
@@ -213,7 +215,8 @@ export function createEditTool(
         const grip = gripUnder(point);
         const resize = (handle: Handle) => (layer.stretchHandles ? resizeCursor(handle) : "nwse-resize");
         const onPoint = itemPointAt(itemPoints(), point, px()) !== null;
-        context.setCursor(onPoint ? "move" : grip === "rotate" ? "grab" : grip ? resize(grip) : "");
+        const over = onPoint || (!grip && itemUnder(point) !== null);
+        context.setCursor(over ? "move" : grip === "rotate" ? "grab" : grip ? resize(grip) : "");
         // The canvas has no tooltips, so the knob says how to snap while the pointer is over it.
         if (grip === "rotate") showLabel(label, "Shift: 15° steps   Alt: 90°", point, context.zoom());
         else label.visible = false;
@@ -251,6 +254,7 @@ export function createEditTool(
       const finished = gesture;
       gesture = null;
       label.visible = false;
+      if (finished?.kind === "rotate" || finished?.kind === "box") context.setCursor("");
       if (finished?.kind === "box") finishBox(finished.from, finished.to, finished.additive);
       else editor.commitPreview();
       draw();

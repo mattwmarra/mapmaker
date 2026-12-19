@@ -101,11 +101,14 @@ export function createStampTool(
     attach: (canvas) => {
       context = canvas;
       context.overlay.addChild(preview, label);
+      // The arrow with a plus says a click adds a copy of what follows the pointer.
+      context.setCursor("copy");
       unsubscribe = orientation.subscribe(showNext);
       unsubscribeEditor = editor.subscribe(() => (walls = null));
     },
     detach: () => {
       attached = false;
+      context.setCursor("");
       unsubscribe();
       unsubscribeEditor();
       preview.destroy();

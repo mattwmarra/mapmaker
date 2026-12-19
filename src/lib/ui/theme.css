@@ -56,6 +56,27 @@ img {
   -webkit-user-drag: none;
 }
 
+/* A hand over whatever acts on a click, and a no-entry sign over a control that can't be used right now. Wrapped in
+   :where() so a component's own cursor, such as a number field's scrub arrows, always wins. */
+:where(
+    button,
+    select,
+    summary,
+    label:has(> input[type="checkbox"]),
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="color"],
+    [role="menuitem"],
+    [role="tab"],
+    [role="radio"]
+  ) {
+  cursor: pointer;
+}
+
+:where(button, select, input, label):is(:disabled, :has(> input:disabled)) {
+  cursor: not-allowed;
+}
+
 :focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
