@@ -1,6 +1,6 @@
 import { Sprite, Texture } from "pixi.js";
 import { loadPick } from "$lib/assets/loadPick";
-import { drawAsset, type Pick } from "$lib/assets/pick";
+import type { Pick } from "$lib/assets/pick";
 import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
@@ -10,6 +10,7 @@ import type { Editor } from "$lib/map/editor";
 import { traitsOf } from "$lib/traits/traits";
 import type { Segment } from "$lib/walls/walls";
 import type { Orientation } from "./orientation";
+import type { PlaceOrder } from "./placeOrder";
 import { createStamp, stampScale } from "./stamp";
 import { placeStamps } from "./stampLights";
 import { mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
@@ -21,13 +22,14 @@ export function createStampTool(
   snap: boolean,
   placeScale: number,
   orientation: Orientation,
+  order: PlaceOrder,
   blocksLight: boolean,
   onstop: () => void,
 ): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
   const label = createLabel();
   let context: CanvasContext;
-  let next = drawAsset(pick);
+  const next = () => order.current;
   let pointer: Point | null = null;
   let free = false;
   // A group draws a new asset after each stamp, but Shift keeps one worth placing again.
@@ -37,14 +39,15 @@ export function createStampTool(
   // Found again only after the map changes, rather than on every move.
   let walls: Segment[] | null = null;
   let unsubscribe = () => {};
+  let unsubscribeOrder = () => {};
   let unsubscribeEditor = () => {};
   // Loads can finish after the tool is swapped out, when the preview sprite is already destroyed.
   let attached = true;
   const loaded = loadPick(pick, (path) => {
-    if (attached && path === next.path) showNext();
+    if (attached && path === next().path) showNext();
   });
 
-  const scale = () => stampScale(editor.map.cellSize, next.pixelsPerCell) * placeScale;
+  const scale = () => stampScale(editor.map.cellSize, next().pixelsPerCell) * placeScale;
 
   const size = () => ({ width: preview.texture.width * scale(), height: preview.texture.height * scale() });
 
@@ -60,7 +63,7 @@ export function createStampTool(
   // A wall-mounted stamp hangs on the nearest wall within a square. Snapping slides it along the wall in whole squares.
   // Alt places one freely, though not once a press has it sliding along a wall.
   function mountAt(point: Point): Mount | null {
-    const asset = loaded.get(next.path);
+    const asset = loaded.get(next().path);
     if (!asset || !traitsOf(editor.map, asset.key).wallMounted) return null;
     if (free && !sliding) return null;
     walls ??= mountingWalls(editor.map);
@@ -71,12 +74,12 @@ export function createStampTool(
   function place(key: string, at: Point, rotation: number) {
     const stamp = { ...createStamp(key, at, scale()), rotation, flipX: orientation.flipX, blocksLight };
     editor.run(placeStamps(editor.map, layerId, [stamp]));
-    if (!keeping) next = drawAsset(pick);
-    showNext();
+    if (keeping) showNext();
+    else order.placed();
   }
 
   function showNext() {
-    const asset = loaded.get(next.path);
+    const asset = loaded.get(next().path);
     preview.texture = asset?.texture ?? Texture.EMPTY;
     preview.scale.set(orientation.flipX ? -scale() : scale(), scale());
     preview.visible = asset !== undefined && pointer !== null;
@@ -106,12 +109,14 @@ export function createStampTool(
       // The arrow with a plus says a click adds a copy of what follows the pointer.
       context.setCursor("copy");
       unsubscribe = orientation.subscribe(showNext);
+      unsubscribeOrder = order.subscribe(showNext);
       unsubscribeEditor = editor.subscribe(() => (walls = null));
     },
     detach: () => {
       attached = false;
       context.setCursor("");
       unsubscribe();
+      unsubscribeOrder();
       unsubscribeEditor();
       preview.destroy();
       label.destroy();
@@ -129,7 +134,7 @@ export function createStampTool(
     },
     // A wall-mounted stamp lands on release, so dragging along the wall first slides it into place.
     down: (point, event) => {
-      const asset = loaded.get(next.path);
+      const asset = loaded.get(next().path);
       if (!asset) return;
       pointer = point;
       free = event.altKey;
@@ -139,7 +144,7 @@ export function createStampTool(
       else place(asset.key, placeAt(point, orientation.rotation), orientation.rotation);
     },
     up: () => {
-      const asset = loaded.get(next.path);
+      const asset = loaded.get(next().path);
       const mount = sliding && pointer && mountAt(pointer);
       sliding = null;
       if (asset && mount) place(asset.key, mount, mount.rotation);

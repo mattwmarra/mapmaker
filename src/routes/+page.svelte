@@ -65,6 +65,7 @@
   import { ScatterMode } from "$lib/scatter/scatterMode.svelte";
   import StrokePanel from "$lib/scatter/StrokePanel.svelte";
   import { Orientation } from "$lib/stamps/orientation";
+  import { PlaceOrder } from "$lib/stamps/placeOrder";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
   import { stampActions } from "$lib/stamps/stampActions";
   import { createStampTool } from "$lib/stamps/stampTool";
@@ -91,6 +92,7 @@
   const editSelection = new Selection();
   const clipboard = new Clipboard();
   const orientation = new Orientation();
+  const placeOrder = new PlaceOrder(() => usablePick);
   const groups = new GroupLibrary();
   const brush = new Brush();
   const structures = new StructureMode(editor);
@@ -221,7 +223,7 @@
       return tool ?? createPickPrompt(askForArt);
     }
     return usablePick
-      ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeBlocksLight, () => (picked = null))
+      ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeOrder, placeBlocksLight, () => (picked = null))
       : null;
   });
   const groupMarks = $derived(
@@ -280,7 +282,7 @@
         snap: () => snapping,
         cursor: () => mapCanvas?.cursor() ?? null,
       }),
-      ...stampActions(orientation),
+      ...stampActions(orientation, placeOrder),
       ...swapActions({ editor, selection, layer: () => editable, picked: () => usablePick }),
       ...lightActions(() => selectedLight ?? lights.settings, changeLight, visionHeld),
     ]);
@@ -483,7 +485,7 @@
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter.settings} />
         {:else if activeMode === "place"}
-          <PlaceBar bind:blocksLight={placeBlocksLight} />
+          <PlaceBar bind:blocksLight={placeBlocksLight} order={usablePick ? placeOrder : null} />
         {:else if painting}
           <PaintBar {paint} {brush} {layerKind} onkinds={followLayer} />
         {:else if drawingPaths}
