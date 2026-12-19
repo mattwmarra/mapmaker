@@ -20,6 +20,7 @@
     type Source,
   } from "./library";
   import LibraryFolders from "./LibraryFolders.svelte";
+  import { sourceName } from "./folders";
 
   interface Props {
     onclose: () => void;
@@ -41,8 +42,6 @@
   const rescanning = new SvelteSet<string>();
 
   const trees = $derived(folderTrees(folders));
-
-  const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
   async function refresh() {
     try {
