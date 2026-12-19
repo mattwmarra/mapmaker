@@ -454,7 +454,7 @@
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
-    <LibraryColumn>
+    <LibraryColumn onmanage={() => {}}>
       <GroupPanel
         library={groups}
         {picked}
