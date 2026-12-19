@@ -30,6 +30,8 @@ export function createStampTool(
   let next = drawAsset(pick);
   let pointer: Point | null = null;
   let free = false;
+  // A group draws a new asset after each stamp, but Shift keeps one worth placing again.
+  let keeping = false;
   // The wall a press slides the stamp along until it is let go.
   let sliding: Segment | null = null;
   // Found again only after the map changes, rather than on every move.
@@ -69,7 +71,7 @@ export function createStampTool(
   function place(key: string, at: Point, rotation: number) {
     const stamp = { ...createStamp(key, at, scale()), rotation, flipX: orientation.flipX, blocksLight };
     editor.run(placeStamps(editor.map, layerId, [stamp]));
-    next = drawAsset(pick);
+    if (!keeping) next = drawAsset(pick);
     showNext();
   }
 
@@ -131,6 +133,7 @@ export function createStampTool(
       if (!asset) return;
       pointer = point;
       free = event.altKey;
+      keeping = event.shiftKey;
       const mount = mountAt(point);
       if (mount) sliding = mount.wall;
       else place(asset.key, placeAt(point, orientation.rotation), orientation.rotation);
