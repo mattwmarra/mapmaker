@@ -22,6 +22,7 @@
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import { maskMenu } from "$lib/masks/masking.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
+  import VariantMenu from "$lib/variants/VariantMenu.svelte";
   import LayerControls from "./LayerControls.svelte";
   import LayerIcon from "./LayerIcon.svelte";
   import LayerRow from "./LayerRow.svelte";
@@ -232,7 +233,10 @@
 </script>
 
 <section>
-  <header>Layers</header>
+  <header>
+    Layers
+    <VariantMenu {editor} />
+  </header>
 
   <LayerControls {editor} {active} {group} />
 
@@ -338,7 +342,12 @@
   }
 
   header {
-    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 20px;
+    padding: 5px 6px 5px 10px;
     color: var(--text-strong);
     font-size: 11px;
     font-weight: 600;
