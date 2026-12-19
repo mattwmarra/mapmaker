@@ -441,6 +441,28 @@
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
+    <div class="library">
+      <GroupPanel
+        library={groups}
+        {picked}
+        onpick={pick}
+        onstopplacing={() => (picked = null)}
+      />
+      <AssetBrowser
+        kind={drawingPaths ? "paths" : painting ? "patterns" : building ? structures.browsing : "objects"}
+        tabs={assetTabs(activeMode, structures.tool, structures.browsing)}
+        onkind={(kind) => (structures.browsing = kind)}
+        {picked}
+        onpick={pick}
+        choice={modeArt ? modeArt.asset : building ? structures.art(structures.browsing).asset : null}
+        onchoose={(asset) =>
+          modeArt ? modeArt.pick(asset) : structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
+        group={building || modeArt ? null : groupMarks}
+        ontogglemember={toggleGroupMember}
+        scale={placeScale}
+        onscale={(s) => (placeScale = s)}
+      />
+    </div>
     <div class="workspace">
       <MapCanvas bind:this={mapCanvas} {editor} {tool} animating={lighting && animationPreview.on} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
@@ -537,26 +559,6 @@
       {:else if editing && layerId && layerUsable && layerKind === "paths"}
         <PathPanel {editor} selection={editSelection} {layerId} />
       {/if}
-      <GroupPanel
-        library={groups}
-        {picked}
-        onpick={pick}
-        onstopplacing={() => (picked = null)}
-      />
-      <AssetBrowser
-        kind={drawingPaths ? "paths" : painting ? "patterns" : building ? structures.browsing : "objects"}
-        tabs={assetTabs(activeMode, structures.tool, structures.browsing)}
-        onkind={(kind) => (structures.browsing = kind)}
-        {picked}
-        onpick={pick}
-        choice={modeArt ? modeArt.asset : building ? structures.art(structures.browsing).asset : null}
-        onchoose={(asset) =>
-          modeArt ? modeArt.pick(asset) : structures.choose(structures.browsing, asset, layerId, cellSize, placeScale)}
-        group={building || modeArt ? null : groupMarks}
-        ontogglemember={toggleGroupMember}
-        scale={placeScale}
-        onscale={(s) => (placeScale = s)}
-      />
     </div>
   </div>
 </main>
@@ -610,10 +612,20 @@
     min-height: 0;
   }
 
+  .library,
   .sidebar {
     display: flex;
     flex-direction: column;
     width: 300px;
+    background: #24272e;
+  }
+
+  .library {
+    border-right: 1px solid #33363e;
+  }
+
+  .sidebar {
+    overflow-y: auto;
     border-left: 1px solid #33363e;
   }
 

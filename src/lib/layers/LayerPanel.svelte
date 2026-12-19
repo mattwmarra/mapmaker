@@ -374,7 +374,7 @@
   }
 
   ul {
-    max-height: 240px;
+    max-height: 50vh;
     margin: 0;
     padding: 0;
     overflow-y: auto;
