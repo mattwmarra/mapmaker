@@ -36,11 +36,6 @@ export const removeLibrarySource = (path: string) => invoke<Source[]>("remove_li
 export const setFolderKind = (path: string, folder: string, kind: AssetKind | null) =>
   invoke<Source[]>("set_folder_kind", { path, folder, kind });
 
-export const scanLibrarySource = (path: string) => invoke<LibraryAsset[]>("scan_library_source", { path });
-
-// Assets that are gone from the library are left out.
-export const findLibraryAssets = (paths: string[]) => invoke<LibraryAsset[]>("find_library_assets", { paths });
-
 export interface PackTag {
   name: string;
   paths: string[];

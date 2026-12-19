@@ -474,6 +474,7 @@
         ontogglemember={toggleGroupMember}
         scale={placeScale}
         onscale={(s) => (placeScale = s)}
+        onmanage={() => {}}
       />
     </LibraryColumn>
     <ModeBar chosen={modeSwitch.mode} active={activeMode} onmode={(next) => modeSwitch.choose(next)} />

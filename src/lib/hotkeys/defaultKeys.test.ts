@@ -1,6 +1,7 @@
 import { writable } from "svelte/store";
 import { describe, expect, it } from "vitest";
 import type { Action } from "$lib/actions/action";
+import { searchAssetsAction } from "$lib/assets/searchAction";
 import { Brush } from "$lib/brush/brush";
 import { brushActions, eraseAction } from "$lib/brush/brushActions";
 import { viewActions } from "$lib/canvas/viewActions";
@@ -42,6 +43,7 @@ function registeredActions(): Action[] {
     ...Object.values(mapActions(editor, nothing, nothing)),
     ...Object.values(selectionActions(selecting)),
     groupAssetsAction(() => null, nothing),
+    searchAssetsAction(() => undefined),
     ...modeActions(new ModeSwitch(nothing), { paint: paintDrawings, structure: structureTools, light: lightShapes }),
     ...paintDrawings,
     ...drawingActions("floor", "structure.floor", () => floor),

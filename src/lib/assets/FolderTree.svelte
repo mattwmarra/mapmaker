@@ -1,48 +1,140 @@
 <script lang="ts">
+  import { listen } from "@tauri-apps/api/event";
   import { SvelteSet } from "svelte/reactivity";
+  import { editTraits } from "$lib/traits/editingTraits.svelte";
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
-  import { visibleFolders } from "./filter";
+  import { folderKey, folderRows, type FolderRow, type Scope } from "./folders";
+  import {
+    isPack,
+    LIBRARY_CHANGED,
+    libraryFolders,
+    rescanLibrarySource,
+    searchLibrary,
+    setFolderExcluded,
+    setFolderKind,
+    setSourceExcluded,
+    type AssetKind,
+    type LibraryFolder,
+    type Source,
+  } from "./library";
+  import { libraryQuery } from "./libraryResults.svelte";
+  import type { AssetTab } from "./tabs";
 
   interface Props {
-    folders: string[];
-    counts: Map<string, number>;
-    total: number;
-    rootName: string;
-    folder: string;
-    // What right-clicking a folder offers; "" is the root.
-    menu: (folder: string) => MenuEntry[];
+    tab: AssetTab;
+    sources: Source[];
+    scope: Scope | null;
+    onscope: (scope: Scope) => void;
+    // A source or folder was excluded or included, which changes what a search finds.
+    onexclude: () => void;
+    onmanage: () => void;
+    onerror: (error: string) => void;
   }
 
-  let { folders, counts, total, rootName, folder = $bindable(), menu }: Props = $props();
+  let { tab, sources = $bindable(), scope, onscope, onexclude, onmanage, onerror }: Props = $props();
 
+  let folders = $state.raw<LibraryFolder[]>([]);
   const expanded = new SvelteSet<string>();
   let folderMenu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
-  const parents = $derived(new Set(folders.map((f) => f.slice(0, Math.max(0, f.lastIndexOf("/")))).filter(Boolean)));
-  const rows = $derived(visibleFolders(folders, expanded));
+  const rows = $derived(folderRows(folders, expanded));
 
-  function toggle(f: string) {
-    if (expanded.has(f)) expanded.delete(f);
-    else expanded.add(f);
+  $effect(() => {
+    loadFolders(tab);
+    const listening = listen(LIBRARY_CHANGED, () => loadFolders(tab));
+    return () => {
+      listening.then((stop) => stop());
+    };
+  });
+
+  async function loadFolders(shown: AssetTab) {
+    const found = await libraryFolders(shown.categories);
+    if (tab === shown) folders = found;
   }
 
-  function openMenu(event: MouseEvent, f: string) {
-    folderMenu = { x: event.clientX, y: event.clientY, entries: menu(f) };
+  function toggle(row: FolderRow) {
+    const key = folderKey(row.source, row.folder);
+    if (expanded.has(key)) expanded.delete(key);
+    else expanded.add(key);
+  }
+
+  const chosen = (row: FolderRow) => scope?.source === row.source && (scope.folder ?? "") === row.folder;
+
+  const folderKinds: { kind: AssetKind | null; label: string }[] = [
+    { kind: null, label: "Auto" },
+    { kind: "objects", label: "Objects" },
+    { kind: "patterns", label: "Patterns" },
+    { kind: "paths", label: "Paths" },
+    { kind: "walls", label: "Walls" },
+    { kind: "doors", label: "Doors" },
+    { kind: "windows", label: "Windows" },
+  ];
+
+  function menu(row: FolderRow): MenuEntry[] {
+    const exclusion = {
+      label: row.excluded ? "Include in Search" : "Exclude from Search",
+      action: () => setExcluded(row, !row.excluded),
+    };
+    const entries: MenuEntry[] = [exclusion, { label: "Set Traits…", action: () => setTraits(row) }];
+    if (!row.folder) entries.push({ label: "Manage Library…", action: onmanage });
+    // A pack sorts its own images by kind.
+    if (isPack(row.source)) return entries;
+    const current = sources.find((s) => s.path === row.source)?.folderKinds[row.folder] ?? null;
+    const choices = folderKinds.map(({ kind, label }) => ({
+      label,
+      checked: current === kind,
+      action: () => treatFolderAs(row, kind),
+    }));
+    return [...entries, "separator", { label: "Treat Folder As", disabled: true, action: () => {} }, ...choices];
+  }
+
+  function openMenu(event: MouseEvent, row: FolderRow) {
+    folderMenu = { x: event.clientX, y: event.clientY, entries: menu(row) };
+  }
+
+  async function setExcluded(row: FolderRow, excluded: boolean) {
+    try {
+      sources = row.folder
+        ? await setFolderExcluded(row.source, row.folder, excluded)
+        : await setSourceExcluded(row.source, excluded);
+      loadFolders(tab);
+      onexclude();
+    } catch (e) {
+      onerror(String(e));
+    }
+  }
+
+  async function setTraits(row: FolderRow) {
+    try {
+      const inFolder = libraryQuery(tab, "", { source: row.source, folder: row.folder || null }, false);
+      const found = await searchLibrary(inFolder, 0, row.count);
+      editTraits(row.name, found.assets.map((a) => a.path));
+    } catch (e) {
+      onerror(String(e));
+    }
+  }
+
+  // Images are sorted by kind while indexing, so the source is indexed again to take the new kind in.
+  async function treatFolderAs(row: FolderRow, folderKind: AssetKind | null) {
+    try {
+      sources = await setFolderKind(row.source, row.folder, folderKind);
+      await rescanLibrarySource(row.source);
+    } catch (e) {
+      onerror(String(e));
+    }
   }
 </script>
 
 <ul class="tree">
-  <li>
-    <button class="row" class:selected={folder === ""} onclick={() => (folder = "")} oncontextmenu={(e) => openMenu(e, "")}>
-      <span class="name">{rootName}</span>
-      <span class="count">{total}</span>
-    </button>
-  </li>
-  {#each rows as f (f)}
-    {@const depth = f.split("/").length}
-    <li style:padding-left="{depth * 12}px">
-      {#if parents.has(f)}
-        <button class="caret" class:open={expanded.has(f)} onclick={() => toggle(f)} aria-label="Show subfolders">
+  {#each rows as row (folderKey(row.source, row.folder))}
+    <li style:padding-left="{row.depth * 12}px">
+      {#if row.parent}
+        <button
+          class="caret"
+          class:open={expanded.has(folderKey(row.source, row.folder))}
+          onclick={() => toggle(row)}
+          aria-label="Show subfolders"
+        >
           <svg viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" /></svg>
         </button>
       {:else}
@@ -50,17 +142,20 @@
       {/if}
       <button
         class="row"
-        class:selected={folder === f}
-        class:empty={!counts.has(f)}
-        onclick={() => (folder = f)}
-        ondblclick={() => parents.has(f) && toggle(f)}
-        oncontextmenu={(e) => openMenu(e, f)}
-        title={f}
+        class:source={row.depth === 0}
+        class:selected={chosen(row)}
+        class:dimmed={row.dimmed}
+        onclick={() => onscope({ source: row.source, folder: row.folder || null })}
+        ondblclick={() => row.parent && toggle(row)}
+        oncontextmenu={(e) => openMenu(e, row)}
+        title={row.dimmed ? `${row.folder || row.source}\nLeft out of searches across the library` : row.folder || row.source}
       >
-        <span class="name">{f.split("/").at(-1)}</span>
-        <span class="count">{counts.get(f) ?? 0}</span>
+        <span class="name">{row.name}</span>
+        <span class="count">{row.count.toLocaleString()}</span>
       </button>
     </li>
+  {:else}
+    <li class="none">No sources in the library</li>
   {/each}
 </ul>
 
@@ -88,6 +183,11 @@
     align-items: center;
   }
 
+  .none {
+    padding: 2px 6px;
+    opacity: 0.55;
+  }
+
   button {
     background: none;
     border: none;
@@ -109,7 +209,11 @@
     background: var(--bg-raised);
   }
 
-  .row.empty {
+  .row.source {
+    color: var(--text-strong);
+  }
+
+  .row.dimmed {
     opacity: 0.45;
   }
 

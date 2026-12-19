@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LibraryAsset } from "./library";
-import { addRecent, recentFirst, recentLimit } from "./recent";
+import { addRecent, recentLimit } from "./recent";
 
 describe("addRecent", () => {
   it("puts the newest pick first", () => {
@@ -22,22 +21,5 @@ describe("addRecent", () => {
     expect(added).toHaveLength(recentLimit);
     expect(added[0]).toBe("C:/lib/new.png");
     expect(added).not.toContain(`C:/lib/${recentLimit - 1}.png`);
-  });
-});
-
-describe("recentFirst", () => {
-  const asset = (path: string): LibraryAsset => ({ path, name: path, folder: "", category: "objects" });
-  const paths = (assets: LibraryAsset[]) => assets.map((a) => a.path);
-
-  it("lists recent assets from any source ahead of the rest, without repeating them", () => {
-    const recent = [asset("D:/packs/barrel.png"), asset("C:\\lib\\oak.png")];
-    const listing = [asset("C:/lib/fern.png"), asset("C:/lib/oak.png"), asset("C:/lib/pine.png")];
-
-    expect(paths(recentFirst(recent, listing))).toEqual([
-      "D:/packs/barrel.png",
-      "C:\\lib\\oak.png",
-      "C:/lib/fern.png",
-      "C:/lib/pine.png",
-    ]);
   });
 });

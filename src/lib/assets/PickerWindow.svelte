@@ -1,17 +1,12 @@
-<script module lang="ts">
-  // The window opens on the source last picked from, which is usually where the next pick is too.
-  let lastSourcePath = "";
-</script>
-
 <script lang="ts">
   import { onMount } from "svelte";
   import AssetGrid from "./AssetGrid.svelte";
-  import { filterAssets, sortByName } from "./filter";
-  import { librarySources, scanLibrarySource, type LibraryAsset, type Source } from "./library";
+  import { librarySources, type FoundAsset, type Source } from "./library";
+  import { libraryQuery, LibraryResults } from "./libraryResults.svelte";
   import { sourceFor, type PickedAsset } from "./pick";
-  import { recentAssets, sortedAssets } from "./recent.svelte";
+  import { recentAssets } from "./recent.svelte";
   import SortToggle from "./SortToggle.svelte";
-  import { inTab, type AssetTab } from "./tabs";
+  import type { AssetTab } from "./tabs";
 
   interface Props {
     x: number;
@@ -26,54 +21,31 @@
 
   let panel: HTMLDivElement;
   let search: HTMLInputElement;
+  let grid = $state<AssetGrid>();
   let width = $state(0);
   let height = $state(0);
   let sources = $state.raw<Source[]>([]);
-  let assets = $state.raw<LibraryAsset[]>([]);
-  let sourcePath = $state("");
-  let query = $state("");
-  let error = $state("");
-  let scanning = $state(false);
+  let text = $state("");
+  const results = new LibraryResults();
 
   // Kept inside the window, the way a context menu is.
   const left = $derived(Math.max(0, Math.min(x, window.innerWidth - width)));
   const top = $derived(Math.max(0, Math.min(y, window.innerHeight - height)));
-  const listed = $derived(sortByName(inTab(assets, tab)));
-  const sorted = sortedAssets(() => ({ kind: tab.kind, categories: tab.categories, assets: listed }));
-  const shown = $derived(filterAssets(sorted(), "", query));
-  const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
+  // Every image, not one per family, since a picker is for choosing the exact texture or wall.
+  const query = $derived(libraryQuery(tab, text, null, false));
 
-  onMount(async () => {
+  $effect(() => results.search(query));
+
+  onMount(() => {
     search.focus();
-    sources = await librarySources();
-    sourcePath = (sources.find((s) => s.path === lastSourcePath) ?? sources[0])?.path ?? "";
+    recentAssets.load();
+    librarySources().then((found) => (sources = found));
+    return results.connect();
   });
 
-  $effect(() => {
-    const path = sourcePath;
-    assets = [];
-    error = "";
-    if (!path) return;
-    let stale = false;
-    scanning = true;
-    scanLibrarySource(path)
-      .then((found) => {
-        if (!stale) assets = found;
-      })
-      .catch((e) => (error = String(e)))
-      .finally(() => {
-        if (!stale) scanning = false;
-      });
-    return () => {
-      stale = true;
-    };
-  });
-
-  // A recent asset can come from another source than the one showing, and keeps that source's size.
-  function choose(asset: LibraryAsset) {
+  function choose(asset: FoundAsset) {
     const source = sourceFor(asset.path, sources);
     if (!source) return;
-    lastSourcePath = sourcePath;
     recentAssets.use(tab.kind, [asset.path]);
     // Chosen before closing, since callers read what the picker was opened for from the state closing clears.
     onchoose({ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 });
@@ -88,6 +60,12 @@
     if (event.key !== "Escape") return;
     event.stopPropagation();
     onclose();
+  }
+
+  function onSearchKey(event: KeyboardEvent) {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    grid?.focus();
   }
 
   // Caught on the way down, so Esc closes the window without the page also acting on it.
@@ -115,24 +93,26 @@
 >
   <p class="message">{message}</p>
   <div class="row">
-    <select bind:value={sourcePath} disabled={sources.length === 0}>
-      {#each sources as s (s.path)}
-        <option value={s.path}>{sourceName(s.path)}</option>
-      {:else}
-        <option value="">No asset folders</option>
-      {/each}
-    </select>
-    <input class="search" type="search" placeholder="Search" bind:this={search} bind:value={query} />
-    <SortToggle />
+    <input
+      class="search"
+      type="search"
+      placeholder={`Search ${tab.label.toLowerCase()}`}
+      bind:this={search}
+      bind:value={text}
+      onkeydown={onSearchKey}
+    />
+    <SortToggle searching={query.query !== ""} />
   </div>
-  {#if error}
-    <p class="error">{error}</p>
-  {:else if scanning}
-    <p class="hint">Scanning {sourceName(sourcePath)}…</p>
-  {:else if assets.length > 0 && listed.length === 0}
-    <p class="hint">No {tab.label.toLowerCase()} here. Try another source.</p>
+  {#if results.error}
+    <p class="error">{results.error}</p>
+  {:else if results.indexing}
+    <p class="hint">Indexing the library…</p>
+  {:else if results.answered && results.total === 0}
+    <p class="hint">No {tab.label.toLowerCase()} {query.query ? "match" : "in the library"}.</p>
   {/if}
-  <AssetGrid assets={shown} selectedPaths={new Set()} onselect={choose} group={null} ontogglemember={() => {}} />
+  {#key results.query}
+    <AssetGrid bind:this={grid} list={results} selectedPaths={new Set()} onselect={choose} group={null} ontogglemember={() => {}} />
+  {/key}
 </div>
 
 <style>
@@ -164,7 +144,6 @@
     gap: 6px;
   }
 
-  select,
   .search {
     flex: 1;
     min-width: 0;
