@@ -7,6 +7,7 @@
   import FlowPanel from "$lib/analysis/FlowPanel.svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import LibraryColumn from "$lib/assets/LibraryColumn.svelte";
+  import LibraryDialog from "$lib/assets/LibraryDialog.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick, PickedAsset } from "$lib/assets/pick";
   import type { Point } from "$lib/canvas/viewport";
@@ -111,6 +112,7 @@
   const modeSwitch = new ModeSwitch((next) => followLayer(modeKinds(next)));
   let creatingMap = $state(false);
   let editingKeys = $state(false);
+  let managingLibrary = $state(false);
   let exporting = $state(false);
   let mapCanvas = $state<MapCanvas>();
   let chosenLayerId = $state<string | null>(null);
@@ -321,6 +323,7 @@
     menuItem(checkMapAction),
     menuItem(map.exportMap),
     "separator",
+    { label: "Asset library…", action: () => (managingLibrary = true) },
     { label: "Keybindings…", action: () => (editingKeys = true) },
   ]);
 
@@ -599,6 +602,9 @@
 {/if}
 {#if editingKeys}
   <KeybindingsDialog onclose={() => (editingKeys = false)} />
+{/if}
+{#if managingLibrary}
+  <LibraryDialog onclose={() => (managingLibrary = false)} />
 {/if}
 
 <style>
