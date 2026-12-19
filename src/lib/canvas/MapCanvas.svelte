@@ -403,6 +403,13 @@
       tool?.leave();
     });
     window.addEventListener("focus", onFocus);
+    // Pixi follows only the window's size, and the asset library beside the canvas can be dragged wider.
+    const resizing = new ResizeObserver(() => {
+      if (!ready) return;
+      app.resize();
+      requestFrame();
+    });
+    resizing.observe(host);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
     for (const type of INPUT_EVENTS) window.addEventListener(type, requestFrame, true);
     const unregister = actions.register(viewActions(zoomCentered, fit, (held) => (spaceHeld = held)));
@@ -413,6 +420,7 @@
       unsubscribe();
       unregister();
       window.removeEventListener("focus", onFocus);
+      resizing.disconnect();
       for (const type of INPUT_EVENTS) window.removeEventListener(type, requestFrame, true);
       if (app.renderer) app.destroy();
     };

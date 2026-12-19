@@ -1,0 +1,61 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  let { children }: { children: Snippet } = $props();
+
+  const DEFAULT_WIDTH = 300;
+  const MIN_WIDTH = 220;
+  const MAX_WIDTH = 640;
+
+  let width = $state(DEFAULT_WIDTH);
+  let grabbed: { x: number; width: number } | null = null;
+
+  function grab(event: PointerEvent & { currentTarget: HTMLDivElement }) {
+    grabbed = { x: event.clientX, width };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function drag(event: PointerEvent) {
+    if (!grabbed) return;
+    width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, grabbed.width + event.clientX - grabbed.x));
+  }
+</script>
+
+<div class="library" style:width="{width}px">
+  {@render children()}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="handle"
+    title="Drag to resize. Double-click to reset."
+    onpointerdown={grab}
+    onpointermove={drag}
+    onpointerup={() => (grabbed = null)}
+    ondblclick={() => (width = DEFAULT_WIDTH)}
+  ></div>
+</div>
+
+<style>
+  .library {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    background: #24272e;
+    border-right: 1px solid #33363e;
+  }
+
+  /* Wider than the border it sits on, so it is easy to grab. */
+  .handle {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    bottom: 0;
+    z-index: 10;
+    width: 7px;
+    cursor: col-resize;
+  }
+
+  .handle:hover {
+    background: rgb(217 164 65 / 0.4);
+  }
+</style>

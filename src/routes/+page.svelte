@@ -6,6 +6,7 @@
   import CheckPanel from "$lib/analysis/CheckPanel.svelte";
   import FlowPanel from "$lib/analysis/FlowPanel.svelte";
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
+  import LibraryColumn from "$lib/assets/LibraryColumn.svelte";
   import { librarySources } from "$lib/assets/library";
   import type { Pick, PickedAsset } from "$lib/assets/pick";
   import type { Point } from "$lib/canvas/viewport";
@@ -441,7 +442,7 @@
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
-    <div class="library">
+    <LibraryColumn>
       <GroupPanel
         library={groups}
         {picked}
@@ -462,7 +463,7 @@
         scale={placeScale}
         onscale={(s) => (placeScale = s)}
       />
-    </div>
+    </LibraryColumn>
     <div class="workspace">
       <MapCanvas bind:this={mapCanvas} {editor} {tool} animating={lighting && animationPreview.on} onthumbnails={(t) => (thumbnails = t)} />
       <ViewportHeader
@@ -612,20 +613,12 @@
     min-height: 0;
   }
 
-  .library,
   .sidebar {
     display: flex;
     flex-direction: column;
     width: 300px;
-    background: #24272e;
-  }
-
-  .library {
-    border-right: 1px solid #33363e;
-  }
-
-  .sidebar {
     overflow-y: auto;
+    background: #24272e;
     border-left: 1px solid #33363e;
   }
 
