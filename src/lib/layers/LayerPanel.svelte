@@ -339,6 +339,8 @@
 
   header {
     padding: 7px 10px;
+    color: var(--text-strong);
+    font-size: 11px;
     font-weight: 600;
     border-bottom: 1px solid var(--divider);
   }

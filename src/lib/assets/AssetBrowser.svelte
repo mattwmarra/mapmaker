@@ -308,7 +308,8 @@
 
   h2 {
     margin: 0;
-    font-size: 12px;
+    color: var(--text-strong);
+    font-size: 11px;
     font-weight: 600;
   }
 

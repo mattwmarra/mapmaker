@@ -117,7 +117,7 @@
 
 <section>
   <header>
-    <h2>Asset Groups</h2>
+    <h2 title="Keep favorite assets together, and place from a group at random">Asset Groups</h2>
     <div class="tools">
       <button class="icon" onclick={() => (importing = true)} title="Import groups from a DungeonDraft pack's tags">
         <svg viewBox="0 0 16 16">
@@ -132,7 +132,7 @@
   </header>
 
   {#if library.groups.length === 0}
-    <p class="hint">Make an asset group to keep favorite assets together and place them at random.</p>
+    <p class="hint">No asset groups</p>
   {/if}
 
   <ul class="groups" class:dropping={drag.drop?.id === null}>
@@ -272,7 +272,8 @@
 
   h2 {
     margin: 0;
-    font-size: 12px;
+    color: var(--text-strong);
+    font-size: 11px;
     font-weight: 600;
   }
 

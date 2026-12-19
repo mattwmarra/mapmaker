@@ -31,8 +31,8 @@
     padding: 0 8px;
     background: var(--bg-panel);
     border-top: 1px solid var(--divider);
-    color: var(--text);
-    font-size: 12px;
+    color: var(--text-dim);
+    font-size: 11px;
     white-space: nowrap;
     overflow: hidden;
     pointer-events: none;

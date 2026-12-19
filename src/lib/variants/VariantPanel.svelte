@@ -26,7 +26,11 @@
 
 <section>
   <header>
-    <h2>Variants</h2>
+    <h2
+      title="A variant keeps which layers show, which lights are on, the lighting's color and darkness, and which doors stand open. Walls, rooms and stamps are shared by every variant."
+    >
+      Variants
+    </h2>
     <button
       class="icon"
       onclick={() => editor.run(addVariant(`Variant ${$editor.map.variants.length}`))}
@@ -35,13 +39,6 @@
       <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
     </button>
   </header>
-
-  {#if $editor.map.variants.length === 1}
-    <p class="hint">
-      A variant keeps which layers show, which lights are on, the lighting's color and darkness, and which doors stand
-      open. Walls, rooms and stamps are shared by every variant.
-    </p>
-  {/if}
 
   <ul>
     {#each $editor.map.variants as variant, i (variant.id)}
@@ -100,7 +97,8 @@
 
   h2 {
     margin: 0;
-    font-size: 12px;
+    color: var(--text-strong);
+    font-size: 11px;
     font-weight: 600;
   }
 
@@ -156,12 +154,6 @@
     border-radius: 3px;
     color: inherit;
     font: inherit;
-  }
-
-  .hint {
-    margin: 0;
-    font-size: 12px;
-    opacity: 0.55;
   }
 
   .icon {
