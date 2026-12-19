@@ -19,7 +19,7 @@ import { LightMaps } from "$lib/lighting/lightMaps";
 import { assetHull, blockingStamps } from "$lib/lighting/outlines";
 import { isSeen, pathSolids } from "$lib/lighting/seen";
 import { stampOutline } from "$lib/lighting/silhouette";
-import type { BlendMode, Layer, MapDocument, StampLayer } from "$lib/map/document";
+import type { BlendMode, Layer, LayerGroup, MapDocument, StampLayer } from "$lib/map/document";
 import { MaskView } from "$lib/masks/maskView";
 import { PaintMarks } from "$lib/paint/paintView";
 import { PathLines } from "$lib/paths/pathView";
@@ -33,19 +33,22 @@ import type { Point } from "./viewport";
 // Pixi draws these through a back-buffer shader that already blends the layer's stamps as one group.
 const ADVANCED_BLEND_MODES = new Set<BlendMode>(["overlay", "darken", "lighten"]);
 
-// A lighting layer's lights carry their own add and multiply blends, which would split Pixi's grouping, so its light map
-// is flattened first and blended against the map below by one of these.
+// A lighting layer's lights and a group's layers carry their own blends, which would split Pixi's grouping, so they are
+// flattened first and blended against the map below by one of these.
 const blendFilters = { overlay: new OverlayBlend(), darken: new DarkenBlend(), lighten: new LightenBlend() };
 
-interface LayerView {
+interface Blended {
   container: Container;
   filter: AlphaFilter;
+}
+
+interface LayerView extends Blended {
   // Paint layers only: the map's outline, which the layer shows through.
   frame?: Graphics;
   // Stamp layers only: the shadow on the ground under their stamps.
   dropShadow?: DropShadowView;
   // Structure layers only: their walls, doors and windows, which stand over the ground laid on their floors.
-  walls?: { container: Container; filter: AlphaFilter };
+  walls?: Blended;
   mask: MaskView;
 }
 
@@ -72,26 +75,27 @@ function wallsDepth(layers: Layer[], index: number) {
 }
 
 // Flattening the layer through a filter first makes opacity and blending apply to the layer as a whole,
-// so overlapping stamps on a faded or multiplied layer do not show through or darken each other.
-function applyLayer({ container, filter }: Pick<LayerView, "container" | "filter">, layer: Layer) {
-  container.visible = layer.visible;
-  if (layer.kind === "lighting" && ADVANCED_BLEND_MODES.has(layer.blendMode)) {
-    filter.alpha = layer.opacity;
+// so overlapping stamps on a faded or multiplied layer do not show through or darken each other. A group at normal
+// blending and full opacity is left unflattened, so each of its layers blends with the map below on its own.
+function applyBlend({ container, filter }: Blended, look: Layer | LayerGroup, flattened: boolean) {
+  container.visible = look.visible;
+  if (flattened && ADVANCED_BLEND_MODES.has(look.blendMode)) {
+    filter.alpha = look.opacity;
     filter.blendMode = "normal";
-    container.filters = [filter, blendFilters[layer.blendMode as keyof typeof blendFilters]];
+    container.filters = [filter, blendFilters[look.blendMode as keyof typeof blendFilters]];
     container.blendMode = "normal";
     container.alpha = 1;
-  } else if (ADVANCED_BLEND_MODES.has(layer.blendMode)) {
+  } else if (ADVANCED_BLEND_MODES.has(look.blendMode)) {
     container.filters = [];
-    container.blendMode = layer.blendMode;
-    container.alpha = layer.opacity;
-  } else if (layer.blendMode === "normal" && layer.opacity === 1) {
+    container.blendMode = look.blendMode;
+    container.alpha = look.opacity;
+  } else if (look.blendMode === "normal" && look.opacity === 1) {
     container.filters = [];
     container.blendMode = "normal";
     container.alpha = 1;
   } else {
-    filter.alpha = layer.opacity;
-    filter.blendMode = layer.blendMode;
+    filter.alpha = look.opacity;
+    filter.blendMode = look.blendMode;
     container.filters = [filter];
     container.blendMode = "normal";
     container.alpha = 1;
@@ -104,6 +108,7 @@ export class MapScene {
   readonly root = new Container({ sortableChildren: true });
   readonly loads = new TextureLoads();
   private layers = new Map<string, LayerView>();
+  private groups = new Map<string, Blended>();
   private stamps = new StampSprites(this.loads, () => {
     if (this.lastMap) this.fitLightMaps(this.lastMap);
   });
@@ -119,6 +124,7 @@ export class MapScene {
   sync(map: MapDocument) {
     this.lastMap = map;
     const liveLayers = new Set<string>();
+    this.syncGroups(map);
 
     map.layers.forEach((layer, layerIndex) => {
       liveLayers.add(layer.id);
@@ -126,10 +132,11 @@ export class MapScene {
       if (!view) {
         view = { container: new Container({ sortableChildren: true }), filter: new AlphaFilter(), mask: new MaskView() };
         this.layers.set(layer.id, view);
-        this.root.addChild(view.container);
       }
+      const parent = layer.group ? this.groups.get(layer.group)!.container : this.root;
+      if (view.container.parent !== parent) parent.addChild(view.container);
       view.container.zIndex = layerIndex;
-      applyLayer(view, layer);
+      applyBlend(view, layer, layer.kind === "lighting");
       if (layer.kind === "stamps") {
         this.stamps.sync(view.container, layer);
         view.dropShadow ??= new DropShadowView(view.container);
@@ -147,9 +154,10 @@ export class MapScene {
       }
       else if (layer.kind === "paths") this.paths.sync(view.container, layer);
       else if (layer.kind === "structure") {
-        view.walls ??= { container: this.root.addChild(new Container({ sortableChildren: true })), filter: new AlphaFilter() };
+        view.walls ??= { container: new Container({ sortableChildren: true }), filter: new AlphaFilter() };
+        if (view.walls.container.parent !== parent) parent.addChild(view.walls.container);
         view.walls.container.zIndex = wallsDepth(map.layers, layerIndex);
-        applyLayer(view.walls, layer);
+        applyBlend(view.walls, layer, false);
         this.structures.sync(view.container, view.walls.container, layer, map.cellSize);
       }
       else if (layer.kind === "labels") this.labels.sync(view.container, layer);
@@ -171,6 +179,34 @@ export class MapScene {
       view.filter.destroy();
       this.layers.delete(id);
     }
+  }
+
+  // A group stands in the stack where its bottom layer does, and holds its layers' views.
+  private syncGroups(map: MapDocument) {
+    const live = new Set(map.groups.map((g) => g.id));
+    for (const group of map.groups) {
+      let view = this.groups.get(group.id);
+      if (!view) {
+        view = { container: this.root.addChild(new Container({ sortableChildren: true })), filter: new AlphaFilter() };
+        this.groups.set(group.id, view);
+      }
+      view.container.zIndex = map.layers.findIndex((l) => l.group === group.id);
+      view.container.position.set(0, 0);
+      applyBlend(view, group, true);
+    }
+    for (const [id, view] of this.groups) {
+      if (live.has(id)) continue;
+      // Destroying it would take its layers' views along, before the layers are moved out or removed below.
+      for (const child of [...view.container.children]) this.root.addChild(child);
+      view.container.destroy();
+      view.filter.destroy();
+      this.groups.delete(id);
+    }
+  }
+
+  // Shows the group dragged by the offset, until the map next changes.
+  offsetGroup(id: string, offset: Point) {
+    this.groups.get(id)!.container.position.set(offset.x, offset.y);
   }
 
   // The size of a label's text as drawn, which only the renderer can measure. Null for a label not drawn yet.
@@ -256,6 +292,7 @@ export class MapScene {
     }
     // A structure's walls stand apart from its floors on the map, so they join them, on top, for the picture.
     const depth = walls?.container.zIndex ?? 0;
+    const home = walls?.container.parent ?? this.root;
     if (walls) {
       container.addChild(walls.container);
       walls.container.zIndex = Infinity;
@@ -266,11 +303,11 @@ export class MapScene {
       resolution,
     });
     if (walls) {
-      this.root.addChild(walls.container);
+      home.addChild(walls.container);
       walls.container.zIndex = depth;
-      applyLayer(walls, layer);
+      applyBlend(walls, layer, false);
     }
-    applyLayer(view, layer);
+    applyBlend(view, layer, layer.kind === "lighting");
     return texture;
   }
 

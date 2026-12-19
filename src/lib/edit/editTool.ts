@@ -3,6 +3,7 @@ import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { snapPoint, type Size } from "$lib/grid/snap";
+import { layerLocked, layerShown } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import type { MenuEntry } from "$lib/ui/menu";
 import { rectBetween, rectTouches, type Rect } from "./box";
@@ -76,7 +77,7 @@ export function createEditTool(
     const own = layer.itemAt(point, context);
     if (own && selection.ids.has(own)) return { layerId, id: own };
     for (const candidate of editor.map.layers.toReversed()) {
-      if (candidate.kind !== layer.kind || !candidate.visible || candidate.locked) continue;
+      if (candidate.kind !== layer.kind || !layerShown(editor.map, candidate) || layerLocked(editor.map, candidate)) continue;
       const id = editableFor(candidate.id).itemAt(point, context);
       if (id) return { layerId: candidate.id, id };
     }

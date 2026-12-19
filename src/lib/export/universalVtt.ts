@@ -1,13 +1,13 @@
 import type { Point } from "$lib/canvas/viewport";
 import { structureDoorsWithArt } from "$lib/lighting/blockers";
 import { lightReach, lightStart } from "$lib/lighting/light";
-import type { Light, LightingLayer, MapDocument } from "$lib/map/document";
+import { layerShown, type Light, type LightingLayer, type MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
 import { doorEnds, type Segment, wallEdges } from "$lib/walls/walls";
 import type { ExportSettings } from "./exportMap";
 
 export const visibleLighting = (map: MapDocument) =>
-  map.layers.filter((l): l is LightingLayer => l.kind === "lighting" && l.visible);
+  map.layers.filter((l): l is LightingLayer => l.kind === "lighting" && layerShown(map, l));
 
 // UniversalVTT lights are all round, so a cone shines all around its origin and a line becomes a row of lights along
 // its length, one per width. A gradient lights the whole map, an edge one side of a drawn line, and a shadow darkens

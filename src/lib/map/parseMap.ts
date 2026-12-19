@@ -72,6 +72,9 @@ export function parseMap(json: string): MapDocument {
   for (const layer of map.layers) {
     if (layer.kind === "water") for (const body of layer.bodies) body.pattern ??= null;
   }
+  // And maps from before layer groups have none.
+  map.groups ??= [];
+  for (const layer of map.layers) layer.group ??= null;
   // And maps from before variants show their base map.
   map.variants ??= [createVariant("Base")];
   map.shownVariant ??= map.variants[0].id;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createLight, defaultLightSettings } from "$lib/lighting/light";
 import {
+  createLayerGroup,
   createLightingLayer,
   createMap,
   createStructureLayer,
@@ -65,6 +66,21 @@ describe("variants", () => {
     editor.run(showVariant(editor.map.variants[1].id));
     expect(shows(editor.map)).toEqual(night);
     expect(editor.map.shownVariant).toBe(editor.map.variants[1].id);
+  });
+
+  it("keeps whether each layer group shows", () => {
+    const editor = tavern();
+    const group = createLayerGroup("Upstairs");
+    editor.map.groups.push(group);
+    editor.map.layers[2].group = group.id;
+    editor.run(addVariant("Ground floor only"));
+    group.visible = false;
+
+    editor.run(showVariant(editor.map.variants[0].id));
+    expect(group.visible).toBe(true);
+
+    editor.run(showVariant(editor.map.variants[1].id));
+    expect(group.visible).toBe(false);
   });
 
   it("puts back what showed when a switch is undone", () => {

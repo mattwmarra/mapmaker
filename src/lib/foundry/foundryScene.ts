@@ -3,7 +3,7 @@ import { exportSize, type ExportSettings } from "$lib/export/exportMap";
 import { lightsAlong, visibleLighting } from "$lib/export/universalVtt";
 import { structureDoorsWithArt } from "$lib/lighting/blockers";
 import { lightReach, lightStart } from "$lib/lighting/light";
-import type { Door, LabelLayer, Light, MapDocument, Shape } from "$lib/map/document";
+import { layerShown, type Door, type LabelLayer, type Light, type MapDocument, type Shape } from "$lib/map/document";
 import { pathPieces } from "$lib/paths/path";
 import { structureSight } from "$lib/structures/structures";
 import { wallEdges, type Segment } from "$lib/walls/walls";
@@ -32,7 +32,7 @@ function difficultGround(map: MapDocument) {
   const rings = (shape: Shape) =>
     shape.flatMap((polygon) => polygon.map((ring, i) => ({ points: ring.map(([x, y]) => ({ x, y })), hole: i > 0 })));
   return map.layers.flatMap((l) => {
-    if (!l.visible) return [];
+    if (!layerShown(map, l)) return [];
     if (l.kind === "paint" && l.terrain === "difficult") return l.marks.filter((m) => m.pattern).flatMap((m) => rings(m.shape));
     if (l.kind === "paths" && l.terrain === "difficult") return l.paths.flatMap(pathPieces).map((points) => ({ points, hole: false }));
     if (l.kind === "water") return l.bodies.filter((b) => b.terrain === "difficult").flatMap((b) => rings(b.shape));
@@ -109,7 +109,7 @@ export function foundryScene(map: MapDocument, settings: ExportSettings, folder:
   // A note can only be kept from players by its journal entry's permissions, and a journal's ids do not survive
   // importing, so GM-only labels follow the same choice as the image.
   const notes = map.layers
-    .filter((l): l is LabelLayer => l.kind === "labels" && l.visible && (settings.audience === "gm" || !l.gmOnly))
+    .filter((l): l is LabelLayer => l.kind === "labels" && layerShown(map, l) && (settings.audience === "gm" || !l.gmOnly))
     .flatMap((l) => l.labels)
     .map((label) => ({
       ...at(label),

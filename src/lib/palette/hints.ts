@@ -7,6 +7,7 @@ const pointerHints: Record<string, string[]> = {
   edit: selecting,
   "place.selecting": selecting,
   light: ["Alt draws over a light"],
+  "edit.group": ["Drag anywhere to move the whole group"],
 };
 
 // The footer's line for the active tool: what it does, then the keys that work here but not everywhere. Repeating keys,

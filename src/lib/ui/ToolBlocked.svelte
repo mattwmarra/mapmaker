@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { updateGroup } from "$lib/layerGroups/groupCommands";
   import { updateLayer } from "$lib/map/commands";
-  import type { Layer } from "$lib/map/document";
+  import { groupOf, type Layer } from "$lib/map/document";
   import type { Editor } from "$lib/map/editor";
   import { layerFor, topmostLayer } from "./modeLayers";
 
@@ -30,11 +31,27 @@
     if (kinds.length === 0) return null;
     const layer = $editor.map.layers.find((l) => l.id === layerId);
     if (!layer || !kinds.includes(layer.kind)) {
-      const other = topmostLayer($editor.map.layers, kinds);
+      const other = topmostLayer($editor.map, kinds);
       return {
         reason: `${layer ? `"${layer.name}"` : "No layer"} is not a ${kindNames[kinds[0]]} layer`,
         fix: other ? `Use "${other.name}"` : `Add a ${kindNames[kinds[0]]} layer`,
         action: () => onlayer(other?.id ?? layerFor(editor, kinds)),
+      };
+    }
+    // A hidden or locked group holds back every layer in it, whatever the layer's own setting.
+    const group = groupOf($editor.map, layer);
+    if (group && !group.visible) {
+      return {
+        reason: `Group "${group.name}" is hidden`,
+        fix: "Show",
+        action: () => editor.run(updateGroup(group.id, { visible: true })),
+      };
+    }
+    if (group?.locked) {
+      return {
+        reason: `Group "${group.name}" is locked`,
+        fix: "Unlock",
+        action: () => editor.run(updateGroup(group.id, { locked: false })),
       };
     }
     if (!layer.visible) {

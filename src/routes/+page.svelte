@@ -32,6 +32,7 @@
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import LabelEditor from "$lib/labels/LabelEditor.svelte";
   import LabelPanel from "$lib/labels/LabelPanel.svelte";
+  import { createGroupMoveTool } from "$lib/layerGroups/groupMove";
   import LayerPanel from "$lib/layers/LayerPanel.svelte";
   import type { LightSettings } from "$lib/lighting/light";
   import { LightMode } from "$lib/lighting/lightMode.svelte";
@@ -50,7 +51,7 @@
   import { PaintMode } from "$lib/paint/paintMode.svelte";
   import { visionHeld } from "$lib/lighting/vision.svelte";
   import { removeLights } from "$lib/map/commands";
-  import { createMap, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
+  import { createMap, layerLocked, layerShown, structureLayer, type Layer, type MapDocument } from "$lib/map/document";
   import { Editor } from "$lib/map/editor";
   import { confirmDiscard, openRecentMap } from "$lib/map/file";
   import { mapActions } from "$lib/map/mapActions";
@@ -110,6 +111,7 @@
   let exporting = $state(false);
   let mapCanvas = $state<MapCanvas>();
   let chosenLayerId = $state<string | null>(null);
+  let chosenGroupId = $state<string | null>(null);
   let thumbnails = $state.raw(new Map<string, string>());
   let snapping = $state(true);
   // How big new stamps land, relative to their natural size of one image square per map square.
@@ -123,8 +125,8 @@
     if (modeSwitch.borrowed.length === 0) return null;
     const kinds = modeKinds(activeMode);
     const chosen = $editor.map.layers.find((l) => l.id === chosenLayerId);
-    if (chosen && kinds.includes(chosen.kind) && chosen.visible && !chosen.locked) return null;
-    return topmostLayer($editor.map.layers, kinds)?.id ?? null;
+    if (chosen && kinds.includes(chosen.kind) && layerShown($editor.map, chosen) && !layerLocked($editor.map, chosen)) return null;
+    return topmostLayer($editor.map, kinds)?.id ?? null;
   });
   // Falls back to a layer the mode can work on when the chosen one is gone, such as after undoing its creation or opening
   // another map.
@@ -132,7 +134,7 @@
     borrowedLayerId ??
       ($editor.map.layers.some((l) => l.id === chosenLayerId)
         ? chosenLayerId
-        : (topmostLayer($editor.map.layers, modeKinds(modeSwitch.mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
+        : (topmostLayer($editor.map, modeKinds(modeSwitch.mode))?.id ?? $editor.map.layers.at(-1)?.id ?? null)),
   );
   const layerKind = $derived($editor.map.layers.find((l) => l.id === layerId)?.kind ?? null);
   // The active layer's mask, while it is the target of brushes and shapes in place of the layer itself.
@@ -143,11 +145,17 @@
   // Tools stay off on a hidden or locked layer, so nothing lands somewhere it cannot be seen or was meant to be safe.
   const layerUsable = $derived.by(() => {
     const layer = $editor.map.layers.find((l) => l.id === layerId);
-    return layer !== undefined && layer.visible && !layer.locked;
+    return layer !== undefined && layerShown($editor.map, layer) && !layerLocked($editor.map, layer);
   });
   const usablePick = $derived(picked && picked.assets.length > 0 ? picked : null);
   // With nothing picked, Place mode selects and edits stamps, so a click on the map always does something.
   const editing = $derived(activeMode === "edit" || (activeMode === "place" && !usablePick));
+  // A group picked in the layer panel, which Edit mode moves as one in place of the active layer's items.
+  const groupId = $derived(editing && $editor.map.groups.some((g) => g.id === chosenGroupId) ? chosenGroupId : null);
+  const groupUsable = $derived.by(() => {
+    const group = $editor.map.groups.find((g) => g.id === groupId);
+    return group !== undefined && group.visible && !group.locked;
+  });
   const lighting = $derived(activeMode === "light");
   const painting = $derived(activeMode === "paint");
   const drawingPaths = $derived(activeMode === "path");
@@ -158,7 +166,7 @@
   // A structure's art is picked in the structure editor's picker, whichever mode asks for it.
   const editableOf = (id: string) => editableFor(editor, id, (kind) => (structures.picking = kind));
   // What the edit keys and menu entries act on: the active layer, when it is being edited.
-  const editable = $derived(editing && layerUsable && layerId ? editableOf(layerId) : null);
+  const editable = $derived(editing && !groupId && layerUsable && layerId ? editableOf(layerId) : null);
   // Stamps and lights keep the selections Place and Light mode work on; the other kinds share one of their own.
   const editingSelection = $derived(layerKind === "stamps" ? selection : layerKind === "lighting" ? lightSelection : editSelection);
   const hasSelection = $derived(
@@ -185,6 +193,7 @@
       if (kind && (layerKind !== kind || !layerUsable)) return null;
       return structures.createTool(layerId, brush, snapping, cellSize, placeScale);
     }
+    if (groupId) return groupUsable ? createGroupMoveTool(editor, groupId, editableOf, snapping) : null;
     if (!layerId || !layerUsable) return null;
     if (editing) return createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
     if (lighting) return layerKind === "lighting" ? lights.createTool(editor, layerId) : null;
@@ -211,7 +220,14 @@
     groups.active && { name: groups.active.name, paths: new Set(groups.active.members.map((m) => m.path)) },
   );
 
-  const scopes = $derived(maskTarget ? ["global", "mask"] : keyScopes(activeMode, usablePick !== null, structures.tool));
+  // A picked group takes none of Edit mode's keys for items, since it moves only by dragging.
+  const scopes = $derived(
+    maskTarget
+      ? ["global", "mask"]
+      : groupId
+        ? ["global", "edit.group"]
+        : keyScopes(activeMode, usablePick !== null, structures.tool),
+  );
   const map = mapActions(editor, newMap, () => (exporting = true));
   const selectionKeys = selectionActions({
     escape,
@@ -335,6 +351,12 @@
     chosenLayerId = layerFor(editor, kinds);
   }
 
+  // A group moves in Edit mode, as a layer's items do.
+  function activateGroup(id: string) {
+    chosenGroupId = id;
+    modeSwitch.set("edit");
+  }
+
   function chooseStructureTool(next: StructureTool) {
     structures.use(next);
     followLayer(modeKinds("structure"));
@@ -343,6 +365,7 @@
   // Edit mode works on every kind of layer, so it stays, and Tab leaves it for the mode the layer belongs to.
   function activateLayer(id: string) {
     chosenLayerId = id;
+    chosenGroupId = null;
     const kind = editor.map.layers.find((l) => l.id === id)?.kind;
     const { mode, previous } = modeSwitch;
     const next = kind ? layerMode(kind, mode === "edit" ? previous : mode, structures.tool) : mode;
@@ -453,9 +476,10 @@
           />
         {/if}
         {#if !tool}
+          <!-- A picked group is held back by its own hiding and locking, which any of its layers reports. -->
           <ToolBlocked
             {editor}
-            {layerId}
+            layerId={groupId ? $editor.map.layers.find((l) => l.group === groupId)!.id : layerId}
             kinds={modeKinds(activeMode)}
             onlayer={(id) => (chosenLayerId = id)}
           />
@@ -495,7 +519,14 @@
       {/if}
     </div>
     <div class="sidebar">
-      <LayerPanel {editor} {thumbnails} activeLayerId={layerId} onactivate={activateLayer} />
+      <LayerPanel
+        {editor}
+        {thumbnails}
+        activeLayerId={layerId}
+        activeGroupId={groupId}
+        onactivate={activateLayer}
+        onactivategroup={activateGroup}
+      />
       <VariantPanel {editor} />
       {#if editing && layerId && layerUsable && layerKind === "paint"}
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />

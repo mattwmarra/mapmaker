@@ -1,5 +1,5 @@
 import type { Point } from "$lib/canvas/viewport";
-import type { Layer, MapDocument, Shape, Stamp } from "$lib/map/document";
+import { layerShown, type Layer, type MapDocument, type Shape, type Stamp } from "$lib/map/document";
 import { pathPieces } from "$lib/paths/path";
 import { shapeBounds, shapeContains } from "$lib/shapes/shapes";
 
@@ -22,8 +22,8 @@ function within(shape: Shape, point: Point) {
 
 // How much of what lies under the point a layer hides. Only plainly blended paint, floors and room floors hide what is
 // under them; stamps over stamps are left out, since an image's outline is its hull and would hide too much.
-function cover(layer: Layer, point: Point) {
-  if (!layer.visible || layer.blendMode !== "normal") return 0;
+function cover(map: MapDocument, layer: Layer, point: Point) {
+  if (!layerShown(map, layer) || layer.blendMode !== "normal") return 0;
   switch (layer.kind) {
     case "paint": {
       const hidden = layer.marks.reduce((hidden, mark) => {
@@ -52,7 +52,7 @@ export function isSeen(map: MapDocument, stamp: Stamp, outline: Point[]) {
 // comes out.
 export function pathSolids(map: MapDocument) {
   return map.layers.flatMap((layer) =>
-    layer.kind === "paths" && layer.visible
+    layer.kind === "paths" && layerShown(map, layer)
       ? layer.paths
           .filter((p) => p.blocksLight)
           .flatMap((p) => pathPieces(p))
@@ -77,6 +77,6 @@ function outlineShows(map: MapDocument, layer: Layer, opacity: number, outline: 
     }),
   ];
   return samples.some(
-    (point) => above.reduce((shows, l) => shows * (1 - cover(l, point)), opacity * layer.opacity) >= SEEN,
+    (point) => above.reduce((shows, l) => shows * (1 - cover(map, l, point)), opacity * layer.opacity) >= SEEN,
   );
 }

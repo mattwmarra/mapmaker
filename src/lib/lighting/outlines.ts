@@ -1,7 +1,7 @@
 import { Assets, type Texture } from "pixi.js";
 import { assetUrl } from "$lib/assets/library";
 import type { Point } from "$lib/canvas/viewport";
-import type { MapDocument, Stamp } from "$lib/map/document";
+import { layerShown, type MapDocument, type Stamp } from "$lib/map/document";
 import { imageHull, stampOutline } from "./silhouette";
 
 // Image outlines by asset, worked out the first time a stamp of that image blocks light.
@@ -17,7 +17,7 @@ export function assetHull(asset: string, texture: Texture) {
 }
 
 export const blockingStamps = (map: MapDocument) =>
-  map.layers.flatMap((l) => (l.kind === "stamps" && l.visible ? l.stamps.filter((s) => s.blocksLight) : []));
+  map.layers.flatMap((l) => (l.kind === "stamps" && layerShown(map, l) ? l.stamps.filter((s) => s.blocksLight) : []));
 
 // For work away from the canvas, such as export. Pixi keeps loaded images, so those already on the map cost nothing.
 export function loadOutlines(stamps: Stamp[]) {

@@ -84,6 +84,20 @@ interface LayerBase {
   visible: boolean;
   locked: boolean;
   mask: LayerMask | null;
+  // The group it stacks in, if any.
+  group: string | null;
+}
+
+// Layers that stack, hide, lock, blend and move as one, like a Photoshop group. A group's layers always sit together in
+// the map's layers, and a group goes away with its last layer. At normal blending and full opacity its layers blend
+// with the map below one by one; otherwise they are flattened first and blended as one image.
+export interface LayerGroup {
+  id: string;
+  name: string;
+  blendMode: BlendMode;
+  opacity: number;
+  visible: boolean;
+  locked: boolean;
 }
 
 // Like a Photoshop layer mask: what of the layer shows, painted in soft strokes over a start of all shown or all hidden.
@@ -318,8 +332,8 @@ export interface Grid {
 }
 
 // One version of the map, such as by night or with the vault open. Variants share the map's walls, rooms and stamps,
-// so one only holds what shows, by id: whether each layer is visible, each light on and each door open, and each
-// lighting layer's ambient color and darkness, which is the layer's opacity.
+// so one only holds what shows, by id: whether each layer and layer group is visible, each light on and each door
+// open, and each lighting layer's ambient color and darkness, which is the layer's opacity.
 export interface Variant {
   id: string;
   name: string;
@@ -339,6 +353,7 @@ export interface MapDocument {
   background: string;
   grid: Grid;
   layers: Layer[];
+  groups: LayerGroup[];
   walls: Wall[];
   doors: Door[];
   trace: Trace | null;
@@ -368,7 +383,11 @@ export function defaultDropShadow(cellSize: number): DropShadow {
 
 // What every kind of layer starts with: shown whole, at full strength, blending normally.
 function layerBase(name: string): LayerBase {
-  return { id: newId(), name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null };
+  return { id: newId(), name, blendMode: "normal", opacity: 1, visible: true, locked: false, mask: null, group: null };
+}
+
+export function createLayerGroup(name: string): LayerGroup {
+  return { id: newId(), name, blendMode: "normal", opacity: 1, visible: true, locked: false };
 }
 
 export function createStampLayer(name: string, cellSize: number): StampLayer {
@@ -421,6 +440,7 @@ export function createMap(name: string, widthCells: number, heightCells: number,
     background: "#e8e1d3",
     grid: defaultGrid(),
     layers: [createStampLayer("Ground", cellSize)],
+    groups: [],
     walls: [],
     doors: [],
     trace: null,
@@ -445,6 +465,12 @@ export const pathLayer = (map: MapDocument, id: string) => layerOf(map, id, "pat
 export const waterLayer = (map: MapDocument, id: string) => layerOf(map, id, "water");
 export const structureLayer = (map: MapDocument, id: string) => layerOf(map, id, "structure");
 export const labelLayer = (map: MapDocument, id: string) => layerOf(map, id, "labels");
+
+export const groupOf = (map: MapDocument, layer: Layer) => map.groups.find((g) => g.id === layer.group) ?? null;
+
+// A hidden or locked group hides or locks every layer in it, whatever the layer's own setting.
+export const layerShown = (map: MapDocument, layer: Layer) => layer.visible && (groupOf(map, layer)?.visible ?? true);
+export const layerLocked = (map: MapDocument, layer: Layer) => layer.locked || (groupOf(map, layer)?.locked ?? false);
 
 function layerAssets(layer: Layer): string[] {
   switch (layer.kind) {
