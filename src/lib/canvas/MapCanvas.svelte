@@ -91,7 +91,9 @@
     if (ready) app.render();
   });
 
+  // The edge only draws as a white sheet while it is not masking.
   $effect(() => {
+    edge.visible = !outsideMap.shown;
     scene.root.mask = outsideMap.shown ? null : edge;
     if (ready) app.render();
   });
