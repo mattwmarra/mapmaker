@@ -1,5 +1,5 @@
 import { offered, type Action } from "$lib/actions/action";
-import type { LibraryAsset } from "$lib/assets/library";
+import type { FoundAsset } from "$lib/assets/library";
 import { kindNames } from "$lib/layers/kindNames";
 import type { Layer } from "$lib/map/document";
 import { fuzzyScore } from "./fuzzy";
@@ -61,7 +61,7 @@ export function layerEntries(layers: Layer[], activate: (id: string) => void): E
   }));
 }
 
-export function assetEntries(assets: LibraryAsset[], place: (asset: LibraryAsset) => void): Entry[] {
+export function assetEntries(assets: FoundAsset[], place: (asset: FoundAsset) => void): Entry[] {
   return assets.map((a) => ({ id: `asset.${a.path}`, label: a.name, detail: a.folder, key: "", run: () => place(a) }));
 }
 

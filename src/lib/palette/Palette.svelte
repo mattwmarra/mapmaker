@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { actions } from "$lib/actions/actions.svelte";
-  import { librarySources, scanLibrarySource, type LibraryAsset, type Source } from "$lib/assets/library";
+  import { librarySources, type FoundAsset, type Source } from "$lib/assets/library";
+  import { LibraryResults } from "$lib/assets/libraryResults.svelte";
   import type { Pick } from "$lib/assets/pick";
   import { recentAssets } from "$lib/assets/recent.svelte";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
@@ -21,27 +22,43 @@
 
   // How many runs the palette remembers to list first.
   const REMEMBERED = 20;
+  // Enough to find the right one among a few close names, without burying the actions.
+  const ASSETS_SHOWN = 20;
 
   let open = $state(false);
   let query = $state("");
   let chosen = $state(0);
   // Newest first, for as long as the app is open.
   let recent = $state.raw<string[]>([]);
-  let libraries = $state.raw<{ source: Source; assets: LibraryAsset[] }[]>([]);
+  let sources = $state.raw<Source[]>([]);
+  const found = new LibraryResults();
   let input = $state<HTMLInputElement>();
   let list = $state<HTMLUListElement>();
 
-  // Assets only come up for a search, since a library lists thousands.
   const entries = $derived(
-    open
-      ? [
-          ...actionEntries(actions.all, scopes, (id) => hotkeys.label(id)),
-          ...layerEntries($editor.map.layers, onlayer),
-          ...(query.trim() ? libraries.flatMap(({ source, assets }) => assetEntries(assets, (a) => place(a, source))) : []),
-        ]
+    open ? [...actionEntries(actions.all, scopes, (id) => hotkeys.label(id)), ...layerEntries($editor.map.layers, onlayer)] : [],
+  );
+  // Assets only come up for a search, since a library lists thousands. They follow the library's own ranking, which
+  // matches tags and folders as well as names, so they are added after the fuzzy ranking rather than put through it.
+  const assets = $derived(
+    open && query.trim()
+      ? Array.from({ length: Math.min(found.total, ASSETS_SHOWN) }, (_, i) => found.at(i)).filter((a) => a !== undefined)
       : [],
   );
-  const shown = $derived(rank(entries, query, recent));
+  const shown = $derived([...rank(entries, query, recent), ...assetEntries(assets, place)]);
+
+  $effect(() => {
+    if (!open || !query.trim()) return;
+    found.search({
+      categories: ["objects"],
+      query: query.trim(),
+      source: null,
+      folder: null,
+      sort: "relevance",
+      recent: [],
+      collapse: true,
+    });
+  });
 
   onMount(() => actions.register([paletteAction(show)]));
 
@@ -51,23 +68,12 @@
     chosen = 0;
     await tick();
     input?.focus();
-    scanLibraries();
+    sources = await librarySources();
   }
 
-  // Only sources added since the last opening are scanned, so the palette opens straight away on a big library. A source
-  // whose folder is gone, as on an unplugged drive, leaves the rest searchable.
-  async function scanLibraries() {
-    const sources = await librarySources();
-    libraries = await Promise.all(
-      sources.map(async (source) => {
-        const scanned = libraries.find((l) => l.source.path === source.path);
-        const found = scanned?.assets ?? (await scanLibrarySource(source.path).catch(() => []));
-        return { source, assets: found.filter((a) => a.category === "objects") };
-      }),
-    );
-  }
-
-  function place(asset: LibraryAsset, source: Source) {
+  function place(asset: FoundAsset) {
+    const source = sources.find((s) => s.path === asset.source);
+    if (!source) return;
     recentAssets.use("objects", [asset.path]);
     onpick({ groupId: null, assets: [{ path: asset.path, pixelsPerCell: source.pixelsPerCell, weight: 1 }] });
   }
