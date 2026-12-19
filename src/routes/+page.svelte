@@ -12,7 +12,7 @@
   import type { Point } from "$lib/canvas/viewport";
   import PickerWindow from "$lib/assets/PickerWindow.svelte";
   import { assetTabs } from "$lib/assets/tabs";
-  import { createPickPrompt } from "$lib/assets/pickPrompt";
+  import { createPickPrompt, promptOnEmptyClick } from "$lib/assets/pickPrompt";
   import { Brush } from "$lib/brush/brush";
   import { brushActions, eraseAction } from "$lib/brush/brushActions";
   import BrushBar from "$lib/brush/BrushBar.svelte";
@@ -187,31 +187,38 @@
   });
   // A number first, so a stroke's previews, which update the editor but not the cell size, leave the tool in place.
   const cellSize = $derived($editor.map.cellSize);
+  // Every tool that puts art down asks for some when a click finds none picked.
+  const askForArt = (point: Point, event: PointerEvent) => (pickPrompt = { point, event });
   const tool = $derived.by(() => {
     if (maskTarget) return layerUsable ? createMaskTool(editor, maskTarget.id, brush, snapping) : null;
     if (building) {
       const kind = structures.layerKind;
       if (kind && (layerKind !== kind || !layerUsable)) return null;
-      return structures.createTool(layerId, brush, snapping, cellSize, placeScale);
+      const tool = structures.createTool(layerId, brush, snapping, cellSize, placeScale);
+      return tool ?? (structures.tool === "floor" && layerId ? createPickPrompt(askForArt) : null);
     }
     if (groupId) return groupUsable ? createGroupMoveTool(editor, groupId, editableOf, snapping) : null;
     if (!layerId || !layerUsable) return null;
-    if (editing) return createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
+    if (editing) {
+      const edit = createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
+      if (activeMode !== "place") return edit;
+      return promptOnEmptyClick(edit, () => editingSelection.ids.size === 0, askForArt);
+    }
     if (lighting) return layerKind === "lighting" ? lights.createTool(editor, layerId) : null;
     if (drawingPaths) {
       if (layerKind !== "paths") return null;
       const tool = paths.createTool(editor, layerId, snapping, cellSize, placeScale);
-      return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
+      return tool ?? createPickPrompt(askForArt);
     }
     if (painting) {
       if (layerKind !== "floor" && layerKind !== "paint" && layerKind !== "water") return null;
       const tool = paint.createTool(editor, layerId, layerKind, brush, snapping, cellSize, placeScale);
-      return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
+      return tool ?? createPickPrompt(askForArt);
     }
     if (layerKind !== "stamps") return null;
     if (activeMode === "scatter") {
       const tool = scatter.createTool(editor, layerId, usablePick, brush, placeScale, () => (picked = null));
-      return tool ?? createPickPrompt((point, event) => (pickPrompt = { point, event }));
+      return tool ?? createPickPrompt(askForArt);
     }
     return usablePick
       ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeBlocksLight, () => (picked = null))
@@ -332,6 +339,7 @@
   // The click that asked for an asset still counts once one is picked, so a fill or a dab lands where the builder clicked.
   async function chooseFromPrompt(asset: PickedAsset, prompt: { point: Point; event: PointerEvent }) {
     if (modeArt) modeArt.pick(asset);
+    else if (building) await structures.choose(structures.browsing, asset, layerId, cellSize, placeScale);
     else pick({ groupId: null, assets: [asset] });
     await tick();
     tool?.down(prompt.point, prompt.event);
@@ -566,9 +574,11 @@
     tab={assetTabs(activeMode, structures.tool, structures.browsing)[0]}
     message={drawingPaths
       ? "No path art selected. Pick some to draw with."
-      : painting
+      : painting || building
         ? "No texture selected. Pick one to paint with."
-        : "No asset selected. Pick one to scatter."}
+        : activeMode === "place"
+          ? "No asset selected. Pick one to place."
+          : "No asset selected. Pick one to scatter."}
     onchoose={(asset) => chooseFromPrompt(asset, prompt)}
     onclose={() => (pickPrompt = null)}
   />
