@@ -13,7 +13,7 @@ use crate::pack::{PackTags, Packs, TEXTURES_DIR, is_pack, split_pack_path};
 
 pub const IMAGE_EXTENSIONS: [&str; 4] = ["png", "webp", "jpg", "jpeg"];
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
     pub path: PathBuf,
@@ -22,15 +22,21 @@ pub struct Source {
     // saved before kinds could be set have none.
     #[serde(default)]
     pub folder_kinds: BTreeMap<String, Category>,
+    // Left out of searches across the whole library, though still searchable on its own.
+    #[serde(default)]
+    pub excluded: bool,
+    // Folders inside the source left out the same way, their subfolders with them.
+    #[serde(default)]
+    pub excluded_folders: Vec<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryAsset {
-    path: PathBuf,
-    name: String,
-    folder: String,
-    category: Category,
+    pub path: PathBuf,
+    pub name: String,
+    pub folder: String,
+    pub category: Category,
 }
 
 pub struct Library {
@@ -57,7 +63,7 @@ impl Library {
         let mut sources = self.sources.lock().unwrap();
         match sources.iter_mut().find(|s| s.path == path) {
             Some(source) => source.pixels_per_cell = pixels_per_cell,
-            None => sources.push(Source { path, pixels_per_cell, folder_kinds: BTreeMap::new() }),
+            None => sources.push(Source { path, pixels_per_cell, ..Source::default() }),
         }
         self.save(&sources)?;
         Ok(sources.clone())
@@ -65,15 +71,37 @@ impl Library {
 
     // Without a kind the folder goes back to being sorted by its names.
     pub fn set_folder_kind(&self, path: &Path, folder: String, kind: Option<Category>) -> io::Result<Vec<Source>> {
+        self.update(path, |source| {
+            match kind {
+                Some(kind) => source.folder_kinds.insert(folder, kind),
+                None => source.folder_kinds.remove(&folder),
+            };
+        })
+    }
+
+    pub fn set_source_excluded(&self, path: &Path, excluded: bool) -> io::Result<Vec<Source>> {
+        self.update(path, |source| source.excluded = excluded)
+    }
+
+    // A folder decides for everything below it, so the folders set inside it before are dropped either way. Otherwise
+    // including a folder again could leave one of its subfolders hidden without the user seeing why.
+    pub fn set_folder_excluded(&self, path: &Path, folder: String, excluded: bool) -> io::Result<Vec<Source>> {
+        self.update(path, |source| {
+            source.excluded_folders.retain(|f| !is_within(f, &folder));
+            if excluded {
+                source.excluded_folders.push(folder);
+                source.excluded_folders.sort();
+            }
+        })
+    }
+
+    fn update(&self, path: &Path, change: impl FnOnce(&mut Source)) -> io::Result<Vec<Source>> {
         let mut sources = self.sources.lock().unwrap();
         let source = sources
             .iter_mut()
             .find(|s| s.path == path)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{} is not a library folder", path.display())))?;
-        match kind {
-            Some(kind) => source.folder_kinds.insert(folder, kind),
-            None => source.folder_kinds.remove(&folder),
-        };
+        change(source);
         self.save(&sources)?;
         Ok(sources.clone())
     }
@@ -110,6 +138,11 @@ pub fn is_image(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .is_some_and(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+}
+
+// Compared a segment at a time, so Rocks does not hold Rocks-Large. Every folder is within "", the source itself.
+pub fn is_within(folder: &str, parent: &str) -> bool {
+    parent.is_empty() || folder.strip_prefix(parent).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 fn folder_asset(source: &Source, path: &Path) -> LibraryAsset {
@@ -188,6 +221,21 @@ pub fn set_folder_kind(
     library.set_folder_kind(&path, folder, kind).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub fn set_source_excluded(library: State<Library>, path: PathBuf, excluded: bool) -> Result<Vec<Source>, String> {
+    library.set_source_excluded(&path, excluded).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_folder_excluded(
+    library: State<Library>,
+    path: PathBuf,
+    folder: String,
+    excluded: bool,
+) -> Result<Vec<Source>, String> {
+    library.set_folder_excluded(&path, folder, excluded).map_err(|e| e.to_string())
+}
+
 // Every image comes back with its category, so the browser can switch between kinds without scanning again.
 #[tauri::command]
 pub async fn scan_library_source(
@@ -240,7 +288,7 @@ mod tests {
     }
 
     fn source(path: &Path) -> Source {
-        Source { path: path.to_path_buf(), pixels_per_cell: 256, folder_kinds: BTreeMap::new() }
+        Source { path: path.to_path_buf(), pixels_per_cell: 256, ..Source::default() }
     }
 
     fn listed(assets: &[LibraryAsset]) -> Vec<(&str, &str, Category)> {
@@ -299,6 +347,67 @@ mod tests {
 
         assert_eq!(sources[0].pixels_per_cell, 200);
         assert!(sources[0].folder_kinds.is_empty());
+    }
+
+    #[test]
+    fn loads_sources_saved_before_exclusions_as_included() {
+        let config = tempfile::tempdir().unwrap();
+        fs::write(config.path().join("library.json"), r#"[{"path":"C:/assets","pixelsPerCell":200}]"#).unwrap();
+
+        let sources = library_in(config.path()).sources();
+
+        assert!(!sources[0].excluded);
+        assert!(sources[0].excluded_folders.is_empty());
+    }
+
+    #[test]
+    fn keeps_an_excluded_source_across_restarts() {
+        let config = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let library = library_in(config.path());
+        let path = library.add(folder.path(), 256).unwrap()[0].path.clone();
+
+        library.set_source_excluded(&path, true).unwrap();
+        assert!(library_in(config.path()).sources()[0].excluded);
+
+        assert!(!library.set_source_excluded(&path, false).unwrap()[0].excluded);
+    }
+
+    #[test]
+    fn excluding_a_folder_takes_in_the_subfolders_excluded_before() {
+        let config = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let library = library_in(config.path());
+        let path = library.add(folder.path(), 256).unwrap()[0].path.clone();
+
+        library.set_folder_excluded(&path, "Flora/Trees".into(), true).unwrap();
+        library.set_folder_excluded(&path, "Flora-Old".into(), true).unwrap();
+        library.set_folder_excluded(&path, "Flora".into(), true).unwrap();
+
+        assert_eq!(library_in(config.path()).sources()[0].excluded_folders, ["Flora", "Flora-Old"]);
+    }
+
+    #[test]
+    fn including_a_folder_again_includes_its_subfolders_too() {
+        let config = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let library = library_in(config.path());
+        let path = library.add(folder.path(), 256).unwrap()[0].path.clone();
+        library.set_folder_excluded(&path, "Flora".into(), true).unwrap();
+        library.set_folder_excluded(&path, "Rocks/Small".into(), true).unwrap();
+
+        let sources = library.set_folder_excluded(&path, "Rocks".into(), false).unwrap();
+
+        assert_eq!(sources[0].excluded_folders, ["Flora"]);
+    }
+
+    #[test]
+    fn a_folder_is_within_itself_and_the_folders_above_it() {
+        assert!(is_within("Flora/Trees", "Flora"));
+        assert!(is_within("Flora", "Flora"));
+        assert!(is_within("Flora", ""));
+        assert!(!is_within("Flora-Old", "Flora"));
+        assert!(!is_within("Flora", "Flora/Trees"));
     }
 
     #[test]

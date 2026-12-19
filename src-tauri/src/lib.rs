@@ -59,6 +59,8 @@ pub fn run() {
             library::add_library_source,
             library::remove_library_source,
             library::set_folder_kind,
+            library::set_source_excluded,
+            library::set_folder_excluded,
             library::scan_library_source,
             library::find_library_assets,
             library::pack_tags,
