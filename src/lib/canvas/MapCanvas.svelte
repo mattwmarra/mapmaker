@@ -17,6 +17,7 @@
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { drawSightLines, sightLines } from "$lib/walls/sightLines.svelte";
+  import { outsideMap } from "./outsideMap.svelte";
   import { MapScene } from "./scene";
   import type { CanvasTool } from "./tool";
   import { viewActions } from "./viewActions";
@@ -65,6 +66,7 @@
   const terrain = new TerrainView();
   const flow = new FlowOverlay();
   const background = new Graphics();
+  const edge = new Graphics();
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
@@ -86,6 +88,11 @@
 
   $effect(() => {
     walls.visible = sightLines.shown;
+    if (ready) app.render();
+  });
+
+  $effect(() => {
+    scene.root.mask = outsideMap.shown ? null : edge;
     if (ready) app.render();
   });
 
@@ -261,6 +268,7 @@
     function drawMap() {
       const { map } = editor;
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
+      edge.clear().rect(0, 0, map.width, map.height).fill(0xffffff);
       trace.sync(map.trace);
       scene.sync(map);
       grid.update(map);
@@ -360,7 +368,7 @@
         app.destroy();
         return;
       }
-      world.addChild(background, trace.sprite, scene.root, grid.mesh, terrain.graphics, walls, flow.root, overlay);
+      world.addChild(background, trace.sprite, scene.root, edge, grid.mesh, terrain.graphics, walls, flow.root, overlay);
       app.stage.addChild(world);
       scene.loads.onLoad = () => {
         scheduleThumbnails();

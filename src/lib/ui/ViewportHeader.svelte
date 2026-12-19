@@ -3,6 +3,7 @@
   import { analysis } from "$lib/analysis/analysis.svelte";
   import { flowViewAction } from "$lib/analysis/analysisActions";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
+  import { outsideMap } from "$lib/canvas/outsideMap.svelte";
   import type { Editor } from "$lib/map/editor";
   import TraceMenu from "$lib/trace/TraceMenu.svelte";
   import { terrainOverlay } from "$lib/traits/terrainView.svelte";
@@ -47,8 +48,12 @@
   <Dropdown
     label="Show"
     title="Overlays that help check the map, in every mode"
-    lit={sightLines.shown || terrainOverlay.shown || analysis.flowShown}
+    lit={sightLines.shown || terrainOverlay.shown || analysis.flowShown || !outsideMap.shown}
   >
+    <label class="row" title="Whatever hangs past the map's edge, such as stamps and paths. Hide it to see the map as it exports">
+      <input type="checkbox" bind:checked={outsideMap.shown} />
+      Outside the map
+    </label>
     <label class="row" title="Sight walls and doors, in every mode">
       <input type="checkbox" bind:checked={sightLines.shown} />
       Sight walls
