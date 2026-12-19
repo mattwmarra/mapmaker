@@ -12,7 +12,7 @@ import { eraseFloor, fillRegion, paintFloor } from "./paint";
 export type FloorDrawing = "brush" | ShapeKind | "fill";
 
 export const floorDrawings: { id: FloorDrawing; label: string; title: string }[] = [
-  { id: "brush", label: "Brush", title: "Paint freehand. [ and ] shrink and grow the brush." },
+  { id: "brush", label: "Brush", title: "Paint freehand. [ and ] or an Alt+right-drag resize the brush." },
   {
     id: "rectangle",
     label: "Rectangle",

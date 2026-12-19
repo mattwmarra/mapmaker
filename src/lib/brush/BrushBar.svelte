@@ -6,7 +6,7 @@
   let { brush }: { brush: Brush } = $props();
 </script>
 
-<div class="brush-bar" title={`Brush size. ${hotkeys.label("brush.smaller")} and ${hotkeys.label("brush.larger")} shrink and grow it.`}>
+<div class="brush-bar" title={`Brush size. ${hotkeys.label("brush.smaller")} and ${hotkeys.label("brush.larger")} shrink and grow it, and so does Alt+right-drag across the map.`}>
   <span>Size</span>
   <NumberField
     value={$brush.squares}

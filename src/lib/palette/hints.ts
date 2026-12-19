@@ -7,6 +7,7 @@ const pointerHints: Record<string, string[]> = {
   edit: selecting,
   "place.selecting": selecting,
   light: ["Alt draws over a light"],
+  scatter: ["Alt+right-drag sizes the brush"],
   "edit.group": ["Drag anywhere to move the whole group"],
 };
 

@@ -214,6 +214,7 @@
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: Point | null = null;
+    let brushFrom: Point | null = null;
     let toolDragging = false;
     let spaceHeld = false;
     let focusedAt = -Infinity;
@@ -312,6 +313,10 @@
         toolDragging = true;
         host.setPointerCapture(event.pointerId);
         tool.down(mapPoint(event), event);
+      } else if (event.button === 2 && event.altKey && tool?.brushDrag) {
+        brushFrom = { x: event.clientX, y: event.clientY };
+        host.setPointerCapture(event.pointerId);
+        tool.brushDrag.begin();
       } else if (event.button === 2 && tool?.menu && !toolDragging) {
         const entries = tool.menu(mapPoint(event));
         if (entries.length > 0) menu = { x: event.clientX, y: event.clientY, entries };
@@ -325,12 +330,19 @@
         panFrom = { x: event.clientX, y: event.clientY };
         applyView();
       }
+      // The brush stays where the drag began, as in Photoshop, so the ring shows the size against what is under it.
+      if (brushFrom) {
+        tool?.brushDrag?.drag(event.clientX - brushFrom.x, event.clientY - brushFrom.y);
+        return;
+      }
       tool?.move(mapPoint(event), event);
     }
 
     function onPointerUp(event: PointerEvent) {
       if (toolDragging) tool?.up();
+      if (brushFrom) tool?.brushDrag?.end();
       panFrom = null;
+      brushFrom = null;
       toolDragging = false;
       if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }

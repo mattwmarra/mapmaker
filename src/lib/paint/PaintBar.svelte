@@ -54,7 +54,7 @@
     {/if}
   {/if}
   {#if layerKind === "paint"}
-    <div class="field" title="How far edges fade out">
+    <div class="field" title="How far edges fade out. Alt+right-drag up and down on the map changes it.">
       <span>Softness</span>
       <NumberField
         value={paint.settings.softness}

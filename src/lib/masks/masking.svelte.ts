@@ -48,7 +48,7 @@ export function createMaskTool(editor: Editor, layerId: string, brush: Brush, sn
       const before = maskOf(editor, layerId);
       return (shape) => withStroke(before, shape);
     });
-    return createBrushTool(editor, brush, painter, masking.hides);
+    return createBrushTool(editor, brush, painter, masking.hides, undefined, masking);
   }
   // Filling a mask is Photoshop's fill with black or white: everything hidden or shown, and the strokes gone.
   if (masking.drawing === "fill") {
