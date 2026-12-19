@@ -31,6 +31,7 @@
   import GroupPanel from "$lib/groups/GroupPanel.svelte";
   import { groupPick, toggleMember } from "$lib/groups/groups";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
+  import KeybindingsDialog from "$lib/hotkeys/KeybindingsDialog.svelte";
   import LabelEditor from "$lib/labels/LabelEditor.svelte";
   import LabelPanel from "$lib/labels/LabelPanel.svelte";
   import { createGroupMoveTool } from "$lib/layerGroups/groupMove";
@@ -107,6 +108,7 @@
   // Switching for good moves to a layer the mode can work on, making one if the map has none.
   const modeSwitch = new ModeSwitch((next) => followLayer(modeKinds(next)));
   let creatingMap = $state(false);
+  let editingKeys = $state(false);
   let exporting = $state(false);
   let mapCanvas = $state<MapCanvas>();
   let chosenLayerId = $state<string | null>(null);
@@ -309,6 +311,8 @@
     "separator",
     menuItem(checkMapAction),
     menuItem(map.exportMap),
+    "separator",
+    { label: "Keybindings…", action: () => (editingKeys = true) },
   ]);
 
   // The editor is only reactive as $editor, so Undo and Redo read it here rather than through their actions.
@@ -579,6 +583,9 @@
 
 {#if creatingMap}
   <NewMapDialog oncreate={createNewMap} oncancel={() => (creatingMap = false)} />
+{/if}
+{#if editingKeys}
+  <KeybindingsDialog onclose={() => (editingKeys = false)} />
 {/if}
 
 <style>

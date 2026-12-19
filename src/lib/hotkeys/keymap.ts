@@ -44,15 +44,15 @@ export function clashes(bindings: Binding[], action: Action, chord: string) {
     .map((b) => b.action);
 }
 
-// Gives the action this chord as its only key, taking it from any changed action it would collide with. Defaults need no
+// Gives the action exactly these keys, taking each from any changed action it would collide with. Defaults need no
 // change, since `effectiveKeys` already drops a default the user gave elsewhere, and resetting this action returns it.
-export function assign(actions: Action[], changes: KeyChanges, action: Action, chord: string): KeyChanges {
-  const kept = Object.entries(changes).map(([id, chords]): [string, string[]] => {
+export function assign(actions: Action[], changes: KeyChanges, action: Action, chords: string[]): KeyChanges {
+  const kept = Object.entries(changes).map(([id, theirs]): [string, string[]] => {
     const other = actions.find((a) => a.id === id);
-    if (!other || other === action) return [id, chords];
-    return [id, chords.filter((c) => !collide(action, chord, other, c))];
+    if (!other || other === action) return [id, theirs];
+    return [id, theirs.filter((c) => !chords.some((chord) => collide(action, chord, other, c)))];
   });
-  return { ...Object.fromEntries(kept), [action.id]: [chord] };
+  return { ...Object.fromEntries(kept), [action.id]: chords };
 }
 
 // The action a key press runs in the active scopes, and which way it steps through the action's tools.

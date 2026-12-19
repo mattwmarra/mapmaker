@@ -2,7 +2,7 @@ import { actions } from "$lib/actions/actions.svelte";
 import { message } from "$lib/ui/dialogs";
 import { HeldKeys } from "./heldKeys";
 import { chordOf, isMac, isModifier, isTextEntry, keyLabel, readLayout, type Layout } from "./keys";
-import { actionFor, assign, effectiveKeys, loadKeymap, saveKeymap, type KeyChanges } from "./keymap";
+import { actionFor, assign, clashes, effectiveKeys, loadKeymap, saveKeymap, type KeyChanges } from "./keymap";
 
 // Turns key presses into actions for the page, and keeps the keys the user changed.
 class Hotkeys {
@@ -21,10 +21,18 @@ class Hotkeys {
     return this.loading;
   }
 
+  keys(id: string) {
+    return this.bindings.find((b) => b.action.id === id)?.chords ?? [];
+  }
+
   // The first key of an action as the user's keyboard shows it, or "" when it has none.
   label(id: string) {
-    const chord = this.bindings.find((b) => b.action.id === id)?.chords[0];
-    return chord ? keyLabel(chord, this.layout, isMac) : "";
+    const chord = this.keys(id)[0];
+    return chord ? this.chordLabel(chord) : "";
+  }
+
+  chordLabel(chord: string) {
+    return keyLabel(chord, this.layout, isMac);
   }
 
   title(text: string, id: string) {
@@ -59,9 +67,13 @@ class Hotkeys {
     this.held.releaseAll(performance.now());
   }
 
-  bind(id: string, chord: string) {
-    const action = actions.get(id);
-    if (action) this.save(assign(actions.all, this.changes, action, chord));
+  // The actions that lose the chord if it goes to this one.
+  clashes(id: string, chord: string) {
+    return clashes(this.bindings, actions.get(id)!, chord);
+  }
+
+  setKeys(id: string, chords: string[]) {
+    this.save(assign(actions.all, this.changes, actions.get(id)!, chords));
   }
 
   reset(id: string) {

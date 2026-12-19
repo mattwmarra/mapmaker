@@ -77,7 +77,7 @@ describe("clashes", () => {
 
 describe("assign", () => {
   it("takes the key from the action that had it", () => {
-    const changes = assign(all, {}, undo, "Ctrl+KeyY");
+    const changes = assign(all, {}, undo, ["Ctrl+KeyY"]);
     const keys = keysOf(changes);
 
     expect(keys["history.undo"]).toEqual(["Ctrl+KeyY"]);
@@ -85,15 +85,23 @@ describe("assign", () => {
   });
 
   it("takes the key from a changed action too, leaving it without one", () => {
-    const changes = assign(all, { "history.redo": ["Ctrl+KeyR"] }, undo, "Ctrl+KeyR");
+    const changes = assign(all, { "history.redo": ["Ctrl+KeyR"] }, undo, ["Ctrl+KeyR"]);
     expect(keysOf(changes)["history.redo"]).toEqual([]);
   });
 
   it("gives a default back once the action that took it is reset", () => {
-    const changes = assign(all, {}, undo, "Ctrl+KeyY");
+    const changes = assign(all, {}, undo, ["Ctrl+KeyY"]);
     delete changes["history.undo"];
 
     expect(keysOf(changes)["history.redo"]).toEqual(["Ctrl+Shift+KeyZ", "Ctrl+KeyY"]);
+  });
+
+  it("gives an action two keys, taking both from the actions that had them", () => {
+    const changes = assign(all, {}, undo, ["Ctrl+KeyZ", "Ctrl+KeyY"]);
+    const keys = keysOf(changes);
+
+    expect(keys["history.undo"]).toEqual(["Ctrl+KeyZ", "Ctrl+KeyY"]);
+    expect(keys["history.redo"]).toEqual(["Ctrl+Shift+KeyZ"]);
   });
 });
 
