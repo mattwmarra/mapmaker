@@ -153,10 +153,8 @@
 </div>
 
 <style>
-  /* At the far end of the options bar. */
   .grid-menu {
     position: relative;
-    margin-left: auto;
     color: var(--text);
     font-size: 12px;
   }

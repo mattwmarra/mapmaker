@@ -65,7 +65,6 @@
   import StrokePanel from "$lib/scatter/StrokePanel.svelte";
   import { Orientation } from "$lib/stamps/orientation";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
-  import PlaceHint from "$lib/stamps/PlaceHint.svelte";
   import { stampActions } from "$lib/stamps/stampActions";
   import { createStampTool } from "$lib/stamps/stampTool";
   import DoorPrompt from "$lib/structures/DoorPrompt.svelte";
@@ -78,11 +77,11 @@
   import TraitsDialog from "$lib/traits/TraitsDialog.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { gridActions } from "$lib/grid/gridActions";
-  import GridMenu from "$lib/grid/GridMenu.svelte";
   import { layerFor, layerKindsFor, layerMode, topmostLayer } from "$lib/ui/modeLayers";
   import ToolBlocked from "$lib/ui/ToolBlocked.svelte";
   import { ModeSwitch } from "$lib/ui/modeSwitch.svelte";
   import { keyScopes, modeActions, type Mode } from "$lib/ui/modes";
+  import ModeBar from "$lib/ui/ModeBar.svelte";
   import ViewportHeader from "$lib/ui/ViewportHeader.svelte";
   import TopBar from "$lib/ui/TopBar.svelte";
   import VariantPanel from "$lib/variants/VariantPanel.svelte";
@@ -464,24 +463,16 @@
         onscale={(s) => (placeScale = s)}
       />
     </LibraryColumn>
+    <ModeBar chosen={modeSwitch.mode} active={activeMode} onmode={(next) => modeSwitch.choose(next)} />
     <div class="workspace">
-      <ViewportHeader
-        {editor}
-        mode={activeMode}
-        chosenMode={modeSwitch.mode}
-        {snapping}
-        onmode={(next) => modeSwitch.choose(next)}
-        onsnapping={(on) => (snapping = on)}
-      >
+      <ViewportHeader {editor} mode={activeMode} {snapping} onsnapping={(on) => (snapping = on)}>
         {#if maskTarget}
           <MaskBar {brush} layerName={maskTarget.name} />
         {:else if activeMode === "scatter"}
           <BrushBar {brush} />
           <ScatterBar bind:settings={scatter.settings} />
-          <PlaceHint hint="scattering" />
         {:else if activeMode === "place"}
           <PlaceBar bind:blocksLight={placeBlocksLight} />
-          <PlaceHint hint={usablePick ? "placing" : "selecting"} />
         {:else if painting}
           <PaintBar {paint} {brush} {layerKind} onkinds={followLayer} />
         {:else if drawingPaths}
@@ -506,7 +497,6 @@
             onlayer={(id) => (chosenLayerId = id)}
           />
         {/if}
-        <GridMenu {editor} />
       </ViewportHeader>
       <div class="viewport">
         <MapCanvas bind:this={mapCanvas} {editor} {tool} animating={lighting && animationPreview.on} onthumbnails={(t) => (thumbnails = t)} />

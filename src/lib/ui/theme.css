@@ -48,6 +48,10 @@ textarea {
   font: inherit;
 }
 
+button {
+  white-space: nowrap;
+}
+
 img {
   -webkit-user-drag: none;
 }
