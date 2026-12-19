@@ -40,9 +40,9 @@
     align-items: center;
     gap: 8px;
     padding: 6px 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: #e0c48c;
   }
 
@@ -51,10 +51,10 @@
   }
 
   button {
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
-    color: #d6d8dc;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
     font: inherit;
     padding: 3px 10px;
   }

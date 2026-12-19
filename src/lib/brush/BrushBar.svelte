@@ -27,9 +27,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   .brush-bar :global(input) {

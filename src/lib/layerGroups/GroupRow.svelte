@@ -90,6 +90,6 @@
   }
 
   .folder {
-    color: #d9a441;
+    color: var(--accent);
   }
 </style>

@@ -46,9 +46,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
     color: inherit;
     font: inherit;
@@ -56,11 +56,11 @@
   }
 
   .trigger.lit {
-    color: #d9a441;
+    color: var(--accent);
   }
 
   .trigger.open {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .caret {
@@ -77,9 +77,9 @@
     gap: 8px;
     min-width: 210px;
     padding: 10px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   }
 
@@ -108,9 +108,9 @@
     display: flex;
     gap: 2px;
     padding: 2px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   .popup :global(.choices button) {
@@ -119,13 +119,13 @@
     padding: 0 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   .popup :global(.choices button.on) {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 </style>

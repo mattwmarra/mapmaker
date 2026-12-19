@@ -51,11 +51,11 @@
     padding: 0;
     overflow: hidden;
     background: #000000;
-    border: 1px solid #4a4e58;
+    border: 1px solid var(--border-strong);
   }
 
   .mask.target {
-    outline: 2px solid #d9a441;
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
 

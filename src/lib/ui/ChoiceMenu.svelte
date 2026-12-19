@@ -49,18 +49,18 @@
     padding: 0 10px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     text-align: left;
   }
 
   button:hover {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 </style>

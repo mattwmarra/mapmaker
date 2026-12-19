@@ -10,7 +10,7 @@ export const FLOW_COLORS = {
   deadEnd: 0xf2c14b,
   entrance: 0x6fd08c,
   fakeLoop: 0x8a8f99,
-  focus: 0xd9a441,
+  focus: 0x2680eb,
 };
 // One color per loop, so loops that share a room can still be told apart.
 export const LOOP_COLORS = [0x6fd08c, 0x6fb7ff, 0xc792ea, 0x4fd1c5, 0xe58fb4];

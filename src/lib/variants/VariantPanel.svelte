@@ -86,10 +86,10 @@
     flex-direction: column;
     gap: 4px;
     padding: 8px;
-    border-bottom: 1px solid #33363e;
-    background: #24272e;
-    color: #d6d8dc;
-    font-size: 13px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--bg-panel);
+    color: var(--text);
+    font-size: 12px;
   }
 
   header {
@@ -100,7 +100,7 @@
 
   h2 {
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
   }
 
@@ -132,13 +132,13 @@
     min-width: 0;
     padding: 5px 6px;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 3px;
     text-align: left;
   }
 
   li.active .row {
-    background: #33363e;
-    border-color: #d9a441;
+    background: var(--bg-hover);
+    border-color: var(--accent);
   }
 
   .name {
@@ -151,8 +151,8 @@
 
   input.name {
     padding: 1px 4px;
-    background: #1b1d22;
-    border: 1px solid #d9a441;
+    background: var(--bg-well);
+    border: 1px solid var(--accent);
     border-radius: 3px;
     color: inherit;
     font: inherit;
@@ -170,12 +170,12 @@
     width: 24px;
     height: 24px;
     padding: 0;
-    border-radius: 4px;
+    border-radius: 3px;
     opacity: 0.75;
   }
 
   .icon:hover {
-    background: #33363e;
+    background: var(--bg-hover);
     opacity: 1;
   }
 

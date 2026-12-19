@@ -14,7 +14,7 @@ import {
   type ShapeKind,
 } from "./shapes";
 
-const ACCENT = 0xd9a441;
+const ACCENT = 0x2680eb;
 // Screen pixels, converted to map pixels at draw time so the outline and size readout look the same at any zoom.
 const LINE_WIDTH = 2;
 const HANDLE_SIZE = 8;

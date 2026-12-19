@@ -24,12 +24,12 @@
     padding: 0;
     background: none;
     border: none;
-    border-right: 1px solid #2c2f36;
+    border-right: 1px solid var(--bg-raised);
     color: inherit;
   }
 
   .eye:hover {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   svg {

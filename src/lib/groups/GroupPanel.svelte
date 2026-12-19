@@ -253,10 +253,10 @@
     flex-direction: column;
     gap: 4px;
     padding: 8px;
-    border-bottom: 1px solid #33363e;
-    background: #24272e;
-    color: #d6d8dc;
-    font-size: 13px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--bg-panel);
+    color: var(--text);
+    font-size: 12px;
   }
 
   header {
@@ -272,7 +272,7 @@
 
   h2 {
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
   }
 
@@ -305,16 +305,16 @@
     min-width: 0;
     padding: 5px 6px;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 3px;
     text-align: left;
   }
 
   li.active .row {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   .row.placing {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .caret {
@@ -342,16 +342,16 @@
   }
 
   li.drop-before {
-    box-shadow: inset 0 2px #d9a441;
+    box-shadow: inset 0 2px var(--accent);
   }
 
   li.drop-after,
   ul.dropping li:last-child {
-    box-shadow: inset 0 -2px #d9a441;
+    box-shadow: inset 0 -2px var(--accent);
   }
 
   li.drop-inside .row {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .name {
@@ -364,8 +364,8 @@
 
   input.name {
     padding: 1px 4px;
-    background: #1b1d22;
-    border: 1px solid #d9a441;
+    background: var(--bg-well);
+    border: 1px solid var(--accent);
     border-radius: 3px;
     color: inherit;
     font: inherit;
@@ -389,23 +389,23 @@
     min-width: 0;
     padding: 1px;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 3px;
     text-align: left;
   }
 
   .pick:hover {
-    background: #2b2e36;
+    background: var(--bg-raised);
   }
 
   .member.picked .pick {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .member .swatch {
     flex: none;
     width: 28px;
     height: 28px;
-    background: #2b2e36;
+    background: var(--bg-raised);
     border-radius: 3px;
   }
 
@@ -426,12 +426,12 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: 3px;
     opacity: 0.75;
   }
 
   .icon:hover {
-    background: #33363e;
+    background: var(--bg-hover);
     opacity: 1;
   }
 

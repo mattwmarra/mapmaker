@@ -30,7 +30,7 @@
   }
 
   .lock:hover {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   :global(li:hover) .lock,

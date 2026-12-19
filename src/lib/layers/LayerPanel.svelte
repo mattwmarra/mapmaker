@@ -331,16 +331,16 @@
   section {
     display: flex;
     flex-direction: column;
-    background: #24272e;
-    border-bottom: 1px solid #33363e;
-    color: #d6d8dc;
-    font-size: 13px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--divider);
+    color: var(--text);
+    font-size: 12px;
   }
 
   header {
     padding: 7px 10px;
     font-weight: 600;
-    border-bottom: 1px solid #33363e;
+    border-bottom: 1px solid var(--divider);
   }
 
   button {
@@ -364,7 +364,7 @@
   }
 
   .icon:hover:not(:disabled) {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   svg {
@@ -382,29 +382,29 @@
     padding: 0;
     overflow-y: auto;
     list-style: none;
-    border-top: 1px solid #33363e;
+    border-top: 1px solid var(--divider);
   }
 
   li {
     display: flex;
     align-items: center;
     padding-right: 6px;
-    border-bottom: 1px solid #2c2f36;
+    border-bottom: 1px solid var(--bg-raised);
     box-shadow: inset 0 0 0 transparent;
   }
 
   /* A group's layers sit in from its row, along a line that marks where the group ends. */
   li.grouped {
     padding-left: 12px;
-    background-image: linear-gradient(to right, transparent 5px, #4a4e58 5px 6px, transparent 6px);
+    background-image: linear-gradient(to right, transparent 5px, var(--bg-hover) 5px 6px, transparent 6px);
   }
 
   li.hidden-by-group {
-    color: rgb(214 216 220 / 0.45);
+    color: var(--text-dim);
   }
 
   li.active {
-    background-color: #3e4149;
+    background-color: var(--bg-hover);
   }
 
   li.arrived {
@@ -413,7 +413,7 @@
 
   @keyframes arrive {
     from {
-      background-color: rgb(217 164 65 / 0.45);
+      background-color: color-mix(in srgb, var(--accent) 45%, transparent);
     }
   }
 
@@ -423,11 +423,11 @@
 
   /* A dragged row lands above its target when moving up the stack and below it when moving down. */
   li.drop-above {
-    box-shadow: inset 0 2px 0 #d9a441;
+    box-shadow: inset 0 2px 0 var(--accent);
   }
 
   li.drop-below {
-    box-shadow: inset 0 -2px 0 #d9a441;
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
 
   footer {
@@ -435,6 +435,6 @@
     justify-content: flex-end;
     gap: 2px;
     padding: 4px 6px;
-    border-top: 1px solid #33363e;
+    border-top: 1px solid var(--divider);
   }
 </style>

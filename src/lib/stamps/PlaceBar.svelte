@@ -15,16 +15,16 @@
   button {
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   button.on {
-    background: #d9a441;
-    border-color: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    border-color: var(--border-active);
+    color: var(--text-strong);
   }
 </style>

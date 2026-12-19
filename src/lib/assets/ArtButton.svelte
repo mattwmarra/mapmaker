@@ -44,9 +44,9 @@
     max-width: 220px;
     height: 28px;
     padding: 0 8px 0 3px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
@@ -72,7 +72,7 @@
   }
 
   button:hover {
-    border-color: #4a4e58;
+    border-color: var(--border-strong);
   }
 
   button.missing span {

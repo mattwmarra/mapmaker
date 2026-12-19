@@ -30,12 +30,12 @@
     transform: translateX(-50%);
     max-width: 360px;
     padding: 10px 12px;
-    background: #24272e;
-    border: 1px solid #d9a441;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   p {
@@ -57,16 +57,16 @@
   button {
     height: 26px;
     padding: 0 10px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   button.primary {
-    background: #d9a441;
-    border-color: #d9a441;
-    color: #1b1d22;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
   }
 </style>

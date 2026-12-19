@@ -60,7 +60,7 @@ export function createMatchGridTool(editor: Editor): CanvasTool {
     },
     move: (point) => {
       if (!first) return;
-      line.clear().moveTo(first.x, first.y).lineTo(point.x, point.y).stroke({ color: 0xd9a441, width: 1, pixelLine: true });
+      line.clear().moveTo(first.x, first.y).lineTo(point.x, point.y).stroke({ color: 0x2680eb, width: 1, pixelLine: true });
     },
     up: () => {},
     leave: () => line.clear(),

@@ -8,7 +8,7 @@ import type { Editor } from "$lib/map/editor";
 import { DOOR_COLOR, traceDoor, WALL_COLOR } from "./sightLines.svelte";
 import { cleanWallPoints, doorEnds, isClosed, snapWallPoint, wallOrDoorAt, type Picked, type WallSettings } from "./walls";
 
-const ACCENT = 0xd9a441;
+const ACCENT = 0x2680eb;
 // Screen pixels, converted to map pixels at draw time so lines and handles stay the same size at any zoom.
 const LINE_WIDTH = 3;
 const HANDLE_SIZE = 8;

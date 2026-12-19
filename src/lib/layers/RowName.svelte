@@ -42,8 +42,8 @@
   }
 
   input.name {
-    background: #1b1d22;
-    border: 1px solid #d9a441;
+    background: var(--bg-well);
+    border: 1px solid var(--accent);
     border-radius: 3px;
     color: inherit;
     font: inherit;

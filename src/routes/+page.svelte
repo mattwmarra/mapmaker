@@ -592,14 +592,6 @@
 {/if}
 
 <style>
-  :global(html, body) {
-    margin: 0;
-    height: 100%;
-    overflow: hidden;
-    background: #1b1d22;
-    font-family: system-ui, sans-serif;
-  }
-
   main {
     position: fixed;
     inset: 0;
@@ -618,8 +610,8 @@
     flex-direction: column;
     width: 300px;
     overflow-y: auto;
-    background: #24272e;
-    border-left: 1px solid #33363e;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--divider);
   }
 
   .workspace {

@@ -40,8 +40,8 @@
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    background: #24272e;
-    border-right: 1px solid #33363e;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--divider);
   }
 
   /* Wider than the border it sits on, so it is easy to grab. */
@@ -56,6 +56,6 @@
   }
 
   .handle:hover {
-    background: rgb(217 164 65 / 0.4);
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
   }
 </style>

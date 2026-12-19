@@ -87,8 +87,8 @@
     height: 30px;
     padding: 0 3px 0 10px;
     background: #3a2a14;
-    border: 1px solid #d9a441;
-    border-radius: 5px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
     color: #f1d9a6;
     white-space: nowrap;
   }
@@ -96,10 +96,10 @@
   button {
     height: 22px;
     padding: 0 8px;
-    background: #d9a441;
+    background: var(--accent);
     border: none;
     border-radius: 3px;
-    color: #1b1d22;
+    color: var(--text-on-accent);
     font: inherit;
     font-weight: 600;
   }

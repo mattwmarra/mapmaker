@@ -127,9 +127,9 @@
     display: flex;
     align-items: center;
     height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -138,14 +138,14 @@
     padding: 0 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   .group button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 
   .art {
@@ -153,9 +153,9 @@
     overflow: hidden;
     padding: 0 8px;
     line-height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -166,9 +166,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -183,7 +183,7 @@
 
   .notice {
     max-width: 360px;
-    color: #d9a441;
+    color: var(--accent);
     font-size: 12px;
   }
 </style>

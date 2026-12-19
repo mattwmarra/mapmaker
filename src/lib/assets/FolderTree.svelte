@@ -78,9 +78,9 @@
     overflow-y: auto;
     resize: vertical;
     list-style: none;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   li {
@@ -106,7 +106,7 @@
   }
 
   .row:hover {
-    background: #2b2e36;
+    background: var(--bg-raised);
   }
 
   .row.empty {
@@ -114,7 +114,7 @@
   }
 
   .row.selected {
-    background: #3a3e47;
+    background: var(--bg-hover);
     color: #fff;
   }
 

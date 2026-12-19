@@ -11,7 +11,7 @@ import type { Segment } from "$lib/walls/walls";
 import type { StructureSelection } from "./structureSelection";
 import { openingNear, openingUnder, wallLines } from "./structures";
 
-export const ACCENT = 0xd9a441;
+export const ACCENT = 0x2680eb;
 // Screen pixels, converted to map pixels at draw time so outlines stay the same size at any zoom.
 const LINE_WIDTH = 2;
 export const REACH = 10;

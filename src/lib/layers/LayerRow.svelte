@@ -81,7 +81,7 @@
     height: 30px;
     max-width: 48px;
     overflow: hidden;
-    border: 1px solid #4a4e58;
+    border: 1px solid var(--border-strong);
     /* Checkerboard, so empty parts of a layer read as transparent. */
     background: repeating-conic-gradient(#9a9a9a 0 25%, #d0d0d0 0 50%) 0 0 / 8px 8px;
   }
@@ -101,9 +101,9 @@
   .gm {
     flex: none;
     padding: 0 3px;
-    border: 1px solid #d9a441;
+    border: 1px solid var(--accent);
     border-radius: 3px;
-    color: #d9a441;
+    color: var(--accent);
     font-size: 10px;
     font-weight: 600;
   }

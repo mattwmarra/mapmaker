@@ -371,7 +371,7 @@
     app.init({
       canvas,
       resizeTo: host,
-      background: "#1b1d22",
+      background: "#1a1a1a",
       antialias: true,
       preference: "webgl",
       useBackBuffer: true,

@@ -26,16 +26,16 @@
     gap: 10px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
     opacity: 0.85;
   }
 
   kbd {
     padding: 0 4px;
-    border: 1px solid #4a4e57;
+    border: 1px solid var(--border-strong);
     border-radius: 3px;
     font: inherit;
     font-size: 11px;

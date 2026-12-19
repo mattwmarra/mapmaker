@@ -53,10 +53,10 @@
     gap: 2px;
     height: 36px;
     padding: 0 8px;
-    background: #24272e;
-    border-bottom: 1px solid #33363e;
-    color: #d6d8dc;
-    font-size: 13px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--divider);
+    color: var(--text);
+    font-size: 12px;
   }
 
   .title {

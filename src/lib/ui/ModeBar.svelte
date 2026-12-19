@@ -36,9 +36,9 @@
     display: flex;
     align-items: center;
     height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -50,32 +50,32 @@
     padding: 0 7px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     font-size: 12px;
   }
 
   button:hover:not(.chosen) {
-    background: #2a2d34;
+    background: var(--bg-raised);
   }
 
   /* Tab toggles Edit rather than counting on with the number keys, so it sits apart from them. */
   button:last-child {
     margin-left: 3px;
-    border-left: 1px solid #3a3e47;
+    border-left: 1px solid var(--border);
     border-radius: 0 4px 4px 0;
   }
 
   button.chosen {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 
   button.borrowed {
-    outline: 1px dashed #d9a441;
+    outline: 1px dashed var(--accent);
     outline-offset: -3px;
-    color: #d9a441;
+    color: var(--accent);
   }
 
   svg {

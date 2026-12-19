@@ -34,9 +34,9 @@
     gap: 14px;
     height: 24px;
     padding: 0 8px;
-    background: rgb(27 29 34 / 0.85);
-    border-top: 1px solid #33363e;
-    color: #d6d8dc;
+    background: var(--bg-panel);
+    border-top: 1px solid var(--divider);
+    color: var(--text);
     font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
@@ -49,7 +49,7 @@
 
   kbd {
     padding: 0 4px;
-    border: 1px solid #4a4e57;
+    border: 1px solid var(--border-strong);
     border-radius: 3px;
     font: inherit;
     font-size: 11px;

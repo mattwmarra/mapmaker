@@ -10,7 +10,7 @@ import { edgeAimedAt, edgeHandle, edgeLight, edgeLine, edgeSweep } from "./edge"
 import { createLight, lightAt as lightUnder, lightEnd, lightReach, lightStart, type LightSettings } from "./light";
 import { visionCheck, visionHeld, VisionView } from "./vision.svelte";
 
-const ACCENT = 0xd9a441;
+const ACCENT = 0x2680eb;
 // Screen pixels, converted to map pixels at draw time so handles stay the same size at any zoom.
 const HANDLE_SIZE = 8;
 export const HANDLE_REACH = 10;
