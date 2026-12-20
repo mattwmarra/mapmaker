@@ -31,12 +31,21 @@ describe("wallRuns", () => {
     const runs = wallRuns(tee);
 
     expect(runs.map((run) => points(run.line))).toEqual([[[0, 0], [50, 0], [100, 0]], [[50, 0], [50, 100]]]);
-    expect(runs.map((run) => run.joined)).toEqual([[false, false], [true, false]]);
+    expect(runs.map((run) => run.ends)).toEqual([
+      ["alone", "alone"],
+      ["against", "alone"],
+    ]);
   });
 
   it("marks the ends at a doorway as stopping alone", () => {
     const withDoor = [wall(0, 0, 40, 0), wall(60, 0, 100, 0), ...square.slice(1)];
 
-    expect(wallRuns(withDoor)[0].joined).toEqual([false, false]);
+    expect(wallRuns(withDoor)[0].ends).toEqual(["alone", "alone"]);
+  });
+
+  it("marks walls that all end at one point as ending among each other", () => {
+    const fork = [wall(0, 0, 50, 50), wall(100, 0, 50, 50), wall(50, 100, 50, 50)];
+
+    expect(wallRuns(fork).map((run) => run.ends[1])).toEqual(["among", "among", "among"]);
   });
 });

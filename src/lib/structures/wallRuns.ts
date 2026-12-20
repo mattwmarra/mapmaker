@@ -1,12 +1,15 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { Segment } from "$lib/walls/walls";
 
-// A line of wall through its corners. A closed run goes round to where it started. Each end of an open run either
-// meets other walls, as the stem of a T does, or stops alone, as at a doorway.
+// How an open run ends: alone, as at a doorway; against a wall carrying on across, as the stem of a T does; or among
+// other walls that end there too.
+export type RunEnd = "alone" | "against" | "among";
+
+// A line of wall through its corners. A closed run goes round to where it started.
 export interface WallRun {
   line: Point[];
   closed: boolean;
-  joined: [boolean, boolean];
+  ends: [RunEnd, RunEnd];
 }
 
 const key = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`;
@@ -43,32 +46,40 @@ export function wallRuns(walls: Segment[]): WallRun[] {
     });
   }
 
-  // Along from one end of a piece and on through the pieces after it, until a stop or a piece already in a run.
+  // Along from one end of a piece and on through the pieces after it, until a stop or a piece already in a run. Gives
+  // the line and the piece it ends on.
   function follow(first: number, from: Point) {
     const line = [from];
+    let last = first;
     let piece: number | undefined = first;
     while (piece !== undefined && !used.has(piece)) {
       const current: number = piece;
+      last = current;
       used.add(current);
       const [a, b] = endsOf(walls[current]);
       const at = key(a) === key(line.at(-1)!) ? b : a;
       line.push(at);
       piece = next(current, at);
     }
-    return line;
+    return { line, last };
   }
 
-  const meetsOthers = (p: Point) => meeting.get(key(p))!.length > 1;
+  function endAt(piece: number, p: Point): RunEnd {
+    const others = meeting.get(key(p))!.filter((other) => other !== piece);
+    if (others.length === 0) return "alone";
+    return others.some((other) => next(other, p) !== undefined) ? "against" : "among";
+  }
+
   const runs: WallRun[] = [];
   walls.forEach((wall, i) => {
     for (const p of endsOf(wall)) {
       if (used.has(i) || next(i, p) !== undefined) continue;
-      const line = follow(i, p);
-      runs.push({ line, closed: false, joined: [meetsOthers(line[0]), meetsOthers(line.at(-1)!)] });
+      const { line, last } = follow(i, p);
+      runs.push({ line, closed: false, ends: [endAt(i, line[0]), endAt(last, line.at(-1)!)] });
     }
   });
   walls.forEach((wall, i) => {
-    if (!used.has(i)) runs.push({ line: follow(i, endsOf(wall)[0]), closed: true, joined: [true, true] });
+    if (!used.has(i)) runs.push({ line: follow(i, endsOf(wall)[0]).line, closed: true, ends: ["among", "among"] });
   });
   return runs;
 }
