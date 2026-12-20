@@ -17,9 +17,10 @@
     selection: Selection;
     // The art Swap puts in place of the selected stamps'.
     picked: Pick | null;
+    snap: boolean;
   }
 
-  let { editor, selection, picked }: Props = $props();
+  let { editor, selection, picked, snap }: Props = $props();
 
   // With several stamps selected the fields show the first one; changing a field sets it on all of them.
   const stamps = $derived(selectedStamps($editor.map, $selection.ids));
@@ -125,7 +126,7 @@
         Trace sight wall
       </button>
     </div>
-    <StampTraits {editor} {stamps} />
+    <StampTraits {editor} {stamps} {snap} />
   </section>
 {/if}
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createMap, newId } from "$lib/map/document";
 import type { Segment } from "$lib/walls/walls";
-import { mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
+import { createStamp } from "./stamp";
+import { mountedOnNearest, mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
 
 const shelf = { width: 128, height: 32 };
 const northWall: Segment = { x1: 0, y1: 0, x2: 512, y2: 0 };
@@ -61,5 +62,20 @@ describe("wall mounting", () => {
       { x1: 0, y1: 0, x2: 256, y2: 0 },
       { x1: 512, y1: 0, x2: 1024, y2: 0 },
     ]);
+  });
+
+  it("hangs a placed stamp on the nearest wall however far off, snapped along it", () => {
+    const map = createMap("Hall", 4, 4);
+    map.walls = [{ id: newId(), points: [{ x: 0, y: 0 }, { x: 1024, y: 0 }], blocksLight: true }];
+    const stamp = createStamp("shelf", { x: 300, y: 700 }, 1);
+
+    expect(mountedOnNearest(map, [stamp], [shelf], false).get(stamp.id)).toMatchObject({ x: 300, y: 16, rotation: 0 });
+    expect(mountedOnNearest(map, [stamp], [shelf], true).get(stamp.id)).toMatchObject({ x: 384, y: 16, rotation: 0 });
+  });
+
+  it("leaves a stamp where it is when the map has no walls", () => {
+    const stamp = createStamp("shelf", { x: 300, y: 700 }, 1);
+
+    expect(mountedOnNearest(createMap("Field", 4, 4), [stamp], [shelf], true).size).toBe(0);
   });
 });
