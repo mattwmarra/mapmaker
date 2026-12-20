@@ -65,6 +65,7 @@
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { ScatterMode } from "$lib/scatter/scatterMode.svelte";
   import StrokePanel from "$lib/scatter/StrokePanel.svelte";
+  import { withNextStampGizmo, type ShownStamp } from "$lib/stamps/nextStampGizmo";
   import { Orientation } from "$lib/stamps/orientation";
   import { PlaceOrder } from "$lib/stamps/placeOrder";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
@@ -94,6 +95,8 @@
   const clipboard = new Clipboard();
   const orientation = new Orientation();
   const placeOrder = new PlaceOrder(() => usablePick);
+  // Where Place mode last showed the next stamp. Not state, since it is only read when Ctrl swaps in the Edit tool.
+  let shownStamp: ShownStamp | null = null;
   const groups = new GroupLibrary();
   const brush = new Brush();
   const structures = new StructureMode(editor);
@@ -120,7 +123,9 @@
   let thumbnails = $state.raw(new Map<string, string>());
   let snapping = $state(true);
   // How big new stamps land, relative to their natural size of one image square per map square.
-  let placeScale = $state(1);
+  // The next stamp holds it, so Alt+scroll and Ctrl's handles can size it, and the Scale field and other modes follow.
+  let placeScale = $state(orientation.scale);
+  orientation.subscribe((o) => (placeScale = o.scale));
   let placeBlocksLight = $state(false);
 
   const activeMode = $derived(modeSwitch.active);
@@ -205,8 +210,9 @@
     if (!layerId || !layerUsable) return null;
     if (editing) {
       const edit = createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
-      if (activeMode !== "place") return edit;
-      return promptOnEmptyClick(edit, () => editingSelection.ids.size === 0, askForArt);
+      if (activeMode === "place") return promptOnEmptyClick(edit, () => editingSelection.ids.size === 0, askForArt);
+      // Ctrl borrowed Edit while placing, so the next stamp stays on show to be turned and sized by hand.
+      return modeSwitch.mode === "place" && shownStamp ? withNextStampGizmo(edit, shownStamp, orientation) : edit;
     }
     if (lighting) return layerKind === "lighting" ? lights.createTool(editor, layerId) : null;
     if (drawingPaths) {
@@ -225,7 +231,7 @@
       return tool ?? createPickPrompt(askForArt);
     }
     return usablePick
-      ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeOrder, placeBlocksLight, () => (picked = null))
+      ? createStampTool(editor, usablePick, layerId, snapping, orientation, placeOrder, placeBlocksLight, () => (picked = null), (shown) => (shownStamp = shown))
       : null;
   });
   const groupMarks = $derived(
@@ -373,9 +379,10 @@
     modeSwitch.set("edit");
   }
 
+  // The room panel shows in Edit mode too, and its buttons pick a tool only Structure mode draws with.
   function chooseStructureTool(next: StructureTool) {
     structures.use(next);
-    followLayer(modeKinds("structure"));
+    modeSwitch.choose("structure");
   }
 
   // Edit mode works on every kind of layer, so it stays, and Tab leaves it for the mode the layer belongs to.
@@ -476,7 +483,7 @@
         group={building || modeArt ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
-        onscale={(s) => (placeScale = s)}
+        onscale={(s) => orientation.resize(s)}
       />
     </LibraryColumn>
     <ModeBar chosen={modeSwitch.mode} active={activeMode} onmode={(next) => modeSwitch.choose(next)} />
@@ -561,7 +568,7 @@
       {#if editing && layerId && layerUsable && layerKind === "paint"}
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "stamps"}
-        <SelectionPanel {editor} {selection} picked={usablePick} />
+        <SelectionPanel {editor} {selection} picked={usablePick} snap={snapping} />
       {:else if editing && layerId && layerUsable && layerKind === "labels"}
         <LabelPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "paths"}

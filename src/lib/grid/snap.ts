@@ -15,3 +15,11 @@ function snapAxis(value: number, extent: number, cellSize: number) {
 export function snapPoint(point: Point, size: Size, cellSize: number): Point {
   return { x: snapAxis(point.x, size.width, cellSize), y: snapAxis(point.y, size.height, cellSize) };
 }
+
+// Snaps the box around the turned size, so a long table turned a quarter lies along the grid the other way.
+export function snapTurned(point: Point, size: Size, rotation: number, cellSize: number): Point {
+  const cos = Math.abs(Math.cos(rotation));
+  const sin = Math.abs(Math.sin(rotation));
+  const turned = { width: size.width * cos + size.height * sin, height: size.width * sin + size.height * cos };
+  return snapPoint(point, turned, cellSize);
+}

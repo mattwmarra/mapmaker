@@ -96,6 +96,11 @@ function underOpening(wall: Segment, opening: Segment) {
   return inside(start(wall)) && inside(end(wall)) && middle > 0 && middle < 1;
 }
 
+// How thick a structure's walls are drawn: their art's height at the art's scale, or a quarter square when plain.
+export function wallThickness(look: Look | null, art: { height: number } | null, cellSize: number) {
+  return look && art ? art.height * look.scale : cellSize / 4;
+}
+
 // The walls as drawn and as they block sight: the wall lines less the openings doors and windows sit in.
 export function wallSegments(structure: Structure): Segment[] {
   const lines = wallLines(structure);
@@ -147,9 +152,11 @@ export function reshapeRooms(
     if (!structure.rooms.some(moving)) return structure;
     const rooms = structure.rooms.map((r) => ({ ...r, shape: shapes.get(r) ?? r.shape }));
     const sides = structure.rooms.filter(moving).flatMap((r) => edges(r.shape));
+    const staying = structure.rooms.filter((r) => !moving(r)).flatMap((r) => edges(r.shape));
     const walls = wallLines({ ...structure, rooms });
+    // A door between a reshaped room and one left where it is stays put, so it still joins the two.
     const fit = <T extends Segment>(opening: T): T[] => {
-      if (!inWall(opening, sides)) return [opening];
+      if (!inWall(opening, sides) || inWall(opening, staying)) return [opening];
       const at = reshape(midpoint(opening));
       const wall = nearestWall(walls, at);
       const near = distanceToSegment(at, start(wall), end(wall)) <= length(opening) / 8;

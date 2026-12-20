@@ -173,6 +173,16 @@ describe("reshapeRooms", () => {
     expect(resized.doors.map((d) => d.id)).toEqual(["north"]);
   });
 
+  it("leaves a door shared with a room that stays where it is in place while the other room grows", () => {
+    const pair = structureOf(box(0, 0, 200, 200), box(200, 0, 200, 200));
+    pair.doors = [{ id: "between", x1: 200, y1: 100, x2: 200, y2: 200, open: false, secret: false, locked: false }];
+    const grow = (p: { x: number; y: number }) => ({ x: 100 + (p.x - 100) * 2, y: 100 + (p.y - 100) * 2 });
+
+    const [grown] = reshapeRooms([pair], [pair.rooms[0].id], grow, map)!;
+
+    expect(grown.doors).toEqual(pair.doors);
+  });
+
   it("gives way to the rooms it is moved over", () => {
     const left = structureOf(box(0, 0, 200, 200));
     const right = structureOf(box(300, 0, 200, 200));

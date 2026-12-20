@@ -62,13 +62,13 @@ describe("lightBlockers with structures", () => {
     expect(blockers).toHaveLength(7);
   });
 
-  it("lets light through a closed door with no art, since it is drawn as a bare opening", () => {
+  it("stops light at a closed door with no art, since it is drawn with a plain leaf", () => {
     const map = createMap("Test", 10, 10, 100);
     const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 100, y: 100 }), null), null, null, null);
-    structure.doors = [{ id: "gap", x1: 25, y1: 0, x2: 75, y2: 0, open: false, secret: false, locked: false }];
+    structure.doors = [{ id: "front", x1: 25, y1: 0, x2: 75, y2: 0, open: false, secret: false, locked: false }];
     map.layers.push({ ...createStructureLayer("Buildings"), structures: [structure] });
 
-    expect(lightBlockers(map)).not.toContainEqual({ x1: 25, y1: 0, x2: 75, y2: 0 });
+    expect(lightBlockers(map)).toContainEqual({ x1: 25, y1: 0, x2: 75, y2: 0 });
   });
 });
 

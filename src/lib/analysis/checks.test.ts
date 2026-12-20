@@ -33,7 +33,7 @@ const opening = (id: string, x1: number, y1: number, x2: number, y2: number): St
   locked: false,
 });
 
-// One structure of the rooms, with door art so its doors are doors rather than bare doorways.
+// One structure of the rooms, with door art.
 function building(shapes: Shape[], doors: StructureDoor[] = [], windows: StructureDoor[] = []) {
   const map = createMap("Test", 20, 20, CELL);
   const rooms = shapes.map((shape) => createRoom(shape, null));

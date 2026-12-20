@@ -19,6 +19,17 @@ describe("Orientation", () => {
     expect(orientation.rotation).toBe(7 * ROTATION_SNAP);
   });
 
+  it("sizes in whole percents within the Scale field's range", () => {
+    const orientation = new Orientation();
+
+    orientation.resize(1.234);
+    expect(orientation.scale).toBe(1.23);
+    orientation.resize(0.01);
+    expect(orientation.scale).toBe(0.05);
+    orientation.resize(40);
+    expect(orientation.scale).toBe(10);
+  });
+
   it("reverses the turn when flipping, so the preview mirrors", () => {
     const orientation = new Orientation();
     orientation.turn(QUARTER_TURN);
