@@ -385,9 +385,10 @@
     modeSwitch.set("edit");
   }
 
+  // The room panel shows in Edit mode too, and its buttons pick a tool only Structure mode draws with.
   function chooseStructureTool(next: StructureTool) {
     structures.use(next);
-    followLayer(modeKinds("structure"));
+    modeSwitch.choose("structure");
   }
 
   // Edit mode works on every kind of layer, so it stays, and Tab leaves it for the mode the layer belongs to.
