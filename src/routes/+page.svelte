@@ -65,6 +65,7 @@
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { ScatterMode } from "$lib/scatter/scatterMode.svelte";
   import StrokePanel from "$lib/scatter/StrokePanel.svelte";
+  import { withNextStampKnob, type ShownStamp } from "$lib/stamps/nextStampKnob";
   import { Orientation } from "$lib/stamps/orientation";
   import { PlaceOrder } from "$lib/stamps/placeOrder";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
@@ -94,6 +95,8 @@
   const clipboard = new Clipboard();
   const orientation = new Orientation();
   const placeOrder = new PlaceOrder(() => usablePick);
+  // Where Place mode last showed the next stamp. Not state, since it is only read when Ctrl swaps in the Edit tool.
+  let shownStamp: ShownStamp | null = null;
   const groups = new GroupLibrary();
   const brush = new Brush();
   const structures = new StructureMode(editor);
@@ -205,8 +208,9 @@
     if (!layerId || !layerUsable) return null;
     if (editing) {
       const edit = createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
-      if (activeMode !== "place") return edit;
-      return promptOnEmptyClick(edit, () => editingSelection.ids.size === 0, askForArt);
+      if (activeMode === "place") return promptOnEmptyClick(edit, () => editingSelection.ids.size === 0, askForArt);
+      // Ctrl borrowed Edit while placing, so the next stamp stays on show to be turned by hand.
+      return modeSwitch.mode === "place" && shownStamp ? withNextStampKnob(edit, shownStamp, orientation) : edit;
     }
     if (lighting) return layerKind === "lighting" ? lights.createTool(editor, layerId) : null;
     if (drawingPaths) {
@@ -225,7 +229,7 @@
       return tool ?? createPickPrompt(askForArt);
     }
     return usablePick
-      ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeOrder, placeBlocksLight, () => (picked = null))
+      ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeOrder, placeBlocksLight, () => (picked = null), (shown) => (shownStamp = shown))
       : null;
   });
   const groupMarks = $derived(

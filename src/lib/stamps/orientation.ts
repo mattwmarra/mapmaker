@@ -15,6 +15,12 @@ export class Orientation {
     this.notify();
   }
 
+  // A turn by hand lands where it was let go, off the steps the keys and wheel keep to.
+  turnTo(rotation: number) {
+    this.rotation = Math.atan2(Math.sin(rotation), Math.cos(rotation));
+    this.notify();
+  }
+
   // Mirrors what the preview shows, so the turn reverses too, as it does when flipping a placed stamp.
   flip() {
     this.rotation = -this.rotation;
