@@ -23,7 +23,9 @@
   let { editor, selection, picked, snap }: Props = $props();
 
   // With several stamps selected the fields show the first one; changing a field sets it on all of them.
-  const stamps = $derived(selectedStamps($editor.map, $selection.ids));
+  // Copies, because edits change stamps in place and Svelte only sees a new value as a change, so a stamp hung on a
+  // wall from its traits would keep showing its old rotation.
+  const stamps = $derived(selectedStamps($editor.map, $selection.ids).map((s) => ({ ...s })));
   const first = $derived(stamps[0]);
 
   function changesFor(change: Partial<StampProps>) {
