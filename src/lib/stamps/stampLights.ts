@@ -1,7 +1,7 @@
 import type { Point } from "$lib/canvas/viewport";
 import type { Copied } from "$lib/edit/editable";
 import type { StampChanges } from "$lib/edit/transform";
-import { createLight } from "$lib/lighting/light";
+import { createLight, lightReach } from "$lib/lighting/light";
 import {
   addLights,
   addStamps,
@@ -12,7 +12,7 @@ import {
   type LightProps,
 } from "$lib/map/commands";
 import { newId, type Light, type MapDocument, type Stamp } from "$lib/map/document";
-import { traitsOf } from "$lib/traits/traits";
+import { traitsOf, type AssetTraits, type StampLight } from "$lib/traits/traits";
 import { addLayerOf, topmostLayer } from "$lib/ui/modeLayers";
 
 // A light a stamp carries, such as a torch's flame, and the lighting layer it is on.
@@ -65,13 +65,55 @@ function addCarried(map: MapDocument, carried: CarriedLight[]): Command[] {
   return [...commands, ...byLayer(placed, (l) => l).map(([id, lights]) => addLights(id, lights))];
 }
 
+function carriedLight(map: MapDocument, stamp: Stamp, { reach, ...settings }: StampLight): Light {
+  const edge = { x: stamp.x + reach * map.cellSize, y: stamp.y };
+  return { ...createLight(settings, stamp, edge), stamp: stamp.id };
+}
+
 // The light the stamp's asset gives off, if any, centered on it.
 function lightOf(map: MapDocument, stamp: Stamp): Light | null {
   const { light } = traitsOf(map, stamp.asset);
-  if (!light) return null;
-  const { reach, ...settings } = light;
-  const edge = { x: stamp.x + reach * map.cellSize, y: stamp.y };
-  return { ...createLight(settings, stamp, edge), stamp: stamp.id };
+  return light && carriedLight(map, stamp, light);
+}
+
+// Reach is in squares and stretches each light along its own heading, so a cone turned in Light mode keeps facing its
+// way.
+function changeCarried(carried: CarriedLight[], cellSize: number, change: Partial<StampLight>): Command[] {
+  const { reach, ...settings } = change;
+  return byLayer(carried, (light): [string, Partial<LightProps>] => {
+    if (reach === undefined) return [light.id, settings];
+    const stretch = (reach * cellSize) / lightReach(light);
+    const x2 = light.x1 + (light.x2 - light.x1) * stretch;
+    const y2 = light.y1 + (light.y2 - light.y1) * stretch;
+    return [light.id, { ...settings, x2, y2 }];
+  }).map(([id, changed]) => updateLights(id, new Map(changed)));
+}
+
+// An image's light trait reaches every stamp of it on the map. Turning it on lights the stamps not lit yet, turning it
+// off puts their lights out, and changing a setting changes only that one, so a light tuned in Light mode keeps the
+// rest.
+export function traitLights(map: MapDocument, assets: string[], change: Partial<AssetTraits>): Command[] {
+  const after = change.light;
+  if (after === undefined) return [];
+  const commands: Command[] = [];
+  const lights: Light[] = [];
+  for (const asset of assets) {
+    const stamps = map.layers.flatMap((l) => (l.kind === "stamps" ? l.stamps.filter((s) => s.asset === asset) : []));
+    const carried = carriedLights(map, new Set(stamps.map((s) => s.id)));
+    const before = traitsOf(map, asset).light;
+    if (!after) {
+      commands.push(...removeCarried(carried));
+    } else if (before) {
+      const changed = Object.entries(after).filter(([key, value]) => before[key as keyof StampLight] !== value);
+      commands.push(...changeCarried(carried, map.cellSize, Object.fromEntries(changed)));
+    } else {
+      const lit = new Set(carried.map((c) => c.light.stamp));
+      lights.push(...stamps.filter((s) => !lit.has(s.id)).map((s) => carriedLight(map, s, after)));
+    }
+  }
+  if (lights.length === 0) return commands;
+  const lighting = lightingFor(map);
+  return [...commands, ...lighting.commands, addLights(lighting.id, lights)];
 }
 
 // Places the stamps lit, in one undo step with their lights and any lighting layer made for them.
