@@ -1,6 +1,6 @@
 import type { StructureTool } from "$lib/structures/structureMode.svelte";
 import type { Mode } from "$lib/ui/modes";
-import type { AssetKind, Category, LibraryAsset } from "./library";
+import type { AssetKind, Category } from "./library";
 
 // A kind of art the browser offers, and the categories of image that can be picked as it.
 export interface AssetTab {
@@ -38,5 +38,3 @@ export function assetTabs(mode: Mode, tool: StructureTool, browsing: AssetKind):
   if (kinds.length === 0) return [];
   return structureTabs.filter((t) => kinds.includes(t.kind) || t.kind === browsing);
 }
-
-export const inTab = (assets: LibraryAsset[], tab: AssetTab) => assets.filter((a) => tab.categories.includes(a.category));

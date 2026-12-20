@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AssetKind, LibraryAsset } from "./library";
+import type { AssetKind } from "./library";
 import { forwardSlashes } from "./pick";
 
 export type AssetSort = "name" | "recent";
@@ -20,10 +20,4 @@ export const saveRecent = (recent: Recent) => invoke<void>("save_recent_assets",
 export function addRecent(paths: string[], path: string) {
   const key = forwardSlashes(path);
   return [path, ...paths.filter((p) => forwardSlashes(p) !== key)].slice(0, recentLimit);
-}
-
-// Recently used assets lead, from whichever source, followed by the rest of the listing in its own order.
-export function recentFirst(recent: LibraryAsset[], assets: LibraryAsset[]) {
-  const used = new Set(recent.map((a) => forwardSlashes(a.path)));
-  return [...recent, ...assets.filter((a) => !used.has(forwardSlashes(a.path)))];
 }

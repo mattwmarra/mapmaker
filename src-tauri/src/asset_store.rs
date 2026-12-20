@@ -53,7 +53,7 @@ impl AssetStore {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_asset(
     library: State<Library>,
     packs: State<Packs>,

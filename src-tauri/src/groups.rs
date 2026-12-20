@@ -1,10 +1,11 @@
-use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
+
+use crate::config_file;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,11 +33,7 @@ pub struct AssetGroups {
 
 impl AssetGroups {
     pub fn load(config_path: PathBuf) -> Self {
-        // A missing or unreadable file means no groups have been made yet.
-        let groups = fs::read_to_string(&config_path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        let groups = config_file::load(&config_path);
         Self { config_path, groups: Mutex::new(groups) }
     }
 
@@ -45,11 +42,9 @@ impl AssetGroups {
     }
 
     pub fn replace(&self, groups: Vec<AssetGroup>) -> io::Result<()> {
-        if let Some(dir) = self.config_path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&self.config_path, serde_json::to_string_pretty(&groups)?)?;
-        *self.groups.lock().unwrap() = groups;
+        let mut saved = self.groups.lock().unwrap();
+        config_file::save(&self.config_path, &groups)?;
+        *saved = groups;
         Ok(())
     }
 }
@@ -59,7 +54,7 @@ pub fn asset_groups(groups: State<AssetGroups>) -> Vec<AssetGroup> {
     groups.list()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_asset_groups(store: State<AssetGroups>, groups: Vec<AssetGroup>) -> Result<(), String> {
     store.replace(groups).map_err(|e| e.to_string())
 }
@@ -67,6 +62,7 @@ pub fn save_asset_groups(store: State<AssetGroups>, groups: Vec<AssetGroup>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn saved_groups_load_back_in_a_new_session() {

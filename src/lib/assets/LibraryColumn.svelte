@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { children }: { children: Snippet } = $props();
+  let { children, onmanage }: { children: Snippet; onmanage: () => void } = $props();
 
   const DEFAULT_WIDTH = 300;
   const MIN_WIDTH = 220;
@@ -23,6 +23,7 @@
 
 <div class="library" style:width="{width}px">
   {@render children()}
+  <button class="manage" onclick={onmanage}>Manage Library…</button>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="handle"
@@ -42,6 +43,19 @@
     flex-shrink: 0;
     background: var(--bg-panel);
     border-right: 1px solid var(--divider);
+  }
+
+  .manage {
+    margin: 0 8px 8px;
+    padding: 4px 6px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text);
+  }
+
+  .manage:hover {
+    border-color: var(--border-strong);
   }
 
   /* Wider than the border it sits on, so it is easy to grab. */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Category, LibraryAsset } from "./library";
-import { assetTabs, floorsTab, inTab, objectsTab, pathsTab, texturesTab } from "./tabs";
+import { assetTabs, floorsTab, objectsTab, pathsTab, texturesTab } from "./tabs";
 
 const labels = (tabs: { label: string }[]) => tabs.map((t) => t.label);
 
@@ -33,23 +32,5 @@ describe("assetTabs", () => {
 
   it("adds the tab the structure editor asked for to the tool's own", () => {
     expect(labels(assetTabs("structure", "room", "doors"))).toEqual(["Floors", "Walls", "Doors"]);
-  });
-});
-
-describe("inTab", () => {
-  const asset = (name: string, category: Category): LibraryAsset => ({ path: `/lib/${name}.png`, name, folder: "", category });
-  const assets = [
-    asset("Barrel", "objects"),
-    asset("Planks", "patterns"),
-    asset("Mud", "terrain"),
-    asset("Brick", "walls"),
-    asset("Road", "other"),
-  ];
-  const names = (found: LibraryAsset[]) => found.map((a) => a.name);
-
-  it("keeps only the categories the tab can pick", () => {
-    expect(names(inTab(assets, objectsTab))).toEqual(["Barrel"]);
-    expect(names(inTab(assets, floorsTab))).toEqual(["Planks"]);
-    expect(names(inTab(assets, texturesTab))).toEqual(["Planks", "Mud"]);
   });
 });

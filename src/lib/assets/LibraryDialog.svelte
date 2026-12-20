@@ -20,12 +20,15 @@
     type Source,
   } from "./library";
   import LibraryFolders from "./LibraryFolders.svelte";
+  import { sourceName } from "./folders";
 
   interface Props {
     onclose: () => void;
+    // Pixels per square changed, so assets already picked from the source can follow.
+    onresize: (sources: Source[]) => void;
   }
 
-  let { onclose }: Props = $props();
+  let { onclose, onresize }: Props = $props();
 
   const CATEGORIES: Category[] = ["objects", "patterns", "terrain", "paths", "walls", "doors", "windows", "other"];
   const packFilters = [{ name: "DungeonDraft pack", extensions: ["dungeondraft_pack"] }];
@@ -39,8 +42,6 @@
   const rescanning = new SvelteSet<string>();
 
   const trees = $derived(folderTrees(folders));
-
-  const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
   async function refresh() {
     try {
@@ -62,6 +63,8 @@
       error = "";
     } catch (e) {
       error = String(e);
+      // A checkbox shows the change that failed until the sources are read back.
+      refresh();
     }
   }
 
@@ -152,7 +155,10 @@
             logarithmic
             min={1}
             max={2048}
-            onchange={(pixelsPerCell) => update(addLibrarySource(source.path, pixelsPerCell))}
+            onchange={async (pixelsPerCell) => {
+              await update(addLibrarySource(source.path, pixelsPerCell));
+              onresize(sources);
+            }}
           />
           <span class="buttons">
             {#if removing === source.path}

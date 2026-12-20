@@ -1,29 +1,34 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { listen } from "@tauri-apps/api/event";
+  import { onMount, untrack } from "svelte";
+  import { actions } from "$lib/actions/actions.svelte";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import { editTraits } from "$lib/traits/editingTraits.svelte";
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import NumberField from "$lib/ui/NumberField.svelte";
   import AssetGrid from "./AssetGrid.svelte";
-  import { filterAssets, folderCounts, folderList, sortByName } from "./filter";
+  import { familyRun, resultIndex, withFamily, type Family } from "./family";
+  import { scopeLabel, type Scope } from "./folders";
   import FolderTree from "./FolderTree.svelte";
-  import { selectAssets } from "./multiSelect";
   import {
-    addLibrarySource,
-    isPack,
-    scanLibrarySource,
-    setFolderKind,
+    assetVariants,
+    LIBRARY_CHANGED,
+    libraryRange,
+    librarySources,
     type AssetKind,
+    type FoundAsset,
     type GroupMarks,
-    type LibraryAsset,
     type Source,
   } from "./library";
+  import { libraryQuery, LibraryResults } from "./libraryResults.svelte";
+  import { selectAssets } from "./multiSelect";
   import { sourceFor, type Pick, type PickedAsset } from "./pick";
-  import { recentAssets, sortedAssets } from "./recent.svelte";
+  import { recentAssets } from "./recent.svelte";
+  import { searchAssetsAction } from "./searchAction";
+  import SearchSummary from "./SearchSummary.svelte";
   import SortToggle from "./SortToggle.svelte";
-  import SourceBar from "./SourceBar.svelte";
-  import { inTab, type AssetTab } from "./tabs";
+  import type { AssetTab } from "./tabs";
 
   interface Props {
     kind: AssetKind;
@@ -39,36 +44,31 @@
     ontogglemember: (path: string) => void;
     scale: number;
     onscale: (scale: number) => void;
+    onmanage: () => void;
   }
 
-  let { kind, tabs, onkind, picked, onpick, choice, onchoose, group, ontogglemember, scale, onscale }: Props = $props();
+  let { kind, tabs, onkind, picked, onpick, choice, onchoose, group, ontogglemember, scale, onscale, onmanage }: Props =
+    $props();
 
-  // Raw state, because proxying thousands of scan results buys nothing: the list is replaced, never edited.
   let sources = $state.raw<Source[]>([]);
-  let assets = $state.raw<LibraryAsset[]>([]);
-  let scanning = $state(false);
-  let sourcePath = $state("");
-  let folder = $state("");
-  let query = $state("");
+  let scope = $state.raw<Scope | null>(null);
+  let text = $state("");
+  let collapse = $state(true);
+  let family = $state.raw<Family | null>(null);
   let error = $state("");
-  let anchor: string | null = null;
+  let search = $state<HTMLInputElement>();
+  let grid = $state<AssetGrid>();
+  let anchor: { path: string; index: number } | null = null;
   let assetMenu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
+  const results = new LibraryResults();
   // Each kind of art keeps its own folder and search: one tab's folders are missing from another, and a search for
   // barrels finds no textures.
-  const browsed: Partial<Record<AssetKind, { folder: string; query: string }>> = {};
+  const browsed: Partial<Record<AssetKind, { scope: Scope | null; text: string }>> = {};
   let browsedKind = untrack(() => kind);
 
-  const source = $derived(sources.find((s) => s.path === sourcePath));
   const tab = $derived(tabs.find((t) => t.kind === kind));
-  const listed = $derived(tab ? sortByName(inTab(assets, tab)) : []);
-  // Each kind in a pack starts its folders afresh, so only the current kind's belong together. A plain folder shows
-  // all of its folders, so one sorted as the wrong kind can still be right-clicked.
-  const folders = $derived(folderList(isPack(sourcePath) ? listed : assets));
-  const counts = $derived(folderCounts(listed));
-  const sorted = sortedAssets(() => ({ kind, categories: tab?.categories ?? [], assets: listed }));
-  // Recent assets from other sources have no place in this source's folders.
-  const inFolder = $derived(folder && source ? sorted().filter((a) => sourceFor(a.path, [source])) : sorted());
-  const shown = $derived(filterAssets(inFolder, folder, query));
+  const query = $derived(tab ? libraryQuery(tab, text, scope, collapse) : null);
+  const list = $derived(withFamily(results, family));
   // The selection is whatever is being placed, unless that is a group.
   const selected = $derived(kind !== "objects" ? (choice ? [choice] : []) : picked && !picked.groupId ? picked.assets : []);
   const selectedPaths = $derived(new Set(selected.map((a) => a.path)));
@@ -77,108 +77,102 @@
     const next = kind;
     untrack(() => {
       if (next === browsedKind) return;
-      browsed[browsedKind] = { folder, query };
-      ({ folder, query } = browsed[next] ?? { folder: "", query: "" });
+      browsed[browsedKind] = { scope, text };
+      ({ scope, text } = browsed[next] ?? { scope: null, text: "" });
       browsedKind = next;
     });
   });
 
+  // A family's place and the anchor of a Shift+click belong to the results they were found in.
   $effect(() => {
-    const path = sourcePath;
-    assets = [];
-    folder = "";
-    for (const kind of Object.keys(browsed) as AssetKind[]) delete browsed[kind];
-    error = "";
-    if (!path) return;
-    let stale = false;
-    scanning = true;
-    scanLibrarySource(path)
-      .then((found) => {
-        if (!stale) assets = found;
-      })
-      .catch((e) => (error = String(e)))
-      .finally(() => {
-        if (!stale) scanning = false;
-      });
+    if (!query) return;
+    const next = query;
+    untrack(() => results.search(next));
+    family = null;
+    anchor = null;
+  });
+
+  onMount(() => {
+    recentAssets.load();
+    loadSources();
+    const disconnect = results.connect();
+    const listening = listen(LIBRARY_CHANGED, loadSources);
+    const unregister = actions.register([searchAssetsAction(() => search)]);
     return () => {
-      stale = true;
+      disconnect();
+      listening.then((stop) => stop());
+      unregister();
     };
   });
 
-  const sourceName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
-
-  async function setPixelsPerCell(pixelsPerCell: number) {
-    if (!source) return;
-    sources = await addLibrarySource(source.path, pixelsPerCell);
-    if (choice) onchoose({ ...choice, pixelsPerCell: sourceFor(choice.path, sources)?.pixelsPerCell ?? choice.pixelsPerCell });
-    if (!picked) return;
-    const resized = picked.assets.map((a) => ({ ...a, pixelsPerCell: sourceFor(a.path, sources)?.pixelsPerCell ?? a.pixelsPerCell }));
-    onpick({ ...picked, assets: resized });
+  async function loadSources() {
+    sources = await librarySources();
   }
 
-  function pick(asset: LibraryAsset, event: MouseEvent) {
-    if (!source) return;
-    // A recent asset from another source, like one already selected from another folder, keeps its own folder's size.
-    const pixelsPerCell = (path: string) => sourceFor(path, sources)?.pixelsPerCell ?? source.pixelsPerCell;
+  const pixelsPerCell = (path: string) => sourceFor(path, sources)?.pixelsPerCell;
+
+  async function pick(asset: FoundAsset, index: number, event: MouseEvent | KeyboardEvent) {
+    if (event.altKey && (asset.variants > 1 || family?.index === index)) return toggleFamily(index);
     if (kind !== "objects") {
+      const size = pixelsPerCell(asset.path);
+      if (!size) return;
       recentAssets.use(kind, [asset.path]);
-      return onchoose({ path: asset.path, pixelsPerCell: pixelsPerCell(asset.path), weight: 1 });
+      return onchoose({ path: asset.path, pixelsPerCell: size, weight: 1 });
     }
-    const order = shown.map((a) => a.path);
     const keys = { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey };
-    const next = selectAssets(order, [...selectedPaths], anchor, asset.path, keys);
-    anchor = next.anchor;
+    const order = keys.shift && anchor ? await runFrom(anchor.index, index) : [asset.path];
+    const next = selectAssets(order, [...selectedPaths], anchor?.path ?? null, asset.path, keys);
+    if (next.anchor !== anchor?.path) anchor = { path: asset.path, index };
     recentAssets.use(kind, next.selected.filter((path) => !selectedPaths.has(path)));
-    const assets = next.selected.map(
-      (path) => selected.find((a) => a.path === path) ?? { path, pixelsPerCell: pixelsPerCell(path), weight: 1 },
-    );
+    const assets = next.selected.flatMap((path) => {
+      const kept = selected.find((a) => a.path === path);
+      const size = pixelsPerCell(path);
+      return kept ? [kept] : size ? [{ path, pixelsPerCell: size, weight: 1 }] : [];
+    });
     onpick({ groupId: null, assets });
   }
 
-  const folderKinds: { kind: AssetKind | null; label: string }[] = [
-    { kind: null, label: "Auto" },
-    { kind: "objects", label: "Objects" },
-    { kind: "patterns", label: "Patterns" },
-    { kind: "paths", label: "Paths" },
-    { kind: "walls", label: "Walls" },
-    { kind: "doors", label: "Doors" },
-    { kind: "windows", label: "Windows" },
-  ];
+  // The library lists the run, since most of it can be on pages that never loaded.
+  async function runFrom(from: number, to: number) {
+    const first = Math.min(from, to);
+    const last = Math.max(from, to);
+    const start = results.at(resultIndex(family, first));
+    const end = results.at(resultIndex(family, last));
+    if (!start || !end || !results.query) return [];
+    return familyRun(await libraryRange(results.query, start.path, end.path), family, first, last);
+  }
 
-  function folderMenu(f: string): MenuEntry[] {
-    const current = source?.folderKinds[f] ?? null;
-    const choices = folderKinds.map(({ kind, label }) => ({
-      label,
-      checked: current === kind,
-      action: () => treatFolderAs(f, kind),
-    }));
-    const traits = {
-      label: "Set Traits…",
-      action: () => editTraits(f || sourceName(sourcePath), filterAssets(listed, f, "").map((a) => a.path)),
-    };
-    // A pack sorts its own images by kind.
-    if (isPack(sourcePath)) return [traits];
-    return [traits, "separator", { label: "Treat Folder As", disabled: true, action: () => {} }, ...choices];
+  // One family opens at a time, so opening another folds the first.
+  async function toggleFamily(index: number) {
+    anchor = null;
+    if (family?.index === index) {
+      family = null;
+      return;
+    }
+    const at = resultIndex(family, index);
+    const representative = results.at(at);
+    if (!tab || !representative) return;
+    try {
+      const variants = await assetVariants(representative.path, tab.categories);
+      family = { index: at, path: representative.path, variants };
+    } catch (e) {
+      error = String(e);
+    }
   }
 
   // Right-clicking a selected asset acts on the whole selection, the way a file manager does.
-  function openAssetMenu(asset: LibraryAsset, event: MouseEvent) {
+  function openAssetMenu(asset: FoundAsset, event: MouseEvent) {
     const paths = selectedPaths.has(asset.path) ? [...selectedPaths] : [asset.path];
     const title = paths.length === 1 ? asset.name : `${paths.length} assets`;
     const entries = [{ label: "Set Traits…", action: () => editTraits(title, paths) }];
     assetMenu = { x: event.clientX, y: event.clientY, entries };
   }
 
-  // Images are sorted by kind while scanning, so the source is scanned again to take the new kind in.
-  async function treatFolderAs(f: string, folderKind: AssetKind | null) {
-    const path = sourcePath;
-    try {
-      sources = await setFolderKind(path, f, folderKind);
-      const found = await scanLibrarySource(path);
-      if (sourcePath === path) assets = found;
-    } catch (e) {
-      error = String(e);
-    }
+  function onSearchKey(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+    if (event.key === "Escape") event.currentTarget.blur();
+    else if (event.key === "ArrowDown") grid?.focus();
+    else return;
+    event.preventDefault();
   }
 </script>
 
@@ -200,11 +194,10 @@
       {/each}
     </div>
   {/if}
-  <SourceBar bind:sources bind:sourcePath onpixelspercell={setPixelsPerCell} onerror={(e) => (error = e)} />
 
-  {#if !tab}
+  {#if !tab || !query}
     <p class="hint">Sight walls use no art from the library.</p>
-  {:else if source}
+  {:else}
     <div class="row">
       <span class="label">Scale</span>
       <NumberField
@@ -216,46 +209,61 @@
       />
       <span class="unit">%</span>
     </div>
-    {#key source.path}
-      <FolderTree
-        {folders}
-        {counts}
-        total={listed.length}
-        rootName={sourceName(source.path)}
-        bind:folder
-        menu={folderMenu}
-      />
-    {/key}
+    <FolderTree
+      {tab}
+      bind:sources
+      {scope}
+      onscope={(s) => (scope = s)}
+      onexclude={() => results.refresh()}
+      {onmanage}
+      onerror={(e) => (error = e)}
+    />
     <div class="row">
-      <input class="search" type="search" placeholder={`Search ${tab.label.toLowerCase()}`} bind:value={query} />
-      <SortToggle />
+      <input
+        class="search"
+        type="search"
+        placeholder={hotkeys.title(`Search ${tab.label.toLowerCase()}`, "assets.search")}
+        bind:this={search}
+        bind:value={text}
+        onkeydown={onSearchKey}
+      />
+      <SortToggle searching={query.query !== ""} />
     </div>
-    <!-- A large pack takes a while to read the first time after the app starts. -->
-    <div class="count">{scanning ? "Scanning…" : `${shown.length} of ${sorted().length}`}</div>
-    {#if !scanning && listed.length === 0}
-      <p class="hint">
-        {#if isPack(source.path)}
-          No {tab.label.toLowerCase()} in this pack.
-        {:else}
-          No {tab.label.toLowerCase()} in this folder. Right-click a folder above to choose what it holds.
-        {/if}
-      </p>
+    {#if scope}
+      <button class="scope" title="Search the whole library" onclick={() => (scope = null)}>
+        in {scopeLabel(scope)} <span aria-hidden="true">×</span>
+      </button>
     {/if}
+    <SearchSummary
+      {results}
+      {query}
+      {tab}
+      {sources}
+      {scope}
+      bind:collapse
+      onscope={(s) => (scope = s)}
+      {onmanage}
+    />
   {/if}
 
-  {#if error}
-    <p class="error">{error}</p>
+  {#if error || results.error}
+    <p class="error">{error || results.error}</p>
   {/if}
 
   {#if tab}
-    <AssetGrid
-      assets={shown}
-      {selectedPaths}
-      onselect={pick}
-      {group}
-      ontogglemember={(asset) => ontogglemember(asset.path)}
-      onmenu={openAssetMenu}
-    />
+    {#key results.query}
+      <AssetGrid
+        bind:this={grid}
+        {list}
+        {selectedPaths}
+        onselect={pick}
+        {group}
+        ontogglemember={(asset) => ontogglemember(asset.path)}
+        onmenu={openAssetMenu}
+        {family}
+        onfamily={toggleFamily}
+      />
+    {/key}
   {/if}
 </aside>
 
@@ -346,9 +354,21 @@
     min-width: 0;
   }
 
-  .count {
-    opacity: 0.6;
-    font-size: 12px;
+  .scope {
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 2px 8px;
+    overflow: hidden;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+  }
+
+  .scope:hover {
+    border-color: var(--border-strong);
   }
 
   .hint {

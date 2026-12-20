@@ -8,8 +8,8 @@
   import AssetBrowser from "$lib/assets/AssetBrowser.svelte";
   import LibraryColumn from "$lib/assets/LibraryColumn.svelte";
   import LibraryDialog from "$lib/assets/LibraryDialog.svelte";
-  import { librarySources } from "$lib/assets/library";
-  import type { Pick, PickedAsset } from "$lib/assets/pick";
+  import { librarySources, type Source } from "$lib/assets/library";
+  import { sourceFor, type Pick, type PickedAsset } from "$lib/assets/pick";
   import type { Point } from "$lib/canvas/viewport";
   import PickerWindow from "$lib/assets/PickerWindow.svelte";
   import { assetTabs } from "$lib/assets/tabs";
@@ -367,6 +367,12 @@
   }
 
 
+  function resizePick(sources: Source[]) {
+    if (!picked) return;
+    const assets = picked.assets.map((a) => ({ ...a, pixelsPerCell: sourceFor(a.path, sources)?.pixelsPerCell ?? a.pixelsPerCell }));
+    picked = { ...picked, assets };
+  }
+
   // Changing mode moves to a layer it can work on, making one if the map has none.
   function followLayer(kinds: Layer["kind"][]) {
     if (kinds.length === 0 || (layerKind && kinds.includes(layerKind) && layerUsable)) return;
@@ -464,7 +470,7 @@
 <main>
   <TopBar {editor} {fileMenu} {editMenu} />
   <div class="body">
-    <LibraryColumn>
+    <LibraryColumn onmanage={() => (managingLibrary = true)}>
       <GroupPanel
         library={groups}
         {picked}
@@ -484,6 +490,7 @@
         ontogglemember={toggleGroupMember}
         scale={placeScale}
         onscale={(s) => orientation.resize(s)}
+        onmanage={() => (managingLibrary = true)}
       />
     </LibraryColumn>
     <ModeBar chosen={modeSwitch.mode} active={activeMode} onmode={(next) => modeSwitch.choose(next)} />
@@ -610,7 +617,7 @@
   <KeybindingsDialog onclose={() => (editingKeys = false)} />
 {/if}
 {#if managingLibrary}
-  <LibraryDialog onclose={() => (managingLibrary = false)} />
+  <LibraryDialog onclose={() => (managingLibrary = false)} onresize={resizePick} />
 {/if}
 
 <style>
