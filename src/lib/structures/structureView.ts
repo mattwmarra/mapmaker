@@ -7,7 +7,7 @@ import type { Point } from "$lib/canvas/viewport";
 import type { TextureLoads } from "$lib/canvas/textureLoads";
 import type { Look, Structure, StructureDoor, StructureLayer, StructureWindow } from "$lib/map/document";
 import { dashes, type Segment } from "$lib/walls/walls";
-import { midpoint, wallSegments } from "./structures";
+import { midpoint, wallSegments, wallThickness } from "./structures";
 import { wallRuns } from "./wallRuns";
 
 const PLAIN_WALL = 0x2b2724;
@@ -28,12 +28,12 @@ function lengthened(line: Point[], by: number) {
 // The art repeats along the wall, centered on the wall line, with its height as the wall's thickness.
 function drawWalls(walls: Segment[], texture: Texture | null, look: Look | null, cellSize: number) {
   const runs = wallRuns(walls);
+  const thickness = wallThickness(look, texture, cellSize);
   if (!texture || !look) {
     const graphics = new Graphics();
     for (const { line, closed } of runs) graphics.poly(closed ? line.slice(0, -1) : line, closed);
-    return graphics.stroke({ color: PLAIN_WALL, width: cellSize / 4, cap: "square", join: "miter" });
+    return graphics.stroke({ color: PLAIN_WALL, width: thickness, cap: "square", join: "miter" });
   }
-  const thickness = texture.height * look.scale;
   const mesh = new StripMesh();
   const strips = runs.map(({ line, closed }) => {
     const strip = miteredStrip(closed ? line : lengthened(line, thickness / 2), closed, thickness / 2);
