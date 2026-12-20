@@ -69,6 +69,11 @@ describe("wallEdges", () => {
     const { map, door } = mapWithWalls();
     expect(wallEdges(map.walls, [{ ...door, x1: -10, x2: 310 }])).toEqual([]);
   });
+
+  it("leaves a wall whole when a door on the same line sits past its end", () => {
+    const { map, door } = mapWithWalls();
+    expect(wallEdges(map.walls, [{ ...door, x1: 400, x2: 500 }])).toEqual([{ x1: 0, y1: 0, x2: 300, y2: 0 }]);
+  });
 });
 
 describe("cleanWallPoints", () => {

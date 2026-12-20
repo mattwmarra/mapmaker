@@ -25,9 +25,18 @@ describe("wallRuns", () => {
     expect(points(runs[0].line)).toEqual([[40, 0], [0, 0], [0, 100], [100, 100], [100, 0], [60, 0]]);
   });
 
-  it("stops runs where three walls meet", () => {
-    const split = [wall(0, 0, 50, 0), wall(50, 0, 100, 0), wall(50, 0, 50, 100)];
+  it("carries a run straight across a T and stops the stem against it", () => {
+    const tee = [wall(0, 0, 50, 0), wall(50, 0, 100, 0), wall(50, 0, 50, 100)];
 
-    expect(wallRuns(split).map((run) => run.line.length)).toEqual([2, 2, 2]);
+    const runs = wallRuns(tee);
+
+    expect(runs.map((run) => points(run.line))).toEqual([[[0, 0], [50, 0], [100, 0]], [[50, 0], [50, 100]]]);
+    expect(runs.map((run) => run.joined)).toEqual([[false, false], [true, false]]);
+  });
+
+  it("marks the ends at a doorway as stopping alone", () => {
+    const withDoor = [wall(0, 0, 40, 0), wall(60, 0, 100, 0), ...square.slice(1)];
+
+    expect(wallRuns(withDoor)[0].joined).toEqual([false, false]);
   });
 });

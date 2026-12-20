@@ -75,6 +75,8 @@ export function cutOpenings(a: Point, b: Point, doors: Segment[]): Segment[] {
     .map(doorEnds)
     .filter(([p, q]) => offWall(p) <= IN_WALL && offWall(q) <= IN_WALL)
     .map(([p, q]) => [Math.max(0, Math.min(along(p), along(q))), Math.min(1, Math.max(along(p), along(q)))])
+    // A door further along the same line, past this wall's ends, leaves it whole.
+    .filter(([start, end]) => start < end)
     .sort((g, h) => g[0] - h[0]);
   const pieces: [number, number][] = [];
   let from = 0;
