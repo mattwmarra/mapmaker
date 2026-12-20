@@ -224,7 +224,8 @@ mod tests {
         let mut contents: Vec<(&str, &[u8])> = files.iter().map(|file| (*file, &b""[..])).collect();
         contents.push(("data/default.dungeondraft_tags", tags.as_bytes()));
         write_pack(path, &contents);
-        Source { path: path.to_path_buf(), pixels_per_cell: 256, ..Source::default() }
+        // The library keeps sources by their canonical path, which a temp folder such as CI's C:\Users\RUNNER~1 is not.
+        Source { path: dunce::canonicalize(path).unwrap(), pixels_per_cell: 256, ..Source::default() }
     }
 
     fn snapshot(sources: &[Source]) -> Snapshot {
