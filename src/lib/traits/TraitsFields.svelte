@@ -40,7 +40,7 @@
   <input type="checkbox" checked={traits.wallMounted} onchange={(e) => onchange({ wallMounted: e.currentTarget.checked })} />
   <span>Wall-mounted</span>
 </label>
-<label class="row" title="Placing it adds a light at its center">
+<label class="row" title="Every stamp of it carries a light from its center, which follows it around">
   <input
     type="checkbox"
     checked={traits.light !== null}
@@ -59,6 +59,24 @@
     <span class="unit" title="How far the light reaches">Reach</span>
     <NumberField value={traits.light.reach} min={0.5} max={60} step={0.5} logarithmic onchange={(reach) => changeLight({ reach })} />
     <span class="unit">sq</span>
+  </div>
+  <div class="row light">
+    <span class="unit" title="How strong the light is at its source">Intensity %</span>
+    <NumberField
+      value={Math.round(traits.light.intensity * 100)}
+      min={0}
+      max={100}
+      onchange={(v) => changeLight({ intensity: v / 100 })}
+    />
+  </div>
+  <div class="row light">
+    <span class="unit" title="How much of its reach the light spends fading out">Softness %</span>
+    <NumberField
+      value={Math.round(traits.light.softness * 100)}
+      min={0}
+      max={100}
+      onchange={(v) => changeLight({ softness: v / 100 })}
+    />
   </div>
   <div class="row light">
     <span class="unit" title="From steady to a torch's quick flicker">Flicker %</span>

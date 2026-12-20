@@ -1,7 +1,8 @@
 import { distanceToSegment } from "$lib/canvas/geometry";
 import type { Point } from "$lib/canvas/viewport";
-import type { Size } from "$lib/grid/snap";
-import type { MapDocument } from "$lib/map/document";
+import type { StampChanges } from "$lib/edit/transform";
+import { snapTurned, type Size } from "$lib/grid/snap";
+import type { MapDocument, Stamp } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
 import { wallEdges, type Segment } from "$lib/walls/walls";
 
@@ -59,4 +60,18 @@ export function slideTo(mount: Mount, point: Point, size: Size): Mount {
   const out = { x: -Math.sin(mount.rotation), y: Math.cos(mount.rotation) };
   const across = (point.x - mount.x) * out.x + (point.y - mount.y) * out.y;
   return mountOn(mount.wall, { x: point.x - out.x * across, y: point.y - out.y * across }, size);
+}
+
+// Hangs each stamp on the wall nearest it however far off, as placing it would, so a stamp made wall-mounted after it
+// was placed goes up on its wall. Snapping slides it along the wall in whole squares. Sizes are the stamps' own.
+export function mountedOnNearest(map: MapDocument, stamps: Stamp[], sizes: Size[], snap: boolean): StampChanges {
+  const walls = mountingWalls(map);
+  return new Map(
+    stamps.flatMap((stamp, i) => {
+      const mount = mountNear(stamp, walls, sizes[i], Infinity);
+      if (!mount) return [];
+      const at = snap ? slideTo(mount, snapTurned(mount, sizes[i], mount.rotation, map.cellSize), sizes[i]) : mount;
+      return [[stamp.id, { x: at.x, y: at.y, rotation: at.rotation }]];
+    }),
+  );
 }

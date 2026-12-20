@@ -1,6 +1,8 @@
 <script lang="ts">
   import { importAsset } from "$lib/assets/library";
+  import { together } from "$lib/map/commands";
   import type { Editor } from "$lib/map/editor";
+  import { traitLights } from "$lib/stamps/stampLights";
   import { updateTraits } from "./commands";
   import { editingTraits } from "./editingTraits.svelte";
   import { traitsOf } from "./traits";
@@ -59,7 +61,8 @@
         </p>
         <TraitsFields
           traits={traitsOf($editor.map, assets[0])}
-          onchange={(change) => editor.run(updateTraits(assets, change))}
+          onchange={(change) =>
+            editor.run(together([updateTraits(assets, change), ...traitLights(editor.map, assets, change)]))}
         />
       {/if}
       <div class="actions">

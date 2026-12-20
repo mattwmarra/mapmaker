@@ -564,7 +564,7 @@
       {#if editing && layerId && layerUsable && layerKind === "paint"}
         <PaintMarkPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "stamps"}
-        <SelectionPanel {editor} {selection} picked={usablePick} />
+        <SelectionPanel {editor} {selection} picked={usablePick} snap={snapping} />
       {:else if editing && layerId && layerUsable && layerKind === "labels"}
         <LabelPanel {editor} selection={editSelection} {layerId} />
       {:else if editing && layerId && layerUsable && layerKind === "paths"}

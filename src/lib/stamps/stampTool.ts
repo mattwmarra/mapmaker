@@ -5,7 +5,7 @@ import { createLabel, showLabel } from "$lib/canvas/label";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import type { Point } from "$lib/canvas/viewport";
 import { QUARTER_TURN, ROTATION_SNAP } from "$lib/edit/transform";
-import { snapPoint } from "$lib/grid/snap";
+import { snapTurned } from "$lib/grid/snap";
 import type { Editor } from "$lib/map/editor";
 import { traitsOf } from "$lib/traits/traits";
 import type { Segment } from "$lib/walls/walls";
@@ -60,13 +60,8 @@ export function createStampTool(
 
   const size = () => ({ width: preview.texture.width * scale(), height: preview.texture.height * scale() });
 
-  // Snaps the box around the turned stamp, so a long table turned a quarter lies along the grid the other way.
   function placeAt(point: Point, rotation: number) {
-    if (!snap) return point;
-    const { width, height } = size();
-    const cos = Math.abs(Math.cos(rotation));
-    const sin = Math.abs(Math.sin(rotation));
-    return snapPoint(point, { width: width * cos + height * sin, height: width * sin + height * cos }, editor.map.cellSize);
+    return snap ? snapTurned(point, size(), rotation, editor.map.cellSize) : point;
   }
 
   // A wall-mounted stamp hangs on the nearest wall within a square. Snapping slides it along the wall in whole squares.
