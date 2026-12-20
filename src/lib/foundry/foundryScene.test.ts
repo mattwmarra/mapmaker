@@ -100,7 +100,7 @@ describe("foundryScene", () => {
     ]);
   });
 
-  it("makes a structure door a door once it has art, and leaves a bare doorway open", () => {
+  it("makes a structure door a door whether or not it has art", () => {
     const keep = (art: boolean) => {
       const map = createMap("Keep", 4, 3, 100);
       const structure = createStructure(createRoom(rectangleShape({ x: 0, y: 0 }, { x: 200, y: 100 }), null), null, null, null);
@@ -111,7 +111,7 @@ describe("foundryScene", () => {
     };
 
     expect(sceneOf(keep(true)).walls.filter((w) => w.door === 1)).toHaveLength(1);
-    expect(sceneOf(keep(false)).walls.filter((w) => w.door !== 0)).toEqual([]);
+    expect(sceneOf(keep(false)).walls.filter((w) => w.door === 1)).toHaveLength(1);
   });
 
   it("lets sight and light through windows from close by, but not movement", () => {
