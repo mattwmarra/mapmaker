@@ -8,6 +8,7 @@ import { stampLayer, type Stamp } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { carriedLights, followStamps, pasteCarried, removeCarried, type CopiedStamps } from "./stampLights";
 import { onStampLayers, usableStampLayers } from "./stampLayers";
+import { hangMoved, loadedTexture, mountingWalls } from "./wallMount";
 
 // Registered by the page, which holds the stamp selection and the asset browser's pick.
 const swapActionIds = [
@@ -33,6 +34,11 @@ function stampChanges(stamps: Stamp[], change: Change): StampChanges {
   }
 }
 
+function loadedSize(stamp: Stamp) {
+  const art = loadedTexture(stamp.asset);
+  return art && { width: art.width * stamp.scale, height: art.height * stamp.scale };
+}
+
 // The selection may hold stamps from other stamp layers, so changes to it reach every stamp layer, while what is added
 // lands on this one.
 export function stampEditable(editor: Editor, layerId: string): EditableLayer {
@@ -53,8 +59,10 @@ export function stampEditable(editor: Editor, layerId: string): EditableLayer {
       // Copies, because previews change the live stamps.
       const originals = stamps(ids).map((s) => ({ ...s }));
       const lights = carriedLights(editor.map, new Set(ids));
+      const walls = mountingWalls(editor.map);
       return (change) => {
-        const changes = stampChanges(originals, change);
+        let changes = stampChanges(originals, change);
+        if (change.kind === "move") changes = hangMoved(editor.map, walls, originals, changes, loadedSize);
         return { command: together([update(changes), ...followStamps(lights, originals, changes)]), ids };
       };
     },

@@ -8,13 +8,12 @@ import { QUARTER_TURN, ROTATION_SNAP } from "$lib/edit/transform";
 import { snapTurned } from "$lib/grid/snap";
 import type { Editor } from "$lib/map/editor";
 import { traitsOf } from "$lib/traits/traits";
-import type { Segment } from "$lib/walls/walls";
 import type { ShownStamp } from "./nextStampGizmo";
 import type { Orientation } from "./orientation";
 import type { PlaceOrder } from "./placeOrder";
 import { createStamp, stampScale } from "./stamp";
 import { placeStamps } from "./stampLights";
-import { mountingWalls, mountNear, mountOn, slideTo, type Mount } from "./wallMount";
+import { mountingWalls, mountNear, mountOn, slideTo, type Mount, type MountWall } from "./wallMount";
 
 // What one notch of a mouse wheel scrolls. A trackpad sends many smaller steps, which add up to a notch before turning.
 const NOTCH = 100;
@@ -43,9 +42,9 @@ export function createStampTool(
   let spin = 0;
   let stretch = 0;
   // The wall a press slides the stamp along until it is let go.
-  let sliding: Segment | null = null;
+  let sliding: MountWall | null = null;
   // Found again only after the map changes, rather than on every move.
-  let walls: Segment[] | null = null;
+  let walls: MountWall[] | null = null;
   let unsubscribe = () => {};
   let unsubscribeOrder = () => {};
   let unsubscribeEditor = () => {};

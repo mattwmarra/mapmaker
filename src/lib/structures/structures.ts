@@ -96,6 +96,11 @@ function underOpening(wall: Segment, opening: Segment) {
   return inside(start(wall)) && inside(end(wall)) && middle > 0 && middle < 1;
 }
 
+// How thick a structure's walls are drawn: their art's height at the art's scale, or a quarter square when plain.
+export function wallThickness(look: Look | null, art: { height: number } | null, cellSize: number) {
+  return look && art ? art.height * look.scale : cellSize / 4;
+}
+
 // The walls as drawn and as they block sight: the wall lines less the openings doors and windows sit in.
 export function wallSegments(structure: Structure): Segment[] {
   const lines = wallLines(structure);
