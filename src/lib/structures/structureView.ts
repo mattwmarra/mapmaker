@@ -15,16 +15,16 @@ const PLAIN_WINDOW = 0xa9c3cf;
 const PLAIN_DOOR = 0x8a5a33;
 const SECRET_MARK = 0xd04fd0;
 
-// A run that meets other walls at an end carries on into them, so it closes up against them rather than leaving a
-// notch. One stopping alone, at a doorway, ends square at the opening's edge.
-function lengthened({ line, joined }: WallRun, by: number) {
-  const past = (end: Point, next: Point) => {
+// Where a run's art stops. Against a wall carrying on across, it stops at that wall's face so the two join without
+// overlapping. Among walls that all end at one point, it carries on to close the notch between them. Alone, at a
+// doorway, it ends square at the opening's edge.
+function trimmed({ line, ends }: WallRun, half: number) {
+  const reach = { alone: 0, against: -half, among: half };
+  const past = (end: Point, next: Point, by: number) => {
     const length = Math.hypot(end.x - next.x, end.y - next.y);
     return { x: end.x + ((end.x - next.x) / length) * by, y: end.y + ((end.y - next.y) / length) * by };
   };
-  const first = joined[0] ? past(line[0], line[1]) : line[0];
-  const last = joined[1] ? past(line.at(-1)!, line.at(-2)!) : line.at(-1)!;
-  return [first, ...line.slice(1, -1), last];
+  return [past(line[0], line[1], reach[ends[0]]), ...line.slice(1, -1), past(line.at(-1)!, line.at(-2)!, reach[ends[1]])];
 }
 
 // Each run of wall is one strip that turns its corners, so wall art bends round them instead of two pieces crossing.
@@ -34,12 +34,12 @@ function drawWalls(walls: Segment[], texture: Texture | null, look: Look | null,
   const thickness = wallThickness(look, texture, cellSize);
   if (!texture || !look) {
     const graphics = new Graphics();
-    for (const run of runs) graphics.poly(run.closed ? run.line.slice(0, -1) : lengthened(run, thickness / 2), run.closed);
+    for (const run of runs) graphics.poly(run.closed ? run.line.slice(0, -1) : trimmed(run, thickness / 2), run.closed);
     return graphics.stroke({ color: PLAIN_WALL, width: thickness, join: "miter" });
   }
   const mesh = new StripMesh();
   const strips = runs.map((run) => {
-    const strip = miteredStrip(run.closed ? run.line : lengthened(run, thickness / 2), run.closed, thickness / 2);
+    const strip = miteredStrip(run.closed ? run.line : trimmed(run, thickness / 2), run.closed, thickness / 2);
     const repeat = repeatAlong(strip.length, texture.width * look.scale, run.closed);
     return { strip, alpha: strip.along.map(() => 1), repeat };
   });
