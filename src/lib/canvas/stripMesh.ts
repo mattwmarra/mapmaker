@@ -1,5 +1,6 @@
 import { Geometry, Mesh, Shader, Texture, type DestroyOptions } from "pixi.js";
 import type { Strip } from "./strip";
+import type { Point } from "./viewport";
 
 const vertex = `#version 300 es
 in vec2 aPosition;
@@ -66,16 +67,24 @@ export class StripMesh extends Mesh<Geometry, Shader> {
     const uvs: number[] = [];
     const alphas: number[] = [];
     const indices: number[] = [];
+    // Each stretch between two points is its own quad, with the art laid square along it. At a mitered corner the
+    // inside edge is shorter than the outside, so corners shared between stretches would shear the art across each quad.
     for (const { strip, alpha, repeat } of strips) {
-      const first = positions.length / 2;
-      strip.left.forEach((l, i) => {
-        positions.push(l.x, l.y, strip.right[i].x, strip.right[i].y);
-        uvs.push(strip.along[i] / repeat, 0, strip.along[i] / repeat, 1);
-        alphas.push(alpha[i], alpha[i]);
-        if (i === 0) return;
-        const at = first + (i - 1) * 2;
-        indices.push(at, at + 1, at + 2, at + 1, at + 3, at + 2);
-      });
+      const { left, right, along } = strip;
+      for (let i = 1; i < left.length; i++) {
+        const length = Math.hypot(left[i].x - left[i - 1].x, left[i].y - left[i - 1].y);
+        if (length === 0) continue;
+        const heading = { x: (left[i].x - left[i - 1].x) / length, y: (left[i].y - left[i - 1].y) / length };
+        const first = positions.length / 2;
+        for (const j of [i - 1, i]) {
+          const middle = { x: (left[j].x + right[j].x) / 2, y: (left[j].y + right[j].y) / 2 };
+          const u = (p: Point) => (along[j] + (p.x - middle.x) * heading.x + (p.y - middle.y) * heading.y) / repeat;
+          positions.push(left[j].x, left[j].y, right[j].x, right[j].y);
+          uvs.push(u(left[j]), 0, u(right[j]), 1);
+          alphas.push(alpha[j], alpha[j]);
+        }
+        indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+      }
     }
     const previous = this.geometry;
     this.geometry = new Geometry({

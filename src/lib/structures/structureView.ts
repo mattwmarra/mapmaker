@@ -8,20 +8,23 @@ import type { TextureLoads } from "$lib/canvas/textureLoads";
 import type { Look, Structure, StructureDoor, StructureLayer, StructureWindow } from "$lib/map/document";
 import { dashes, type Segment } from "$lib/walls/walls";
 import { midpoint, wallSegments, wallThickness } from "./structures";
-import { wallRuns } from "./wallRuns";
+import { wallRuns, type WallRun } from "./wallRuns";
 
 const PLAIN_WALL = 0x2b2724;
 const PLAIN_WINDOW = 0xa9c3cf;
 const PLAIN_DOOR = 0x8a5a33;
 const SECRET_MARK = 0xd04fd0;
 
-// An open run carries on past its ends, so it closes up against the wall it stops at rather than leaving a notch.
-function lengthened(line: Point[], by: number) {
+// A run that meets other walls at an end carries on into them, so it closes up against them rather than leaving a
+// notch. One stopping alone, at a doorway, ends square at the opening's edge.
+function lengthened({ line, joined }: WallRun, by: number) {
   const past = (end: Point, next: Point) => {
     const length = Math.hypot(end.x - next.x, end.y - next.y);
     return { x: end.x + ((end.x - next.x) / length) * by, y: end.y + ((end.y - next.y) / length) * by };
   };
-  return [past(line[0], line[1]), ...line.slice(1, -1), past(line.at(-1)!, line.at(-2)!)];
+  const first = joined[0] ? past(line[0], line[1]) : line[0];
+  const last = joined[1] ? past(line.at(-1)!, line.at(-2)!) : line.at(-1)!;
+  return [first, ...line.slice(1, -1), last];
 }
 
 // Each run of wall is one strip that turns its corners, so wall art bends round them instead of two pieces crossing.
@@ -31,13 +34,14 @@ function drawWalls(walls: Segment[], texture: Texture | null, look: Look | null,
   const thickness = wallThickness(look, texture, cellSize);
   if (!texture || !look) {
     const graphics = new Graphics();
-    for (const { line, closed } of runs) graphics.poly(closed ? line.slice(0, -1) : line, closed);
-    return graphics.stroke({ color: PLAIN_WALL, width: thickness, cap: "square", join: "miter" });
+    for (const run of runs) graphics.poly(run.closed ? run.line.slice(0, -1) : lengthened(run, thickness / 2), run.closed);
+    return graphics.stroke({ color: PLAIN_WALL, width: thickness, join: "miter" });
   }
   const mesh = new StripMesh();
-  const strips = runs.map(({ line, closed }) => {
-    const strip = miteredStrip(closed ? line : lengthened(line, thickness / 2), closed, thickness / 2);
-    return { strip, alpha: strip.along.map(() => 1), repeat: repeatAlong(strip.length, texture.width * look.scale, closed) };
+  const strips = runs.map((run) => {
+    const strip = miteredStrip(run.closed ? run.line : lengthened(run, thickness / 2), run.closed, thickness / 2);
+    const repeat = repeatAlong(strip.length, texture.width * look.scale, run.closed);
+    return { strip, alpha: strip.along.map(() => 1), repeat };
   });
   mesh.show(texture, strips);
   return mesh;
