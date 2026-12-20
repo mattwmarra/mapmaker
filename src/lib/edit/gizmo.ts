@@ -4,7 +4,7 @@ import { handlePoint, type Handle } from "$lib/structures/roomHandles";
 import { rectBetween, type Rect } from "./box";
 import type { ItemPoint } from "./editable";
 
-export const ACCENT = 0xd9a441;
+export const ACCENT = 0x2680eb;
 // Screen pixels, scaled by px, the map pixels in one screen pixel, so handles stay the same size at any zoom.
 const HANDLE_SIZE = 8;
 const HANDLE_REACH = 10;

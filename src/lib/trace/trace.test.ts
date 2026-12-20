@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { defaultExportSettings } from "$lib/export/exportMap";
 import { universalVtt } from "$lib/export/universalVtt";
 import { Editor } from "$lib/map/editor";
-import { createMap, parseMap, usedAssets, type MapDocument } from "$lib/map/document";
+import { createMap, usedAssets, type MapDocument } from "$lib/map/document";
+import { parseMap } from "$lib/map/parseMap";
 import { fitToMap, matchGrid, setTrace, type Trace } from "./trace";
 
 function sketch(fields: Partial<Trace> = {}): Trace {

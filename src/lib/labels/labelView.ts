@@ -1,6 +1,7 @@
-import { Text } from "pixi.js";
+import { Container, Text } from "pixi.js";
+import { ItemViews } from "$lib/canvas/itemViews";
 import type { Size } from "$lib/grid/snap";
-import type { Label } from "$lib/map/document";
+import type { Label, LabelLayer } from "$lib/map/document";
 import { labelFonts } from "./fonts";
 import { alignAnchor } from "./label";
 
@@ -34,5 +35,27 @@ export class LabelView {
 
   destroy() {
     this.text.destroy();
+  }
+}
+
+export class LabelTexts {
+  private views = new ItemViews<LabelView>();
+
+  sync(container: Container, layer: LabelLayer) {
+    layer.labels.forEach((label, index) => {
+      const view = this.views.take(label.id, () => new LabelView());
+      if (view.text.parent !== container) container.addChild(view.text);
+      view.text.zIndex = index;
+      view.draw(label);
+    });
+  }
+
+  // The size of a label's text as drawn, which only the renderer can measure. Null for a label not drawn yet.
+  size(id: string) {
+    return this.views.get(id)?.size() ?? null;
+  }
+
+  dropUntaken() {
+    this.views.dropUntaken();
   }
 }

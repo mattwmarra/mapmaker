@@ -82,18 +82,18 @@
     gap: 4px;
     width: 230px;
     padding: 8px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
     box-sizing: border-box;
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   h2 {
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
   }
 
@@ -120,14 +120,14 @@
     padding: 0 4px;
     background: none;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     text-align: left;
   }
 
   button:hover:enabled {
-    border-color: #3a3e47;
+    border-color: var(--border);
   }
 
   button:disabled {

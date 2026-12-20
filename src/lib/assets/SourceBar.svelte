@@ -103,9 +103,9 @@
 
   select,
   button {
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     padding: 4px 6px;
@@ -134,7 +134,7 @@
   }
 
   .gear.open {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .gear svg,
@@ -152,9 +152,9 @@
     flex-direction: column;
     gap: 4px;
     padding: 6px;
-    background: #1f2227;
-    border: 1px solid #33363e;
-    border-radius: 4px;
+    background: var(--bg-raised);
+    border: 1px solid var(--divider);
+    border-radius: 3px;
   }
 
   .hint {

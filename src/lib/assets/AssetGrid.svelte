@@ -1,6 +1,7 @@
 <script lang="ts">
+  import AssetThumb from "./AssetThumb.svelte";
   import { visibleRows } from "./grid";
-  import { thumbnailUrl, type GroupMarks, type LibraryAsset } from "./library";
+  import type { GroupMarks, LibraryAsset } from "./library";
 
   interface Props {
     assets: LibraryAsset[];
@@ -42,7 +43,7 @@
           onclick={(event) => onselect(asset, event)}
           oncontextmenu={(event) => onmenu?.(asset, event)}
         >
-          <img src={thumbnailUrl(asset.path)} alt={asset.name} draggable="false" />
+          <AssetThumb path={asset.path} />
         </button>
         {#if group}
           <button
@@ -83,24 +84,18 @@
     width: 100%;
     height: 100%;
     padding: 6px;
-    background: #2b2e36;
+    background: var(--bg-raised);
     border: 2px solid transparent;
-    border-radius: 6px;
+    border-radius: 4px;
     box-sizing: border-box;
   }
 
   .thumb:hover {
-    border-color: #4a4e58;
+    border-color: var(--border-strong);
   }
 
   .thumb.selected {
-    border-color: #d9a441;
-  }
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+    border-color: var(--accent);
   }
 
   .star {
@@ -112,10 +107,10 @@
     width: 22px;
     height: 22px;
     padding: 0;
-    background: rgb(27 29 34 / 0.85);
+    background: var(--bg-panel);
     border: none;
-    border-radius: 4px;
-    color: #d6d8dc;
+    border-radius: 3px;
+    color: var(--text);
   }
 
   .cell:hover .star,
@@ -124,7 +119,7 @@
   }
 
   .star.member {
-    color: #d9a441;
+    color: var(--accent);
   }
 
   .star svg {

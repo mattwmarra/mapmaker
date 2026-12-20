@@ -1,4 +1,5 @@
 import { AlphaFilter, BlurFilter, Container, Sprite } from "pixi.js";
+import type { ItemViews } from "$lib/canvas/itemViews";
 import type { StampLayer } from "$lib/map/document";
 import { shadowOffset } from "./dropShadow";
 
@@ -19,7 +20,7 @@ export class DropShadowView {
     this.container.onRender = () => this.beforeRender();
   }
 
-  sync(layer: StampLayer, sprites: Map<string, Sprite>) {
+  sync(layer: StampLayer, sprites: ItemViews<Sprite>) {
     this.container.visible = layer.dropShadow.on;
     const offset = shadowOffset(layer.dropShadow);
     this.container.position.set(offset.x, offset.y);

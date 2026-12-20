@@ -14,7 +14,7 @@ const entry = (entries: MenuEntry[], label: string) =>
 // A body of water a square of the given size, with its top left corner given.
 function body(id: string, x: number, y: number, size: number): WaterBody {
   const shape = rectangleShape({ x, y }, { x: x + size, y: y + size });
-  return { id, shape, deep: "#1d4a52", shallow: "#5b9a8b", shore: 50, foam: true, ripples: false, terrain: null };
+  return { id, shape, deep: "#1d4a52", shallow: "#5b9a8b", shore: 50, foam: true, ripples: false, terrain: null, pattern: null };
 }
 
 // A water layer on a map of 100 pixel squares, holding the bodies given, bottom first.

@@ -43,7 +43,7 @@ function byLayer<T>(carried: CarriedLight[], entry: (light: Light) => T) {
 
 // Where Light mode would put a light: the topmost lighting layer, or a new one when the map has none to use.
 function lightingFor(map: MapDocument): { id: string; commands: Command[] } {
-  const layer = topmostLayer(map.layers, ["lighting"]);
+  const layer = topmostLayer(map, ["lighting"]);
   if (layer) return { id: layer.id, commands: [] };
   const made = addLayerOf(map, "lighting");
   return { id: made.id, commands: [made.command] };

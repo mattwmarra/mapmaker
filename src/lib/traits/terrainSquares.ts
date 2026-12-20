@@ -1,5 +1,5 @@
 import type { Point } from "$lib/canvas/viewport";
-import type { MapDocument, Path } from "$lib/map/document";
+import { layerShown, type MapDocument, type Path } from "$lib/map/document";
 import { pathCovers } from "$lib/paths/path";
 import { polygonShape, shapeBounds, shapeContains } from "$lib/shapes/shapes";
 import type { Cover, Terrain } from "./traits";
@@ -60,7 +60,7 @@ export function terrainSquares(map: MapDocument, stamps: StampFootprint[]): Terr
   }
 
   for (const layer of map.layers) {
-    if (!layer.visible) continue;
+    if (!layerShown(map, layer)) continue;
     if (layer.kind === "paint" && layer.terrain) {
       // Marks are laid in order and one without a pattern erases those under it, so the last over a center decides.
       const painted = new Set<number>();

@@ -19,6 +19,7 @@ import { mapActions } from "$lib/map/mapActions";
 import { paletteAction } from "$lib/palette/palette";
 import { defaultScatter } from "$lib/scatter/scatter";
 import { Orientation } from "$lib/stamps/orientation";
+import { PlaceOrder } from "$lib/stamps/placeOrder";
 import { stampActions } from "$lib/stamps/stampActions";
 import { structureActions } from "$lib/structures/structureActions";
 import { swapActions } from "$lib/swap/swapActions";
@@ -59,7 +60,7 @@ function registeredActions(): Action[] {
       snap: () => true,
       cursor: () => null,
     }),
-    ...stampActions(new Orientation()),
+    ...stampActions(new Orientation(), new PlaceOrder(() => null)),
     ...swapActions({ editor, selection: new Selection(), layer: () => null, picked: () => null }),
     ...lightActions(light, nothing, writable(false)),
     ...viewActions(nothing, nothing, nothing),

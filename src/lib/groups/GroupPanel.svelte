@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ask } from "$lib/ui/dialogs";
   import { SvelteSet } from "svelte/reactivity";
-  import { librarySources, thumbnailUrl } from "$lib/assets/library";
+  import AssetThumb from "$lib/assets/AssetThumb.svelte";
+  import { librarySources } from "$lib/assets/library";
   import { selectAssets } from "$lib/assets/multiSelect";
   import { sourceFor, type Pick } from "$lib/assets/pick";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
@@ -77,6 +78,13 @@
     else expanded.add(id);
   }
 
+  // A new group opens ready to name, and the focused name scrolls it into view.
+  function addGroup() {
+    const group = library.add([]);
+    expanded.add(group.id);
+    renamingId = group.id;
+  }
+
   function addSubgroup(parent: AssetGroup) {
     const group = library.add([], parent.id);
     expanded.add(parent.id);
@@ -109,7 +117,7 @@
 
 <section>
   <header>
-    <h2>Asset Groups</h2>
+    <h2 title="Keep favorite assets together, and place from a group at random">Asset Groups</h2>
     <div class="tools">
       <button class="icon" onclick={() => (importing = true)} title="Import groups from a DungeonDraft pack's tags">
         <svg viewBox="0 0 16 16">
@@ -117,14 +125,14 @@
           <path d="M2.5 5 8 7.5 13.5 5M8 7.5v6" />
         </svg>
       </button>
-      <button class="icon" onclick={() => library.add([])} title="New asset group">
+      <button class="icon" onclick={addGroup} title="New asset group">
         <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M8 5v6M5 8h6" /></svg>
       </button>
     </div>
   </header>
 
   {#if library.groups.length === 0}
-    <p class="hint">Make an asset group to keep favorite assets together and place them at random.</p>
+    <p class="hint">No asset groups</p>
   {/if}
 
   <ul class="groups" class:dropping={drag.drop?.id === null}>
@@ -166,6 +174,7 @@
                 class="name"
                 value={group.name}
                 autofocus
+                onfocus={(e) => e.currentTarget.select()}
                 onclick={(e) => e.stopPropagation()}
                 onblur={(e) => finishRename(group, e.currentTarget.value)}
                 onkeydown={(e) => {
@@ -204,7 +213,7 @@
               onclick={(event) => pickMember(group, member.path, event)}
               title="Place this asset. Ctrl+click or Shift+click to place from several."
             >
-              <img src={thumbnailUrl(member.path)} alt="" draggable="false" loading="lazy" />
+              <span class="swatch"><AssetThumb path={member.path} lazy /></span>
               <span class="name" title={member.path}>{fileName(member.path)}</span>
             </button>
             <NumberField
@@ -244,10 +253,10 @@
     flex-direction: column;
     gap: 4px;
     padding: 8px;
-    border-bottom: 1px solid #33363e;
-    background: #24272e;
-    color: #d6d8dc;
-    font-size: 13px;
+    border-bottom: 1px solid var(--divider);
+    background: var(--bg-panel);
+    color: var(--text);
+    font-size: 12px;
   }
 
   header {
@@ -263,7 +272,8 @@
 
   h2 {
     margin: 0;
-    font-size: 13px;
+    color: var(--text-strong);
+    font-size: 11px;
     font-weight: 600;
   }
 
@@ -296,16 +306,16 @@
     min-width: 0;
     padding: 5px 6px;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 3px;
     text-align: left;
   }
 
   li.active .row {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   .row.placing {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .caret {
@@ -333,16 +343,16 @@
   }
 
   li.drop-before {
-    box-shadow: inset 0 2px #d9a441;
+    box-shadow: inset 0 2px var(--accent);
   }
 
   li.drop-after,
   ul.dropping li:last-child {
-    box-shadow: inset 0 -2px #d9a441;
+    box-shadow: inset 0 -2px var(--accent);
   }
 
   li.drop-inside .row {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .name {
@@ -355,8 +365,8 @@
 
   input.name {
     padding: 1px 4px;
-    background: #1b1d22;
-    border: 1px solid #d9a441;
+    background: var(--bg-well);
+    border: 1px solid var(--accent);
     border-radius: 3px;
     color: inherit;
     font: inherit;
@@ -380,23 +390,23 @@
     min-width: 0;
     padding: 1px;
     border: 1px solid transparent;
-    border-radius: 4px;
+    border-radius: 3px;
     text-align: left;
   }
 
   .pick:hover {
-    background: #2b2e36;
+    background: var(--bg-raised);
   }
 
   .member.picked .pick {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
-  .member img {
+  .member .swatch {
+    flex: none;
     width: 28px;
     height: 28px;
-    object-fit: contain;
-    background: #2b2e36;
+    background: var(--bg-raised);
     border-radius: 3px;
   }
 
@@ -417,12 +427,12 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 4px;
+    border-radius: 3px;
     opacity: 0.75;
   }
 
   .icon:hover {
-    background: #33363e;
+    background: var(--bg-hover);
     opacity: 1;
   }
 

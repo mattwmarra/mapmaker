@@ -1,22 +1,14 @@
 <script lang="ts">
+  import Dropdown from "$lib/ui/Dropdown.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import type { ScatterSettings } from "./scatter";
 
   let { settings = $bindable() }: { settings: ScatterSettings } = $props();
 
-  let open = $state(false);
-  let root: HTMLElement;
-
   const percent = (fraction: number) => Math.round(fraction * 100);
-
-  function onWindowPointerDown(event: PointerEvent) {
-    if (open && !root.contains(event.target as Node)) open = false;
-  }
 </script>
 
-<svelte:window onpointerdown={onWindowPointerDown} onkeydown={(e) => e.key === "Escape" && (open = false)} />
-
-<div class="scatter-bar" bind:this={root}>
+<div class="scatter-bar">
   <div class="field" title="Stamps per map square the brush passes over">
     <span>Density</span>
     <NumberField
@@ -33,49 +25,42 @@
     <NumberField value={settings.spacing} min={0} max={20} step={0.25} onchange={(v) => (settings.spacing = v)} />
   </div>
 
-  <div class="variation">
-    <button class="pill" class:open onclick={() => (open = !open)} aria-expanded={open}>
-      Variation <span class="caret">▾</span>
-    </button>
-    {#if open}
-      <div class="popup" role="dialog" aria-label="Scatter variation">
-        <div class="row" title="Largest random turn either way">
-          <span>Rotation ±</span>
-          <NumberField value={settings.rotation} min={0} max={180} onchange={(v) => (settings.rotation = v)} />
-          <span class="unit">°</span>
-        </div>
-        <div class="row" title="Largest random change in size either way">
-          <span>Scale ±</span>
-          <NumberField
-            value={percent(settings.scale)}
-            min={0}
-            max={90}
-            onchange={(v) => (settings.scale = v / 100)}
-          />
-          <span class="unit">%</span>
-        </div>
-        <div class="row" title="Largest random darkening">
-          <span>Shade</span>
-          <NumberField
-            value={percent(settings.shade)}
-            min={0}
-            max={100}
-            onchange={(v) => (settings.shade = v / 100)}
-          />
-          <span class="unit">%</span>
-        </div>
-        <div class="row" title="Largest random loss of opacity">
-          <span>Fade</span>
-          <NumberField value={percent(settings.fade)} min={0} max={100} onchange={(v) => (settings.fade = v / 100)} />
-          <span class="unit">%</span>
-        </div>
-        <label class="row">
-          <input type="checkbox" bind:checked={settings.flip} />
-          Flip at random
-        </label>
-      </div>
-    {/if}
-  </div>
+  <Dropdown label="Variation" title="How much each scattered stamp varies at random">
+    <div class="row" title="Largest random turn either way">
+      <span>Rotation ±</span>
+      <NumberField value={settings.rotation} min={0} max={180} onchange={(v) => (settings.rotation = v)} />
+      <span class="unit">°</span>
+    </div>
+    <div class="row" title="Largest random change in size either way">
+      <span>Scale ±</span>
+      <NumberField
+        value={percent(settings.scale)}
+        min={0}
+        max={90}
+        onchange={(v) => (settings.scale = v / 100)}
+      />
+      <span class="unit">%</span>
+    </div>
+    <div class="row" title="Largest random darkening">
+      <span>Shade</span>
+      <NumberField
+        value={percent(settings.shade)}
+        min={0}
+        max={100}
+        onchange={(v) => (settings.shade = v / 100)}
+      />
+      <span class="unit">%</span>
+    </div>
+    <div class="row" title="Largest random loss of opacity">
+      <span>Fade</span>
+      <NumberField value={percent(settings.fade)} min={0} max={100} onchange={(v) => (settings.fade = v / 100)} />
+      <span class="unit">%</span>
+    </div>
+    <label class="row">
+      <input type="checkbox" bind:checked={settings.flip} />
+      Flip at random
+    </label>
+  </Dropdown>
 
   <button
     class="pill"
@@ -111,9 +96,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -127,52 +112,9 @@
     font: inherit;
   }
 
-  .pill.open {
-    border-color: #d9a441;
-  }
-
   .pill.on {
-    background: #d9a441;
-    border-color: #d9a441;
-    color: #1b1d22;
-  }
-
-  .caret {
-    opacity: 0.6;
-  }
-
-  .variation {
-    position: relative;
-  }
-
-  .popup {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    z-index: 10;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: 210px;
-    padding: 10px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .row > span:first-child {
-    flex: 1;
-  }
-
-  .unit {
-    width: 12px;
-    opacity: 0.6;
+    background: var(--bg-active);
+    border-color: var(--border-active);
+    color: var(--text-strong);
   }
 </style>

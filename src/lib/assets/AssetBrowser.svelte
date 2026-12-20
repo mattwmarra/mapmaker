@@ -266,9 +266,9 @@
 <style>
   .kinds {
     display: flex;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   .kinds button {
@@ -276,14 +276,14 @@
     height: 24px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   .kinds button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 
   aside {
@@ -293,9 +293,9 @@
     gap: 6px;
     min-height: 0;
     padding: 8px;
-    background: #24272e;
-    color: #d6d8dc;
-    font-size: 13px;
+    background: var(--bg-panel);
+    color: var(--text);
+    font-size: 12px;
     box-sizing: border-box;
   }
 
@@ -308,12 +308,13 @@
 
   h2 {
     margin: 0;
-    font-size: 13px;
+    color: var(--text-strong);
+    font-size: 11px;
     font-weight: 600;
   }
 
   .selected {
-    color: #d9a441;
+    color: var(--accent);
     font-size: 12px;
   }
 
@@ -324,9 +325,9 @@
   }
 
   input {
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     padding: 4px 6px;

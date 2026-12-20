@@ -254,7 +254,7 @@
 <style>
   .structure-editor {
     position: absolute;
-    top: 48px;
+    top: 8px;
     left: 8px;
     z-index: 5;
     display: flex;
@@ -264,13 +264,13 @@
     max-height: calc(100% - 64px);
     overflow: hidden auto;
     padding: 8px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
     box-sizing: border-box;
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   header,
@@ -289,7 +289,7 @@
   h2,
   h3 {
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
   }
 
@@ -305,20 +305,20 @@
   }
 
   li {
-    border-radius: 4px;
+    border-radius: 3px;
   }
 
   li.picked {
-    background: #3a3e47;
-    box-shadow: inset 2px 0 #d9a441;
+    background: var(--bg-hover);
+    box-shadow: inset 2px 0 var(--accent);
   }
 
   button {
     height: 26px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
@@ -338,9 +338,9 @@
   }
 
   .toggle.on {
-    background: #d9a441;
-    border-color: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    border-color: var(--border-active);
+    color: var(--text-strong);
   }
 
   .icon {
@@ -409,8 +409,8 @@
   }
 
   .on {
-    border-color: #d9a441;
-    color: #d9a441;
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .danger:hover {

@@ -24,4 +24,8 @@ export interface CanvasTool {
   // What right-clicking the point offers. A tool may select what is there first, so the entries act on it.
   menu?(point: Point): MenuEntry[];
   doubleClick?(point: Point): void;
+  // Takes the wheel from zooming, such as Shift+scroll turning the next stamp, and says whether it did.
+  wheel?(event: WheelEvent): boolean;
+  // Photoshop's Alt+right-drag for brushes, in screen pixels from where the drag began.
+  brushDrag?: { begin(): void; drag(dx: number, dy: number): void; end(): void };
 }

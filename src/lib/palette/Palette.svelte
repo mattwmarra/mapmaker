@@ -149,29 +149,29 @@
     flex-direction: column;
     width: 520px;
     max-height: 60vh;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
     overflow: hidden;
   }
 
   input {
     margin: 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
-    font-size: 14px;
+    font-size: 12px;
     padding: 6px 8px;
     outline: none;
   }
 
   input:focus {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   ul {
@@ -189,14 +189,14 @@
     padding: 5px 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     text-align: left;
   }
 
   button.chosen {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   .icon {
@@ -220,7 +220,7 @@
 
   kbd {
     padding: 0 4px;
-    border: 1px solid #4a4e57;
+    border: 1px solid var(--border-strong);
     border-radius: 3px;
     font: inherit;
     font-size: 11px;

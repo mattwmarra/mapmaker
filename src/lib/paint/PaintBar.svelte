@@ -43,7 +43,7 @@
     </button>
   </div>
   {#if layerKind === "water"}
-    <WaterBar bind:settings={paint.waterSettings} />
+    <WaterBar bind:settings={paint.waterSettings} tab={texturesTab} pattern={paint.pattern} />
     {#if paint.waterSettings.drawing === "brush"}
       <BrushBar {brush} />
     {/if}
@@ -54,7 +54,7 @@
     {/if}
   {/if}
   {#if layerKind === "paint"}
-    <div class="field" title="How far edges fade out">
+    <div class="field" title="How far edges fade out. Alt+right-drag up and down on the map changes it.">
       <span>Softness</span>
       <NumberField
         value={paint.settings.softness}
@@ -85,9 +85,9 @@
     display: flex;
     align-items: center;
     height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -96,14 +96,14 @@
     padding: 0 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   .group button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 
   .field {
@@ -112,9 +112,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 

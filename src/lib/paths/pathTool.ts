@@ -7,7 +7,7 @@ import { newId, pathLayer, type Path } from "$lib/map/document";
 import type { Editor } from "$lib/map/editor";
 import { centerLine } from "./path";
 
-const ACCENT = 0xd9a441;
+const ACCENT = 0x2680eb;
 // Screen pixels, converted to map pixels at draw time so handles look the same at any zoom.
 const HANDLE_SIZE = 8;
 const REACH = 10;

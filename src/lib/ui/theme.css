@@ -1,0 +1,107 @@
+/* Neutral grays in the manner of Adobe's dark themes, so the map is the most colorful thing on screen. The accent is
+   kept for focus, selection and the one primary action in a dialog; a pressed toggle is a lighter gray. */
+:root {
+  --bg-app: #1a1a1a;
+  --bg-well: #1d1d1d;
+  --bg-panel: #252525;
+  --bg-raised: #2d2d2d;
+  --bg-hover: #333333;
+  --bg-active: #474747;
+
+  --divider: #141414;
+  --border: #3a3a3a;
+  --border-strong: #505050;
+  --border-active: #5c5c5c;
+
+  --text: #cfcfcf;
+  --text-dim: #8a8a8a;
+  --text-strong: #f2f2f2;
+
+  --accent: #2680eb;
+  --accent-hover: #378ef0;
+  --text-on-accent: #ffffff;
+
+  --font-ui: "Segoe UI", system-ui, sans-serif;
+  --font-size: 12px;
+  --radius: 3px;
+
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--font-size);
+  user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  white-space: nowrap;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+/* A hand over whatever acts on a click, and a no-entry sign over a control that can't be used right now. Wrapped in
+   :where() so a component's own cursor, such as a number field's scrub arrows, always wins. */
+:where(
+    button,
+    select,
+    summary,
+    label:has(> input[type="checkbox"]),
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="color"],
+    [role="menuitem"],
+    [role="tab"],
+    [role="radio"]
+  ) {
+  cursor: pointer;
+}
+
+:where(button, select, input, label):is(:disabled, :has(> input:disabled)) {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #6a6a6a;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

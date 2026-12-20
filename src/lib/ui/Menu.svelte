@@ -47,12 +47,12 @@
     color: inherit;
     font: inherit;
     padding: 4px 10px;
-    border-radius: 4px;
+    border-radius: 3px;
   }
 
   .trigger:hover,
   .trigger.open {
-    background: #33363e;
+    background: var(--bg-hover);
   }
 
   .popup {

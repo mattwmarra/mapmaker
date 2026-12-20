@@ -1,6 +1,6 @@
 import clipping from "polygon-clipping";
 import type { Point } from "$lib/canvas/viewport";
-import type { MapDocument, Room, Shape } from "$lib/map/document";
+import { layerShown, type MapDocument, type Room, type Shape } from "$lib/map/document";
 import { shapeContains } from "$lib/shapes/shapes";
 import { edges, midpoint } from "$lib/structures/structures";
 import type { Segment } from "$lib/walls/walls";
@@ -51,7 +51,7 @@ export interface Flow {
 // The way out of the map, joining every door that leads out of all its rooms.
 const OUTSIDE = "outside";
 
-const visibleLayers = (map: MapDocument) => map.layers.filter((l) => l.visible);
+const visibleLayers = (map: MapDocument) => map.layers.filter((l) => layerShown(map, l));
 
 function space(id: string, shape: Shape, room: Room | null, cellSize: number): Space {
   const outline = edges(shape);

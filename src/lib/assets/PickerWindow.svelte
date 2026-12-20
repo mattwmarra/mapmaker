@@ -145,18 +145,18 @@
     width: 360px;
     height: 420px;
     padding: 8px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
     box-sizing: border-box;
   }
 
   .message {
     margin: 0;
-    color: #d9a441;
+    color: var(--accent);
   }
 
   .row {
@@ -169,9 +169,9 @@
     flex: 1;
     min-width: 0;
     padding: 3px 6px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }

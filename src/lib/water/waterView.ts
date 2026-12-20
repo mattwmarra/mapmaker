@@ -1,5 +1,7 @@
-import { BufferImageSource, Color, Container, Geometry, Graphics, Mesh, Shader } from "pixi.js";
-import type { MapDocument, WaterBody } from "$lib/map/document";
+import { BufferImageSource, Color, Container, Geometry, Graphics, Mesh, Shader, Texture } from "pixi.js";
+import { ItemViews } from "$lib/canvas/itemViews";
+import type { TextureLoads } from "$lib/canvas/textureLoads";
+import type { MapDocument, WaterBody, WaterLayer } from "$lib/map/document";
 import { shoreDistances } from "./shore";
 
 const vertex = `#version 300 es
@@ -18,7 +20,8 @@ void main() {
 `;
 
 // Works in map pixels, with the noise measured in squares so ripples keep their size on any map. Nothing moves with
-// time, so the canvas and an export show the same water.
+// time, so the canvas and an export show the same water. A pattern takes the place of the shore and deep colors, tiled
+// from the map's corner like a floor's, and foam and ripples still play over it.
 const fragment = `#version 300 es
 precision highp float;
 
@@ -34,6 +37,9 @@ uniform float uFoam;
 uniform float uRipples;
 uniform float uCellSize;
 uniform vec4 uColor;
+uniform float uTextured;
+uniform vec2 uTile;
+uniform sampler2D uPattern;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -60,13 +66,18 @@ void main() {
   vec2 squares = vPosition / uCellSize;
   float depth = smoothstep(0.0, uShore, fromShore);
   vec3 color = mix(uShallow, uDeep, depth);
+  vec3 shallow = uShallow;
+  if (uTextured > 0.5) {
+    color = texture(uPattern, vPosition / uTile).rgb;
+    shallow = color;
+  }
   if (uRipples > 0.5) color += caustics(squares * 2.5) * mix(0.2, 0.06, depth);
   if (uFoam > 0.5) {
     float reach = min(0.15 * uCellSize, 0.5 * uShore);
     // Noise breaks the line up, the way foam gathers in patches rather than a ruled edge.
     float broken = (noise(squares * 6.0) - 0.5) * reach;
     float foam = 1.0 - smoothstep(0.2 * reach, reach, fromShore + broken);
-    color = mix(color, mix(uShallow, vec3(1.0), 0.75), foam * 0.8);
+    color = mix(color, mix(shallow, vec3(1.0), 0.75), foam * 0.8);
   }
   finalColor = vec4(color, 1.0) * uColor;
 }
@@ -94,6 +105,7 @@ export class WaterView {
   readonly container = new Container();
   drawn: WaterBody | null = null;
   private outline = new Graphics();
+  private patternAsset: string | null = null;
   private positions = new Float32Array(8);
   private geometry = new Geometry({ attributes: { aPosition: this.positions }, indexBuffer: [0, 1, 2, 0, 2, 3] });
   private distances = distanceTexture(new Uint8Array(4), 1, 1);
@@ -108,17 +120,21 @@ export class WaterView {
         uFoam: { value: 0, type: "f32" },
         uRipples: { value: 0, type: "f32" },
         uCellSize: { value: 1, type: "f32" },
+        uTextured: { value: 0, type: "f32" },
+        uTile: { value: new Float32Array([1, 1]), type: "vec2<f32>" },
       },
       uShoreDistances: this.distances,
+      uPattern: Texture.WHITE.source,
     },
   });
+  private mesh = new Mesh({ geometry: this.geometry, shader: this.shader });
 
   constructor() {
-    this.container.addChild(new Mesh({ geometry: this.geometry, shader: this.shader }), this.outline);
+    this.container.addChild(this.mesh, this.outline);
     this.container.mask = this.outline;
   }
 
-  draw(body: WaterBody, map: MapDocument) {
+  async draw(body: WaterBody, map: MapDocument, load: (asset: string) => Promise<Texture>) {
     this.drawn = body;
     const grid = shoreDistances(body.shape, map, body.shore);
     const width = grid.columns * grid.step;
@@ -150,6 +166,26 @@ export class WaterView {
       this.outline.poly(outline.flat()).fill(0xffffff);
       for (const hole of holes) this.outline.poly(hole.flat()).cut();
     }
+
+    if (!body.pattern) {
+      uniforms.uTextured = 0;
+      this.mesh.visible = true;
+      return;
+    }
+    const { asset, scale } = body.pattern;
+    // Hidden until a new pattern arrives rather than flashing the colors, while a stroke in the same pattern redraws
+    // with no gap.
+    if (asset !== this.patternAsset) this.mesh.visible = false;
+    const texture = await load(asset);
+    if (this.drawn !== body || this.container.destroyed) return;
+    if (asset !== this.patternAsset) {
+      texture.source.style.addressMode = "repeat";
+      this.shader.resources.uPattern = texture.source;
+      this.patternAsset = asset;
+    }
+    uniforms.uTile = new Float32Array([texture.width * scale, texture.height * scale]);
+    uniforms.uTextured = 1;
+    this.mesh.visible = true;
   }
 
   destroy() {
@@ -157,5 +193,24 @@ export class WaterView {
     this.container.destroy({ children: true });
     this.shader.destroy();
     this.geometry.destroy();
+  }
+}
+
+export class WaterBodies {
+  private views = new ItemViews<WaterView>();
+
+  constructor(private loads: TextureLoads) {}
+
+  sync(container: Container, layer: WaterLayer, map: MapDocument) {
+    layer.bodies.forEach((body, index) => {
+      const view = this.views.take(body.id, () => new WaterView());
+      if (view.drawn !== body) this.loads.track(view.draw(body, map, this.loads.image));
+      if (view.container.parent !== container) container.addChild(view.container);
+      view.container.zIndex = index;
+    });
+  }
+
+  dropUntaken() {
+    this.views.dropUntaken();
   }
 }

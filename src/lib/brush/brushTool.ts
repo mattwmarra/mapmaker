@@ -9,6 +9,9 @@ import { dabsToward } from "./stroke";
 const ERASER_COLOR = 0xff6b6b;
 // Screen pixels from the center to each end of the eraser's cross.
 const CROSS_SIZE = 5;
+// Softness in squares, as the bars offer it.
+const MAX_SOFTNESS = 8;
+const SOFTNESS_STEP = 0.25;
 
 // What a brush does to the map. A stroke is begin, a dab at the press and at each spacing along the drag, then end,
 // so a painter can gather the whole stroke into one undo step.
@@ -26,12 +29,15 @@ export function createBrushTool(
   painter: BrushPainter,
   erasing: boolean,
   menu?: () => MenuEntry[],
+  // Settings whose softness, in squares, an Alt+right-drag up and down changes.
+  soft?: { softness: number },
 ): CanvasTool {
   const ring = new Graphics();
   let context: CanvasContext;
   let pointer: Point | null = null;
   let lastDab: Point | null = null;
   let unsubscribe = () => {};
+  let dragStart: { squares: number; softness: number } | null = null;
 
   const radius = () => brush.squares * editor.map.cellSize;
 
@@ -46,6 +52,12 @@ export function createBrushTool(
       .stroke({ color: 0x000000, width: 1, alpha: 0.6, pixelLine: true })
       .circle(pointer.x, pointer.y, radius() - px)
       .stroke({ color: erasing ? ERASER_COLOR : 0xffffff, width: 1, alpha: 0.8, pixelLine: true });
+    // Paint fades out past the brush's edge, so while sizing a soft brush a faint ring shows how far.
+    if (dragStart && soft && soft.softness > 0) {
+      ring
+        .circle(pointer.x, pointer.y, radius() + soft.softness * editor.map.cellSize)
+        .stroke({ color: 0xffffff, width: 1, alpha: 0.35, pixelLine: true });
+    }
     if (erasing) {
       const arm = CROSS_SIZE * px;
       ring
@@ -96,5 +108,25 @@ export function createBrushTool(
     },
     viewChanged: drawRing,
     menu,
+    // Across sizes the brush with its edge following the pointer, and up softens it, as in Photoshop.
+    brushDrag: {
+      begin() {
+        dragStart = { squares: brush.squares, softness: soft?.softness ?? 0 };
+        drawRing();
+      },
+      drag(dx, dy) {
+        const start = dragStart!;
+        const squares = (pixels: number) => pixels / context.zoom() / editor.map.cellSize;
+        if (soft) {
+          const softness = Math.round((start.softness - squares(dy)) / SOFTNESS_STEP) * SOFTNESS_STEP;
+          soft.softness = Math.min(MAX_SOFTNESS, Math.max(0, softness));
+        }
+        brush.setSize(start.squares + squares(dx));
+      },
+      end() {
+        dragStart = null;
+        drawRing();
+      },
+    },
   };
 }

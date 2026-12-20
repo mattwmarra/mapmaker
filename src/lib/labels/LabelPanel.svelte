@@ -127,10 +127,10 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-    background: #24272e;
-    border-bottom: 1px solid #33363e;
-    color: #d6d8dc;
-    font-size: 13px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--divider);
+    color: var(--text);
+    font-size: 12px;
   }
 
   h2 {
@@ -154,9 +154,9 @@
 
   textarea,
   select {
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     padding: 4px 6px;
@@ -174,8 +174,8 @@
     width: 40px;
     height: 26px;
     padding: 0 2px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 </style>

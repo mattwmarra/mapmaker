@@ -109,7 +109,7 @@
 <style>
   .stroke-panel {
     position: absolute;
-    top: 48px;
+    top: 8px;
     left: 8px;
     z-index: 5;
     display: flex;
@@ -117,12 +117,12 @@
     gap: 8px;
     width: 210px;
     padding: 10px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   h2 {
@@ -150,9 +150,9 @@
   }
 
   button {
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     padding: 2px 8px;

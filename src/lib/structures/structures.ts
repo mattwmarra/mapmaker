@@ -2,6 +2,7 @@ import clipping from "polygon-clipping";
 import { distanceToSegment } from "$lib/canvas/geometry";
 import type { Point } from "$lib/canvas/viewport";
 import {
+  layerShown,
   newId,
   type Door,
   type Look,
@@ -316,7 +317,7 @@ export function roomAt(structures: Structure[], point: Point) {
 // Structure walls always block sight and light. Doors block both while closed, and windows never do, so they are left
 // as gaps in the walls.
 export function structureSight(map: MapDocument): { edges: Segment[]; doors: Door[]; windows: StructureWindow[] } {
-  const structures = map.layers.flatMap((l) => (l.kind === "structure" && l.visible ? l.structures : []));
+  const structures = map.layers.flatMap((l) => (l.kind === "structure" && layerShown(map, l) ? l.structures : []));
   return {
     edges: structures.flatMap(wallSegments),
     doors: structures.flatMap((s) => s.doors.map((door) => ({ ...door, blocksLight: true }))),

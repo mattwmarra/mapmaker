@@ -2,6 +2,7 @@
   import ArtButton from "$lib/assets/ArtButton.svelte";
   import type { ArtPick } from "$lib/assets/artPick.svelte";
   import type { AssetTab } from "$lib/assets/tabs";
+  import ChoiceMenu from "$lib/ui/ChoiceMenu.svelte";
   import { floorDrawings, type FloorSettings } from "./floorTool";
 
   interface Props {
@@ -15,18 +16,12 @@
 </script>
 
 <div class="floor-bar">
-  <div class="group">
-    {#each floorDrawings as drawing (drawing.id)}
-      <button
-        class:on={settings.drawing === drawing.id}
-        aria-pressed={settings.drawing === drawing.id}
-        title={drawing.title}
-        onclick={() => (settings.drawing = drawing.id)}
-      >
-        {drawing.label}
-      </button>
-    {/each}
-  </div>
+  <ChoiceMenu
+    choices={floorDrawings}
+    chosen={settings.drawing}
+    onchoose={(drawing) => (settings.drawing = drawing)}
+    title="How to draw: freehand, a shape, or a fill"
+  />
 
   <div class="group">
     <button class:on={!settings.erase} aria-pressed={!settings.erase} onclick={() => (settings.erase = false)}>Paint</button>
@@ -54,9 +49,9 @@
     display: flex;
     align-items: center;
     height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -65,13 +60,13 @@
     padding: 0 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   .group button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 </style>

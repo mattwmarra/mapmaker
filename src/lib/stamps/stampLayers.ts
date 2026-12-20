@@ -1,5 +1,5 @@
 import type { Command } from "$lib/map/commands";
-import type { MapDocument } from "$lib/map/document";
+import { layerLocked, layerShown, type MapDocument } from "$lib/map/document";
 
 // A stamp selection can reach past its layer, such as every barrel on the map, so its edits run on each stamp layer.
 // The stamp commands pass over ids a layer does not hold.
@@ -18,5 +18,5 @@ export function onStampLayers(command: (layerId: string) => Command): Command {
 
 // Layers the builder hid or locked are left out, as tools leave them alone.
 export function usableStampLayers(map: MapDocument) {
-  return map.layers.flatMap((l) => (l.kind === "stamps" && l.visible && !l.locked ? [l] : []));
+  return map.layers.flatMap((l) => (l.kind === "stamps" && layerShown(map, l) && !layerLocked(map, l) ? [l] : []));
 }

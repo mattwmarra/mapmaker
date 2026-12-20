@@ -85,17 +85,17 @@
     gap: 8px;
     width: 320px;
     padding: 16px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   h2 {
     margin: 0 0 4px;
-    font-size: 15px;
+    font-size: 13px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -118,14 +118,14 @@
   }
 
   button {
-    border: 1px solid #d9a441;
-    border-radius: 4px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
     font: inherit;
     padding: 5px 14px;
   }
 
   .primary {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--accent);
+    color: var(--text-on-accent);
   }
 </style>

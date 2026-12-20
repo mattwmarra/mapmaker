@@ -7,7 +7,7 @@ export function gridActions(snapping: () => boolean, setSnapping: (on: boolean) 
       label: "Snap to Grid",
       group: "Grid",
       scopes: ["global"],
-      keys: ["Shift+Tab"],
+      keys: ["KeyS", "Shift+Tab"],
       active: snapping,
       run: () => setSnapping(!snapping()),
     },

@@ -3,7 +3,7 @@ import { distanceToSegment } from "$lib/canvas/geometry";
 import type { Point } from "$lib/canvas/viewport";
 import { lightBlockers, structureDoors } from "$lib/lighting/blockers";
 import { lightCovers } from "$lib/lighting/light";
-import type { Light, MapDocument, Shape } from "$lib/map/document";
+import { layerShown, type Light, type MapDocument, type Shape } from "$lib/map/document";
 import { shapeBounds, shapeCenter, shapeContains } from "$lib/shapes/shapes";
 import { midpoint, structureSight } from "$lib/structures/structures";
 import type { Segment } from "$lib/walls/walls";
@@ -34,7 +34,7 @@ const onEdge = (point: Point, space: Space) => space.edges.some((e) => distanceT
 // Lights that a torch, a brazier or a lantern would give off. Line and gradient lights stand for daylight and glows.
 const localLights = (map: MapDocument) =>
   map.layers
-    .flatMap((l) => (l.kind === "lighting" && l.visible ? l.lights : []))
+    .flatMap((l) => (l.kind === "lighting" && layerShown(map, l) ? l.lights : []))
     .filter((l) => !l.global && !l.shadow && (l.shape === "circle" || l.shape === "cone"));
 
 // Points just outside a room, a few to a square along each of its walls.
@@ -114,7 +114,7 @@ function pinch(space: Space, cellSize: number): Point | null {
 }
 
 function narrowPassages(map: MapDocument, spaces: Space[]): Finding[] {
-  const structures = map.layers.flatMap((l) => (l.kind === "structure" && l.visible ? l.structures : []));
+  const structures = map.layers.flatMap((l) => (l.kind === "structure" && layerShown(map, l) ? l.structures : []));
   const doors = [...map.doors, ...structures.flatMap((s) => s.doors)].filter(
     (d) => Math.hypot(d.x2 - d.x1, d.y2 - d.y1) < map.cellSize - ON_EDGE,
   );
@@ -129,7 +129,7 @@ function narrowPassages(map: MapDocument, spaces: Space[]): Finding[] {
 }
 
 function sourcelessLights(map: MapDocument): Finding[] {
-  const stamps = map.layers.flatMap((l) => (l.kind === "stamps" && l.visible ? l.stamps : []));
+  const stamps = map.layers.flatMap((l) => (l.kind === "stamps" && layerShown(map, l) ? l.stamps : []));
   const reach = map.cellSize / 2;
   return localLights(map)
     .filter((light) => !stamps.some((s) => Math.hypot(s.x - light.x1, s.y - light.y1) <= reach))

@@ -6,7 +6,7 @@
   let { brush }: { brush: Brush } = $props();
 </script>
 
-<div class="brush-bar" title={`Brush size. ${hotkeys.label("brush.smaller")} and ${hotkeys.label("brush.larger")} shrink and grow it.`}>
+<div class="brush-bar" title={`Brush size. ${hotkeys.label("brush.smaller")} and ${hotkeys.label("brush.larger")} shrink and grow it, and so does Alt+right-drag across the map.`}>
   <span>Size</span>
   <NumberField
     value={$brush.squares}
@@ -27,9 +27,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   .brush-bar :global(input) {

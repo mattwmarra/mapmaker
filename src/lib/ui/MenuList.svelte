@@ -28,12 +28,12 @@
   .list {
     min-width: 220px;
     padding: 4px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   .item {
@@ -43,15 +43,15 @@
     padding: 5px 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     text-align: left;
   }
 
   .item:hover:not(:disabled) {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--accent);
+    color: var(--text-on-accent);
   }
 
   .item:disabled {
@@ -75,6 +75,6 @@
   .separator {
     height: 1px;
     margin: 4px 6px;
-    background: #3a3e47;
+    background: var(--bg-hover);
   }
 </style>

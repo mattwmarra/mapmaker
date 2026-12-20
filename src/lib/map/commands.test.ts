@@ -157,7 +157,7 @@ describe("commands", () => {
     map.layers.push(lake);
     const editor = new Editor(map);
     const shape = rectangleShape({ x: 0, y: 0 }, { x: 512, y: 512 });
-    const pond = { id: newId(), shape, deep: "#1d4a52", shallow: "#5b9a8b", shore: 256, foam: true, ripples: true, terrain: null };
+    const pond = { id: newId(), shape, deep: "#1d4a52", shallow: "#5b9a8b", shore: 256, foam: true, ripples: true, terrain: null, pattern: null };
 
     editor.run(setWaterBodies(lake.id, [pond]));
     expect(waterLayer(editor.map, lake.id).bodies).toEqual([pond]);

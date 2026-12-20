@@ -12,7 +12,7 @@ import { createPaintTool, type PaintSettings } from "./paintTool";
 // cover.
 export class PaintMode {
   settings = $state<PaintSettings>({ drawing: "brush", erase: false, softness: 0.5, opacity: 1 });
-  waterSettings = $state<WaterSettings>({ drawing: "brush", erase: false, ...waterPresets[0].style });
+  waterSettings = $state<WaterSettings>({ drawing: "brush", erase: false, textured: false, ...waterPresets[0].style });
   readonly pattern = new ArtPick();
 
   createTool(
@@ -24,11 +24,14 @@ export class PaintMode {
     cellSize: number,
     scale: number,
   ): CanvasTool | null {
+    const look = this.pattern.look(cellSize, scale);
     if (kind === "water") {
-      const tool = createWaterTool(editor, layerId, brush, this.waterSettings, snapToGrid);
+      const { textured, erase } = this.waterSettings;
+      // Textured water waits for a texture, as a texture layer does, unless it is only erasing.
+      if (textured && !look && !erase) return null;
+      const tool = createWaterTool(editor, layerId, brush, this.waterSettings, textured ? look : null, snapToGrid);
       return { ...tool, menu: () => this.menu(this.waterSettings) };
     }
-    const look = this.pattern.look(cellSize, scale);
     const tool =
       kind === "paint"
         ? createPaintTool(editor, layerId, brush, this.settings, look, snapToGrid)

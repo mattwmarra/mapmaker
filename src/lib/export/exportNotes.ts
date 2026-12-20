@@ -1,5 +1,5 @@
 import { isAnimated } from "$lib/lighting/animation";
-import type { LightShape, MapDocument } from "$lib/map/document";
+import { layerShown, type LightShape, type MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
 import { ANIMATION_SIZE } from "./animatedExport";
 import { exportSize, type ExportSettings } from "./exportMap";
@@ -27,7 +27,7 @@ function foundryNotes(map: MapDocument, settings: ExportSettings) {
   const edges = lights.filter((l) => l.shape === "edge").length;
   if (settings.includeLights && gradients > 0) notes.push(`${count(gradients, "gradient light")} left out`);
   if (settings.includeLights && edges > 0) notes.push(`${count(edges, "edge light")} left out`);
-  if (settings.audience === "gm" && map.layers.some((l) => l.kind === "labels" && l.visible && l.gmOnly && l.labels.length > 0)) {
+  if (settings.audience === "gm" && map.layers.some((l) => l.kind === "labels" && layerShown(map, l) && l.gmOnly && l.labels.length > 0)) {
     notes.push("Labels on GM-only layers become map notes that players can see too");
   }
   return notes;

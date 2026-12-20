@@ -154,23 +154,23 @@
     gap: 8px;
     width: 420px;
     padding: 16px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   h2 {
     margin: 0 0 4px;
-    font-size: 15px;
+    font-size: 13px;
   }
 
   select {
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     padding: 4px 6px;
@@ -182,9 +182,9 @@
     padding: 4px 0;
     overflow-y: auto;
     list-style: none;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   li {
@@ -243,18 +243,18 @@
   }
 
   button {
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
     padding: 5px 14px;
   }
 
   .primary {
-    background: #d9a441;
-    border-color: #d9a441;
-    color: #1b1d22;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
   }
 
   .primary:disabled {

@@ -25,9 +25,9 @@
   .sort {
     display: flex;
     flex: none;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 4px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
   }
 
   button {
@@ -41,7 +41,7 @@
   }
 
   button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 </style>

@@ -7,6 +7,7 @@
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import type { Editor } from "$lib/map/editor";
   import type { ShapeKind } from "$lib/shapes/shapes";
+  import ChoiceMenu from "$lib/ui/ChoiceMenu.svelte";
   import NumberField from "$lib/ui/NumberField.svelte";
   import WallBar from "$lib/walls/WallBar.svelte";
   import type { Join } from "./joining";
@@ -87,19 +88,13 @@
         <span class="unit">sq</span>
       </div>
     {/if}
-    <div class="group" role="group" aria-label="When rooms touch">
-      <span class="label">When rooms touch</span>
-      {#each joins as join (join.id)}
-        <button
-          class:on={mode.whenTouching === join.id}
-          aria-pressed={mode.whenTouching === join.id}
-          title={join.title}
-          onclick={() => (mode.whenTouching = join.id)}
-        >
-          {join.label}
-        </button>
-      {/each}
-    </div>
+    <ChoiceMenu
+      choices={joins}
+      chosen={mode.whenTouching}
+      onchoose={(join) => (mode.whenTouching = join)}
+      prefix="When rooms touch: "
+      title="What happens where a new room meets the rooms already there"
+    />
     <span class="art" title="Floor and wall art for the next room. Pick them in Assets.">
       {mode.floor.name ?? "No floor"} · {mode.wall.name ?? "Plain walls"}
     </span>
@@ -132,9 +127,9 @@
     display: flex;
     align-items: center;
     height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -143,14 +138,14 @@
     padding: 0 8px;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
 
   .group button.on {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 
   .art {
@@ -158,9 +153,9 @@
     overflow: hidden;
     padding: 0 8px;
     line-height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -171,9 +166,9 @@
     gap: 6px;
     height: 28px;
     padding: 0 8px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-sizing: border-box;
   }
 
@@ -186,15 +181,9 @@
     opacity: 0.6;
   }
 
-  .label {
-    padding: 0 6px 0 8px;
-    opacity: 0.6;
-    white-space: nowrap;
-  }
-
   .notice {
     max-width: 360px;
-    color: #d9a441;
+    color: var(--accent);
     font-size: 12px;
   }
 </style>

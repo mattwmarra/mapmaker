@@ -1,4 +1,6 @@
 <script lang="ts">
+  import "$lib/ui/theme.css";
+
   let { children } = $props();
 
   // The webview's own shortcuts reload, print, search or navigate the page, which a desktop app never does.
@@ -29,14 +31,3 @@
 <svelte:window onkeydown={onKeyDown} oncontextmenu={onContextMenu} />
 
 {@render children()}
-
-<style>
-  :global(body) {
-    user-select: none;
-    cursor: default;
-  }
-
-  :global(img) {
-    -webkit-user-drag: none;
-  }
-</style>

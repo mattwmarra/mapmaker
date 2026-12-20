@@ -60,8 +60,8 @@
     resize: none;
     line-height: 1.2;
     /* Covers the label as drawn, so the old text does not show through the new. */
-    background: rgb(27 29 34 / 0.85);
-    border: 1px solid #d9a441;
+    background: var(--bg-panel);
+    border: 1px solid var(--accent);
     border-radius: 3px;
     outline: none;
     white-space: pre;

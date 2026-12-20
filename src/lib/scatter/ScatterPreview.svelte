@@ -128,14 +128,14 @@
   .scatter-preview {
     position: absolute;
     top: 8px;
-    right: 46px;
+    right: 8px;
     z-index: 5;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 4px;
-    color: #d6d8dc;
-    font-size: 13px;
+    color: var(--text);
+    font-size: 12px;
   }
 
   .toggle {
@@ -144,15 +144,15 @@
     width: 30px;
     height: 28px;
     padding: 0;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
     color: inherit;
   }
 
   .toggle.open {
-    border-color: #d9a441;
+    border-color: var(--accent);
   }
 
   .toggle svg {
@@ -168,9 +168,9 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-    background: #24272e;
-    border: 1px solid #3a3e47;
-    border-radius: 6px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
   }
 
@@ -185,7 +185,7 @@
 
   canvas {
     display: block;
-    border-radius: 4px;
+    border-radius: 3px;
   }
 
   .hint {

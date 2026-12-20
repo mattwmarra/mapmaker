@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ArtPick } from "./artPick.svelte";
-  import { thumbnailUrl } from "./library";
+  import AssetThumb from "./AssetThumb.svelte";
   import PickerWindow from "./PickerWindow.svelte";
   import type { AssetTab } from "./tabs";
 
@@ -25,8 +25,8 @@
 
 <button class:missing={!art.asset} title={art.name ?? placeholder} onclick={openPicker}>
   {#if art.asset}
-    <img src={thumbnailUrl(art.asset.path)} alt="" draggable="false" />
-    <span>{art.name}</span>
+    <span class="swatch"><AssetThumb path={art.asset.path} fit="cover" /></span>
+    <span class="name">{art.name}</span>
   {:else}
     <span>{placeholder}</span>
   {/if}
@@ -44,9 +44,9 @@
     max-width: 220px;
     height: 28px;
     padding: 0 8px 0 3px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
     color: inherit;
     font: inherit;
   }
@@ -56,22 +56,23 @@
   }
 
   /* The swatch leads, since the builder picks art by how it looks; the name is there to tell look-alikes apart. */
-  img {
+  .swatch {
     flex: none;
     width: 44px;
     height: 22px;
+    overflow: hidden;
     border-radius: 3px;
-    object-fit: cover;
   }
 
-  span {
+  .name,
+  button.missing span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   button:hover {
-    border-color: #4a4e58;
+    border-color: var(--border-strong);
   }
 
   button.missing span {

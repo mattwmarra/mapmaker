@@ -12,21 +12,20 @@
   let { chosen, active, onmode }: Props = $props();
 </script>
 
-<!-- A borrowed mode is outlined rather than filled, so a held key never looks like a switch for good. -->
-<div class="mode-bar" role="radiogroup" aria-label="Mode">
+<!-- Down the canvas's left edge like Photoshop's toolbar. A borrowed mode is outlined rather than filled, so a held key
+     never looks like a switch for good. -->
+<div class="mode-bar" role="radiogroup" aria-label="Mode" aria-orientation="vertical">
   {#each modes as mode (mode.id)}
-    {@const key = hotkeys.label(`mode.${mode.id}`)}
     <button
       role="radio"
       aria-checked={mode.id === chosen}
+      aria-label={mode.label}
       class:chosen={mode.id === chosen}
       class:borrowed={mode.id === active && active !== chosen}
-      title={mode.description}
+      title="{hotkeys.title(mode.label, `mode.${mode.id}`)}. {mode.description}"
       onclick={() => onmode(mode.id)}
     >
       <svg viewBox="0 0 16 16"><path d={mode.icon} /></svg>
-      <span>{mode.label}</span>
-      {#if key}<kbd>{key}</kbd>{/if}
     </button>
   {/each}
 </div>
@@ -34,63 +33,65 @@
 <style>
   .mode-bar {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    height: 28px;
-    background: #1b1d22;
-    border: 1px solid #3a3e47;
-    border-radius: 5px;
+    gap: 2px;
+    width: 36px;
+    padding: 6px 0;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--divider);
     box-sizing: border-box;
   }
 
   button {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 100%;
-    padding: 0 7px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
     background: none;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius);
     color: inherit;
-    font: inherit;
-    font-size: 12px;
   }
 
   button:hover:not(.chosen) {
-    background: #2a2d34;
+    background: var(--bg-hover);
   }
 
   /* Tab toggles Edit rather than counting on with the number keys, so it sits apart from them. */
   button:last-child {
-    margin-left: 3px;
-    border-left: 1px solid #3a3e47;
-    border-radius: 0 4px 4px 0;
+    position: relative;
+    margin-top: 9px;
+  }
+
+  button:last-child::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 4px;
+    right: 4px;
+    border-top: 1px solid var(--border);
   }
 
   button.chosen {
-    background: #d9a441;
-    color: #1b1d22;
+    background: var(--bg-active);
+    color: var(--text-strong);
   }
 
   button.borrowed {
-    outline: 1px dashed #d9a441;
+    outline: 1px dashed var(--accent);
     outline-offset: -3px;
-    color: #d9a441;
+    color: var(--accent);
   }
 
   svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.4;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-
-  kbd {
-    font: inherit;
-    font-size: 10px;
-    opacity: 0.55;
   }
 </style>

@@ -11,7 +11,7 @@ import type { Segment } from "$lib/walls/walls";
 import type { StructureSelection } from "./structureSelection";
 import { openingNear, openingUnder, wallLines } from "./structures";
 
-export const ACCENT = 0xd9a441;
+export const ACCENT = 0x2680eb;
 // Screen pixels, converted to map pixels at draw time so outlines stay the same size at any zoom.
 const LINE_WIDTH = 2;
 export const REACH = 10;
@@ -157,7 +157,7 @@ export function createOpeningTool(
   onmenu: MenuAt,
 ): CanvasTool {
   let pointer: Point | null = null;
-  return pickingTool(editor, layerId, selection, ({ graphics, px, structures }) => {
+  return pickingTool(editor, layerId, selection, ({ graphics, px, structures, setCursor }) => {
     function placing() {
       if (!pointer || openingUnder(structures(), pointer, REACH * px())) return null;
       const cellSize = editor.map.cellSize;
@@ -187,6 +187,9 @@ export function createOpeningTool(
       move(point: Point) {
         pointer = point;
         draw();
+        // A door or window only goes on a wall, so anywhere else says no before the click does.
+        const selects = openingUnder(structures(), point, REACH * px()) !== null;
+        setCursor(selects ? "pointer" : placing() ? "copy" : "not-allowed");
       },
       leave() {
         pointer = null;

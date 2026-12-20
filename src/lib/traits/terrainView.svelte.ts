@@ -1,6 +1,6 @@
 import { Graphics } from "pixi.js";
 import { loadOutlines } from "$lib/lighting/outlines";
-import type { MapDocument } from "$lib/map/document";
+import { layerShown, type MapDocument } from "$lib/map/document";
 import { terrainSquares, type TerrainSquare } from "./terrainSquares";
 import { traitsOf, type Cover, type Terrain } from "./traits";
 
@@ -22,7 +22,7 @@ export class TerrainView {
   async draw(map: MapDocument) {
     const draw = ++this.latest;
     const stamps = map.layers
-      .flatMap((l) => (l.kind === "stamps" && l.visible ? l.stamps : []))
+      .flatMap((l) => (l.kind === "stamps" && layerShown(map, l) ? l.stamps : []))
       .map((stamp) => ({ stamp, traits: traitsOf(map, stamp.asset) }))
       .filter(({ traits }) => traits.terrain || traits.cover);
     const outlines = await loadOutlines(stamps.map(({ stamp }) => stamp));

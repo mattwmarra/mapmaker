@@ -12,7 +12,7 @@ function captureVariant(map: MapDocument, id: string, name: string): Variant {
   return {
     id,
     name,
-    layers: Object.fromEntries(map.layers.map((l) => [l.id, l.visible])),
+    layers: Object.fromEntries([...map.layers, ...map.groups].map((l) => [l.id, l.visible])),
     lights: Object.fromEntries(lighting.flatMap((l) => l.lights.map((light) => [light.id, light.on]))),
     lighting: Object.fromEntries(lighting.map((l) => [l.id, { ambient: l.ambient, opacity: l.opacity }])),
     doors: Object.fromEntries([...map.doors, ...doorsInStructures(map)].map((d) => [d.id, d.open])),
@@ -22,6 +22,7 @@ function captureVariant(map: MapDocument, id: string, name: string): Variant {
 // Anything made after the variant was last shown keeps how it shows now. The scene redraws a structure only when its
 // object is replaced, so structures with doors are replaced rather than changed in place.
 function showVariantState(map: MapDocument, variant: Variant) {
+  for (const group of map.groups) group.visible = variant.layers[group.id] ?? group.visible;
   for (const layer of map.layers) {
     layer.visible = variant.layers[layer.id] ?? layer.visible;
     if (layer.kind === "lighting") {

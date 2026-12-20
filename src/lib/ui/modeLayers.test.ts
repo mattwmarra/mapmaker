@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFloorLayer, createLightingLayer, createMap, createPathLayer, createStructureLayer } from "$lib/map/document";
 import { Editor } from "$lib/map/editor";
-import { layerFor } from "./modeLayers";
+import { layerFor, layerKindsFor, layerMode } from "./modeLayers";
 
 function crypt() {
   const map = createMap("Crypt", 10, 10);
@@ -107,5 +107,32 @@ describe("layerFor", () => {
 
     expect(id).not.toBe(editor.map.layers[0].id);
     expect(editor.map.layers.find((l) => l.id === id)?.name).toBe("Objects");
+  });
+});
+
+describe("layerKindsFor", () => {
+  it("lets Edit mode work on every kind of layer", () => {
+    expect(layerKindsFor("edit", null)).toHaveLength(8);
+  });
+
+  it("follows Structure mode's tool, and sight walls need no layer", () => {
+    expect(layerKindsFor("structure", "floor")).toEqual(["floor"]);
+    expect(layerKindsFor("structure", null)).toEqual([]);
+  });
+});
+
+describe("layerMode", () => {
+  it("keeps Scatter on a stamp layer and opens Place otherwise", () => {
+    expect(layerMode("stamps", "scatter", "room")).toBe("scatter");
+    expect(layerMode("stamps", "light", "room")).toBe("place");
+  });
+
+  it("leaves a texture layer to Structure mode while it paints floors", () => {
+    expect(layerMode("floor", "structure", "floor")).toBe("structure");
+    expect(layerMode("floor", "structure", "room")).toBe("paint");
+  });
+
+  it("opens labels in Edit mode, since they have no mode of their own", () => {
+    expect(layerMode("labels", "paint", "room")).toBe("edit");
   });
 });

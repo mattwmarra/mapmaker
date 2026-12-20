@@ -17,6 +17,7 @@
   import ContextMenu from "$lib/ui/ContextMenu.svelte";
   import type { MenuEntry } from "$lib/ui/menu";
   import { drawSightLines, sightLines } from "$lib/walls/sightLines.svelte";
+  import { outsideMap } from "./outsideMap.svelte";
   import { MapScene } from "./scene";
   import type { CanvasTool } from "./tool";
   import { viewActions } from "./viewActions";
@@ -65,6 +66,7 @@
   const terrain = new TerrainView();
   const flow = new FlowOverlay();
   const background = new Graphics();
+  const edge = new Graphics();
   let ready = $state(false);
   let zoom = 1;
   let menu = $state<{ x: number; y: number; entries: MenuEntry[] } | null>(null);
@@ -72,20 +74,41 @@
   let hover: Point | null = null;
   // Pans the view, which onMount keeps.
   let centerOn: ((point: Point) => void) | null = null;
+  let toolCursor = "";
+  // Space and the middle button pan whatever the tool, so their hand wins over the tool's cursor.
+  let panCursor: "" | "grab" | "grabbing" = "";
+
+  // With no tool the layer can't take the mode's work, such as a locked layer, so a click would do nothing.
+  function showCursor() {
+    host.style.cursor = panCursor || (tool ? toolCursor : "not-allowed");
+  }
 
   $effect(() => {
-    if (!ready || !tool) return;
+    if (!ready) return;
+    if (!tool) return showCursor();
     const active = tool;
-    active.attach({ overlay, scene, zoom: () => zoom, setCursor: (cursor) => (host.style.cursor = cursor), toScreen });
+    const setCursor = (cursor: string) => {
+      toolCursor = cursor;
+      showCursor();
+    };
+    active.attach({ overlay, scene, zoom: () => zoom, setCursor, toScreen });
+    showCursor();
     return () => {
       active.detach();
-      host.style.cursor = "";
+      toolCursor = "";
       menu = null;
     };
   });
 
   $effect(() => {
     walls.visible = sightLines.shown;
+    if (ready) app.render();
+  });
+
+  // The edge only draws as a white sheet while it is not masking.
+  $effect(() => {
+    edge.visible = !outsideMap.shown;
+    scene.root.mask = outsideMap.shown ? null : edge;
     if (ready) app.render();
   });
 
@@ -205,6 +228,7 @@
     let shownMap: MapDocument | null = null;
     let view: Viewport = { x: 0, y: 0, zoom: 1 };
     let panFrom: Point | null = null;
+    let brushFrom: Point | null = null;
     let toolDragging = false;
     let spaceHeld = false;
     let focusedAt = -Infinity;
@@ -261,6 +285,7 @@
     function drawMap() {
       const { map } = editor;
       background.clear().rect(0, 0, map.width, map.height).fill(map.background);
+      edge.clear().rect(0, 0, map.width, map.height).fill(0xffffff);
       trace.sync(map.trace);
       scene.sync(map);
       grid.update(map);
@@ -279,6 +304,7 @@
 
     function onWheel(event: WheelEvent) {
       event.preventDefault();
+      if (tool?.wheel?.(event)) return;
       const rect = host.getBoundingClientRect();
       const factor = Math.exp(-event.deltaY * 0.0015);
       view = zoomAt(view, { x: event.clientX - rect.left, y: event.clientY - rect.top }, factor);
@@ -287,6 +313,11 @@
 
     function onFocus(event: FocusEvent) {
       focusedAt = event.timeStamp;
+    }
+
+    function panning() {
+      panCursor = panFrom ? "grabbing" : spaceHeld ? "grab" : "";
+      showCursor();
     }
 
     function onPointerDown(event: PointerEvent) {
@@ -298,10 +329,15 @@
       if (isPan) {
         panFrom = { x: event.clientX, y: event.clientY };
         host.setPointerCapture(event.pointerId);
+        panning();
       } else if (event.button === 0 && tool) {
         toolDragging = true;
         host.setPointerCapture(event.pointerId);
         tool.down(mapPoint(event), event);
+      } else if (event.button === 2 && event.altKey && tool?.brushDrag) {
+        brushFrom = { x: event.clientX, y: event.clientY };
+        host.setPointerCapture(event.pointerId);
+        tool.brushDrag.begin();
       } else if (event.button === 2 && tool?.menu && !toolDragging) {
         const entries = tool.menu(mapPoint(event));
         if (entries.length > 0) menu = { x: event.clientX, y: event.clientY, entries };
@@ -315,13 +351,21 @@
         panFrom = { x: event.clientX, y: event.clientY };
         applyView();
       }
+      // The brush stays where the drag began, as in Photoshop, so the ring shows the size against what is under it.
+      if (brushFrom) {
+        tool?.brushDrag?.drag(event.clientX - brushFrom.x, event.clientY - brushFrom.y);
+        return;
+      }
       tool?.move(mapPoint(event), event);
     }
 
     function onPointerUp(event: PointerEvent) {
       if (toolDragging) tool?.up();
+      if (brushFrom) tool?.brushDrag?.end();
       panFrom = null;
+      brushFrom = null;
       toolDragging = false;
+      panning();
       if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
     }
 
@@ -349,7 +393,7 @@
     app.init({
       canvas,
       resizeTo: host,
-      background: "#1b1d22",
+      background: "#1a1a1a",
       antialias: true,
       preference: "webgl",
       useBackBuffer: true,
@@ -360,9 +404,9 @@
         app.destroy();
         return;
       }
-      world.addChild(background, trace.sprite, scene.root, grid.mesh, terrain.graphics, walls, flow.root, overlay);
+      world.addChild(background, trace.sprite, scene.root, edge, grid.mesh, terrain.graphics, walls, flow.root, overlay);
       app.stage.addChild(world);
-      scene.onTextureLoad = () => {
+      scene.loads.onLoad = () => {
         scheduleThumbnails();
         requestFrame();
       };
@@ -381,9 +425,19 @@
       tool?.leave();
     });
     window.addEventListener("focus", onFocus);
+    // Pixi follows only the window's size, and the asset library beside the canvas can be dragged wider.
+    const resizing = new ResizeObserver(() => {
+      if (!ready) return;
+      app.resize();
+      requestFrame();
+    });
+    resizing.observe(host);
     // Tools redraw their overlays in response to input, on the canvas or in the panels, so any input asks for a frame.
     for (const type of INPUT_EVENTS) window.addEventListener(type, requestFrame, true);
-    const unregister = actions.register(viewActions(zoomCentered, fit, (held) => (spaceHeld = held)));
+    const unregister = actions.register(viewActions(zoomCentered, fit, (held) => {
+      spaceHeld = held;
+      panning();
+    }));
 
     return () => {
       destroyed = true;
@@ -391,6 +445,7 @@
       unsubscribe();
       unregister();
       window.removeEventListener("focus", onFocus);
+      resizing.disconnect();
       for (const type of INPUT_EVENTS) window.removeEventListener(type, requestFrame, true);
       if (app.renderer) app.destroy();
     };
