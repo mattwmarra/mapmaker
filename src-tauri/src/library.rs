@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -9,6 +8,7 @@ use tauri::{AppHandle, Emitter, State};
 use walkdir::WalkDir;
 
 use crate::classify::{Category, classify};
+use crate::config_file;
 use crate::indexing::{LIBRARY_CHANGED, LibraryIndex};
 use crate::pack::{PackTags, Packs, TEXTURES_DIR, is_pack, split_pack_path};
 
@@ -47,11 +47,7 @@ pub struct Library {
 
 impl Library {
     pub fn load(config_path: PathBuf) -> Self {
-        // A missing or unreadable config means the user has not added any folders yet.
-        let sources = fs::read_to_string(&config_path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        let sources = config_file::load(&config_path);
         Self { config_path, sources: Mutex::new(sources) }
     }
 
@@ -128,10 +124,7 @@ impl Library {
     }
 
     fn save(&self, sources: &[Source]) -> io::Result<()> {
-        if let Some(dir) = self.config_path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&self.config_path, serde_json::to_string_pretty(sources)?)
+        config_file::save(&self.config_path, &sources)
     }
 }
 
@@ -319,6 +312,7 @@ pub async fn pack_tags(library: State<'_, Library>, packs: State<'_, Packs>, pat
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn library_in(dir: &Path) -> Library {
         Library::load(dir.join("library.json"))

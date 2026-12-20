@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::State;
+
+use crate::config_file;
 
 // Only the keys the user changed, by action id, so new defaults in a later release still reach everyone else. An empty
 // list leaves that action without a key.
@@ -15,11 +16,8 @@ pub struct Keymap {
 
 impl Keymap {
     pub fn load(config_path: PathBuf) -> Self {
-        // A missing or unreadable file means every action keeps its default keys.
-        let changes = fs::read_to_string(&config_path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        // Without a file every action keeps its default keys.
+        let changes = config_file::load(&config_path);
         Self { config_path, changes: Mutex::new(changes) }
     }
 
@@ -28,11 +26,9 @@ impl Keymap {
     }
 
     pub fn replace(&self, changes: BTreeMap<String, Vec<String>>) -> io::Result<()> {
-        if let Some(dir) = self.config_path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&self.config_path, serde_json::to_string_pretty(&changes)?)?;
-        *self.changes.lock().unwrap() = changes;
+        let mut saved = self.changes.lock().unwrap();
+        config_file::save(&self.config_path, &changes)?;
+        *saved = changes;
         Ok(())
     }
 }

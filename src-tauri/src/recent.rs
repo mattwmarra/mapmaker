@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
+
+use crate::config_file;
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -33,11 +34,7 @@ pub struct RecentAssets {
 
 impl RecentAssets {
     pub fn load(config_path: PathBuf) -> Self {
-        // A missing or unreadable file means nothing has been picked yet.
-        let recent = fs::read_to_string(&config_path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        let recent = config_file::load(&config_path);
         Self { config_path, recent: Mutex::new(recent) }
     }
 
@@ -46,11 +43,9 @@ impl RecentAssets {
     }
 
     pub fn replace(&self, recent: Recent) -> io::Result<()> {
-        if let Some(dir) = self.config_path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&self.config_path, serde_json::to_string_pretty(&recent)?)?;
-        *self.recent.lock().unwrap() = recent;
+        let mut saved = self.recent.lock().unwrap();
+        config_file::save(&self.config_path, &recent)?;
+        *saved = recent;
         Ok(())
     }
 }

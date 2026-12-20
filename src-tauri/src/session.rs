@@ -6,6 +6,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::config_file;
+
 const RECENT_MAP_COUNT: usize = 8;
 
 // The map as it stood after its last change, and the file it belongs to, if it has one. The map's images are already in
@@ -25,29 +27,15 @@ pub struct Session {
     recent: Mutex<Vec<PathBuf>>,
 }
 
-// Written beside the target first, so a crash mid-write never leaves a half-written file to recover from.
-fn write_whole(path: &Path, contents: &str) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let partial = path.with_extension("partial");
-    fs::write(&partial, contents)?;
-    fs::rename(&partial, path)
-}
-
 impl Session {
     pub fn load(dir: &Path) -> Self {
         let recent_path = dir.join("recent-maps.json");
-        // A missing or unreadable file means no map has been opened yet.
-        let recent = fs::read_to_string(&recent_path)
-            .ok()
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_default();
+        let recent = config_file::load(&recent_path);
         Self { recovery_path: dir.join("recovery.json"), recent_path, recent: Mutex::new(recent) }
     }
 
     pub fn keep(&self, recovery: &Recovery) -> io::Result<()> {
-        write_whole(&self.recovery_path, &serde_json::to_string(recovery)?)
+        config_file::write_whole(&self.recovery_path, &serde_json::to_string(recovery)?)
     }
 
     pub fn recovered(&self) -> Option<Recovery> {
@@ -71,14 +59,14 @@ impl Session {
         recent.retain(|p| p != &path);
         recent.insert(0, path);
         recent.truncate(RECENT_MAP_COUNT);
-        write_whole(&self.recent_path, &serde_json::to_string_pretty(&*recent)?)?;
+        config_file::save(&self.recent_path, &*recent)?;
         Ok(recent.clone())
     }
 
     pub fn dropped(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
         let mut recent = self.recent.lock().unwrap();
         recent.retain(|p| p != path);
-        write_whole(&self.recent_path, &serde_json::to_string_pretty(&*recent)?)?;
+        config_file::save(&self.recent_path, &*recent)?;
         Ok(recent.clone())
     }
 }

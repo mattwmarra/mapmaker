@@ -1,6 +1,7 @@
 mod animated_export;
 mod asset_store;
 mod classify;
+mod config_file;
 mod export;
 mod export_settings;
 mod groups;

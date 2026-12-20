@@ -1,4 +1,3 @@
-use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -6,6 +5,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::config_file;
 use crate::print::Paper;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -77,8 +77,8 @@ pub struct LastExport {
 
 impl LastExport {
     pub fn load(config_path: PathBuf) -> Self {
-        // A missing or unreadable file means nothing has been exported yet, so the dialog starts from its defaults.
-        let settings = fs::read_to_string(&config_path).ok().and_then(|json| serde_json::from_str(&json).ok());
+        // Without a file nothing has been exported yet, so the dialog starts from its defaults.
+        let settings = config_file::load(&config_path);
         Self { config_path, settings: Mutex::new(settings) }
     }
 
@@ -87,11 +87,9 @@ impl LastExport {
     }
 
     pub fn replace(&self, settings: ExportSettings) -> io::Result<()> {
-        if let Some(dir) = self.config_path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(&self.config_path, serde_json::to_string_pretty(&settings)?)?;
-        *self.settings.lock().unwrap() = Some(settings);
+        let mut saved = self.settings.lock().unwrap();
+        config_file::save(&self.config_path, &settings)?;
+        *saved = Some(settings);
         Ok(())
     }
 }
