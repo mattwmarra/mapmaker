@@ -65,7 +65,7 @@
   import ScatterPreview from "$lib/scatter/ScatterPreview.svelte";
   import { ScatterMode } from "$lib/scatter/scatterMode.svelte";
   import StrokePanel from "$lib/scatter/StrokePanel.svelte";
-  import { withNextStampKnob, type ShownStamp } from "$lib/stamps/nextStampKnob";
+  import { withNextStampGizmo, type ShownStamp } from "$lib/stamps/nextStampGizmo";
   import { Orientation } from "$lib/stamps/orientation";
   import { PlaceOrder } from "$lib/stamps/placeOrder";
   import PlaceBar from "$lib/stamps/PlaceBar.svelte";
@@ -123,7 +123,9 @@
   let thumbnails = $state.raw(new Map<string, string>());
   let snapping = $state(true);
   // How big new stamps land, relative to their natural size of one image square per map square.
-  let placeScale = $state(1);
+  // The next stamp holds it, so Alt+scroll and Ctrl's handles can size it, and the Scale field and other modes follow.
+  let placeScale = $state(orientation.scale);
+  orientation.subscribe((o) => (placeScale = o.scale));
   let placeBlocksLight = $state(false);
 
   const activeMode = $derived(modeSwitch.active);
@@ -209,8 +211,8 @@
     if (editing) {
       const edit = createEditTool(editor, layerId, editableOf, editingSelection, clipboard, snapping, activateLayer);
       if (activeMode === "place") return promptOnEmptyClick(edit, () => editingSelection.ids.size === 0, askForArt);
-      // Ctrl borrowed Edit while placing, so the next stamp stays on show to be turned by hand.
-      return modeSwitch.mode === "place" && shownStamp ? withNextStampKnob(edit, shownStamp, orientation) : edit;
+      // Ctrl borrowed Edit while placing, so the next stamp stays on show to be turned and sized by hand.
+      return modeSwitch.mode === "place" && shownStamp ? withNextStampGizmo(edit, shownStamp, orientation) : edit;
     }
     if (lighting) return layerKind === "lighting" ? lights.createTool(editor, layerId) : null;
     if (drawingPaths) {
@@ -229,7 +231,7 @@
       return tool ?? createPickPrompt(askForArt);
     }
     return usablePick
-      ? createStampTool(editor, usablePick, layerId, snapping, placeScale, orientation, placeOrder, placeBlocksLight, () => (picked = null), (shown) => (shownStamp = shown))
+      ? createStampTool(editor, usablePick, layerId, snapping, orientation, placeOrder, placeBlocksLight, () => (picked = null), (shown) => (shownStamp = shown))
       : null;
   });
   const groupMarks = $derived(
@@ -486,7 +488,7 @@
         group={building || modeArt ? null : groupMarks}
         ontogglemember={toggleGroupMember}
         scale={placeScale}
-        onscale={(s) => (placeScale = s)}
+        onscale={(s) => orientation.resize(s)}
         onmanage={() => (managingLibrary = true)}
       />
     </LibraryColumn>

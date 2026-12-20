@@ -2,7 +2,7 @@ import { Container, Texture } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import type { CanvasContext, CanvasTool } from "$lib/canvas/tool";
 import { QUARTER_TURN, ROTATION_SNAP } from "$lib/edit/transform";
-import { withNextStampKnob } from "./nextStampKnob";
+import { withNextStampGizmo } from "./nextStampGizmo";
 import { Orientation } from "./orientation";
 
 // A 1 px texture at 100 times its size, so the stamp is 100 px square around 500, 500, and its knob sits 28 px above.
@@ -20,7 +20,7 @@ function heldStamp() {
     viewChanged() {},
   };
   const orientation = new Orientation();
-  const tool = withNextStampKnob(edit, { texture: Texture.WHITE, at: { x: 500, y: 500 }, scale: 100 }, orientation);
+  const tool = withNextStampGizmo(edit, { texture: Texture.WHITE, at: { x: 500, y: 500 }, naturalScale: 100 }, orientation);
   tool.attach({ overlay: new Container(), zoom: () => 1, setCursor() {} } as unknown as CanvasContext);
   return { tool, orientation, presses };
 }
@@ -41,6 +41,14 @@ describe("the next stamp while Ctrl is held", () => {
     tool.down(KNOB, keys());
     tool.move({ x: 528, y: 422 }, keys(true));
     expect(orientation.rotation).toBeCloseTo(ROTATION_SNAP);
+  });
+
+  it("grows by how far its corner is dragged from its middle", () => {
+    const { tool, orientation } = heldStamp();
+    tool.down({ x: 550, y: 550 }, keys());
+    tool.move({ x: 600, y: 600 }, keys());
+    tool.up();
+    expect(orientation.scale).toBe(2);
   });
 
   it("leaves a press away from the knob to the Edit tool", () => {
