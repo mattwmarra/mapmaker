@@ -100,9 +100,10 @@ describe("universalVtt", () => {
     expect(vtt.portals[0].closed).toBe(true);
   });
 
-  it("leaves a structure door with no art out of the portals, as a gap in the sight lines", () => {
+  it("makes a structure door with no art a portal too, since it is drawn as a door", () => {
     const vtt = vttOf(keep(null));
-    expect([vtt.line_of_sight.length, vtt.portals]).toEqual([5, []]);
+    expect(vtt.portals).toHaveLength(1);
+    expect(vtt.portals[0].closed).toBe(true);
   });
 
   it("lists structure windows as open portals, out of the sight lines", () => {
