@@ -4,22 +4,9 @@ import type { Door, MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
 import { wallEdges, type Segment } from "$lib/walls/walls";
 
-// A structure's doors are bare openings until it has door art.
-const doorways = (map: MapDocument) =>
-  new Set(
-    map.layers.flatMap((l) => (l.kind === "structure" ? l.structures.flatMap((s) => (s.door ? [] : s.doors.map((d) => d.id))) : [])),
-  );
-
-// Bare openings stand open whatever their setting.
+// A door with no art is still drawn as a door, with a plain leaf, so it shuts out light like one.
 export function structureDoors(map: MapDocument): Door[] {
-  const openings = doorways(map);
-  return structureSight(map).doors.map((door) => ({ ...door, open: door.open || openings.has(door.id) }));
-}
-
-// The structure doors that have door art, so a tabletop can open and close them.
-export function structureDoorsWithArt(map: MapDocument): Door[] {
-  const openings = doorways(map);
-  return structureSight(map).doors.filter((door) => !openings.has(door.id));
+  return structureSight(map).doors;
 }
 
 // The edges that stop local light: walls that block light, less the openings doors sit in, the walls of structures,

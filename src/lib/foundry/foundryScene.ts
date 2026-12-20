@@ -1,7 +1,7 @@
 import type { Point } from "$lib/canvas/viewport";
 import { exportSize, type ExportSettings } from "$lib/export/exportMap";
 import { lightsAlong, visibleLighting } from "$lib/export/universalVtt";
-import { structureDoorsWithArt } from "$lib/lighting/blockers";
+import { structureDoors } from "$lib/lighting/blockers";
 import { lightReach, lightStart } from "$lib/lighting/light";
 import { layerShown, type Door, type LabelLayer, type Light, type MapDocument, type Shape } from "$lib/map/document";
 import { pathPieces } from "$lib/paths/path";
@@ -70,7 +70,7 @@ export function foundryScene(map: MapDocument, settings: ExportSettings, folder:
     ...wallEdges(map.walls.filter((w) => w.blocksLight), map.doors).map((s) => wall(s)),
     ...wallEdges(map.walls.filter((w) => !w.blocksLight), map.doors).map((s) => wall(s, { ...SOLID, light: NONE })),
     ...structures.edges.map((s) => wall(s)),
-    ...[...map.doors, ...structureDoorsWithArt(map)].map(door),
+    ...[...map.doors, ...structureDoors(map)].map(door),
     ...structures.windows.map((w) => ({
       ...wall(w, { ...SOLID, sight: PROXIMITY, light: PROXIMITY }),
       threshold: { sight: WINDOW_REACH, light: WINDOW_REACH, attenuation: true },

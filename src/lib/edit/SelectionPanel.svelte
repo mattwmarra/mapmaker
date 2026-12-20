@@ -2,7 +2,7 @@
   import type { Pick } from "$lib/assets/pick";
   import { hotkeys } from "$lib/hotkeys/hotkeys.svelte";
   import { loadOutlines } from "$lib/lighting/outlines";
-  import { addWalls, updateStamps, type StampProps } from "$lib/map/commands";
+  import { addWalls, together, updateDropShadow, updateStamps, type StampProps } from "$lib/map/commands";
   import type { Editor } from "$lib/map/editor";
   import { onStampLayers } from "$lib/stamps/stampLayers";
   import { swapArt } from "$lib/swap/swap";
@@ -17,13 +17,21 @@
     selection: Selection;
     // The art Swap puts in place of the selected stamps'.
     picked: Pick | null;
+    snap: boolean;
   }
 
-  let { editor, selection, picked }: Props = $props();
+  let { editor, selection, picked, snap }: Props = $props();
 
   // With several stamps selected the fields show the first one; changing a field sets it on all of them.
-  const stamps = $derived(selectedStamps($editor.map, $selection.ids));
+  // Copies, because edits change stamps in place and Svelte only sees a new value as a change, so a stamp hung on a
+  // wall from its traits would keep showing its old rotation.
+  const stamps = $derived(selectedStamps($editor.map, $selection.ids).map((s) => ({ ...s })));
   const first = $derived(stamps[0]);
+  // The layers holding the selection. A stamp only casts a drop shadow when its layer draws one.
+  const stampLayers = $derived(
+    $editor.map.layers.flatMap((l) => (l.kind === "stamps" && l.stamps.some((s) => $selection.ids.has(s.id)) ? [l] : [])),
+  );
+  const castsShadow = $derived(stamps.every((s) => s.dropShadow) && stampLayers.every((l) => l.dropShadow.on));
 
   function changesFor(change: Partial<StampProps>) {
     const changes = new Map(stamps.map((s) => [s.id, change]));
@@ -42,6 +50,13 @@
   function flip() {
     const flipped = mirrored(stamps);
     editor.run(onStampLayers((layerId) => updateStamps(layerId, flipped)));
+  }
+
+  // Asking a stamp for a shadow turns on its layer's, as one undo step, or the box would do nothing.
+  function castShadow(on: boolean) {
+    if (!on) return commit({ dropShadow: false });
+    const layersOff = stampLayers.filter((l) => !l.dropShadow.on).map((l) => updateDropShadow(l.id, { on: true }));
+    editor.run(together([changesFor({ dropShadow: true }), ...layersOff]));
   }
 
   async function traceSightWalls() {
@@ -111,8 +126,8 @@
       <input type="checkbox" checked={stamps.every((s) => s.blocksLight)} onchange={(e) => commit({ blocksLight: e.currentTarget.checked })} />
       <span>Blocks light</span>
     </label>
-    <label class="row" title="Casts the layer's drop shadow, when it has one. Turn off for images with a shadow drawn in">
-      <input type="checkbox" checked={stamps.every((s) => s.dropShadow)} onchange={(e) => commit({ dropShadow: e.currentTarget.checked })} />
+    <label class="row" title="Casts the layer's drop shadow, turning it on for the layer. Turn off for images with a shadow drawn in">
+      <input type="checkbox" checked={castsShadow} onchange={(e) => castShadow(e.currentTarget.checked)} />
       <span>Cast drop shadow</span>
     </label>
     <div class="row">
@@ -125,7 +140,7 @@
         Trace sight wall
       </button>
     </div>
-    <StampTraits {editor} {stamps} />
+    <StampTraits {editor} {stamps} {snap} />
   </section>
 {/if}
 

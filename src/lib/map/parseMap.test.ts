@@ -42,7 +42,7 @@ describe("parseMap", () => {
     const parsed = parseMap(JSON.stringify({ ...map, layers: [older] })).layers[0] as StampLayer;
 
     expect(parsed.dropShadow).toEqual(dropShadow);
-    expect(parsed.dropShadow).toEqual({ on: false, angle: 45, distance: 10, softness: 16, opacity: 0.5 });
+    expect(parsed.dropShadow).toEqual({ on: false, angle: 45, distance: 16, softness: 11, opacity: 0.65 });
   });
 
   it("lets stamps saved before drop shadows cast one", () => {

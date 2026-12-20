@@ -1,5 +1,5 @@
 import type { Point } from "$lib/canvas/viewport";
-import { structureDoorsWithArt } from "$lib/lighting/blockers";
+import { structureDoors } from "$lib/lighting/blockers";
 import { lightReach, lightStart } from "$lib/lighting/light";
 import { layerShown, type Light, type LightingLayer, type MapDocument } from "$lib/map/document";
 import { structureSight } from "$lib/structures/structures";
@@ -70,7 +70,7 @@ export function universalVtt(map: MapDocument, settings: ExportSettings, solids:
     // Importers such as Foundry's and Roll20's read an open portal as a window, so every door goes in closed and a bare
     // doorway, already a gap in the sight lines, is left out.
     portals: [
-      ...[...map.doors, ...structureDoorsWithArt(map)].filter((d) => !d.secret).map((door) => portal(door, true)),
+      ...[...map.doors, ...structureDoors(map)].filter((d) => !d.secret).map((door) => portal(door, true)),
       ...structures.windows.map((window) => portal(window, false)),
     ],
     // Without the lighting in the image, the tabletop starts from the lighting layer's own darkness.

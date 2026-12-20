@@ -3,6 +3,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { isPack, librarySources, packTags, type PackTags } from "$lib/assets/library";
   import type { GroupLibrary } from "./groupLibrary.svelte";
+  import type { AssetGroup } from "./groups";
   import { tagGroups } from "./tagGroups";
 
   interface Props {
@@ -18,6 +19,8 @@
   let error = $state("");
   const checked = new SvelteSet<string>();
   const expanded = new SvelteSet<string>();
+  // Worked out before asking, so the count confirmed is exactly what gets added.
+  let wholePack = $state.raw<AssetGroup[] | null>(null);
 
   const counts = $derived(new Map(found?.tags.map((t) => [t.name, t.paths.length]) ?? []));
   // Tags outside every set still need a place in the list.
@@ -28,6 +31,8 @@
     return others.length > 0 ? [...found.sets, { name: "Other tags", tags: others }] : found.sets;
   });
   const assetCount = $derived([...checked].reduce((sum, name) => sum + (counts.get(name) ?? 0), 0));
+  // An asset can carry several tags, so it is counted once.
+  const packAssetCount = $derived(new Set(found?.tags.flatMap((t) => t.paths)).size);
 
   onMount(async () => {
     packs = (await librarySources()).map((s) => s.path).filter(isPack);
@@ -40,6 +45,7 @@
     error = "";
     checked.clear();
     expanded.clear();
+    wholePack = null;
     if (!path) return;
     let stale = false;
     packTags(path)
@@ -73,6 +79,12 @@
     library.addAll(tagGroups(library.groups, found.sets, tags));
     onclose();
   }
+
+  function addWholePack() {
+    if (!wholePack) return;
+    library.addAll(wholePack);
+    onclose();
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && onclose()} />
@@ -89,51 +101,81 @@
         {/each}
       </select>
       <p class="hint">Each tag you pick becomes an asset group inside a group for its set. Large groups take a while to load when picked.</p>
-      <ul>
-        {#if error}
-          <li class="hint">{error}</li>
-        {:else if !found}
-          <li class="hint">Reading tags…</li>
-        {:else}
-          {#each sets as set (set.name)}
-            {@const all = set.tags.every((t) => checked.has(t))}
-            {@const some = set.tags.some((t) => checked.has(t))}
-            <li class="set">
-              <button
-                class="toggle"
-                onclick={() => (expanded.has(set.name) ? expanded.delete(set.name) : expanded.add(set.name))}
-                aria-expanded={expanded.has(set.name)}
-                title={expanded.has(set.name) ? "Hide tags" : "Show tags"}
-              >
-                {expanded.has(set.name) ? "▾" : "▸"}
-              </button>
-              <label>
-                <input type="checkbox" checked={all} indeterminate={some && !all} onchange={() => toggleSet(set.tags)} />
-                <span>{set.name}</span>
-              </label>
-              <span class="count">{set.tags.length} tags</span>
-            </li>
-            {#if expanded.has(set.name)}
-              {#each set.tags as tag (tag)}
-                <li class="tag">
-                  <label>
-                    <input type="checkbox" checked={checked.has(tag)} onchange={() => toggleTag(tag)} />
-                    <span>{tag}</span>
-                  </label>
-                  <span class="count">{counts.get(tag)}</span>
-                </li>
-              {/each}
-            {/if}
+      {#if wholePack && found}
+        <div class="confirm">
+          {#if wholePack.length === 0}
+            <p>Every tag in {packName(packPath)} already has an asset group.</p>
           {:else}
-            <li class="hint">This pack has no tags.</li>
-          {/each}
-        {/if}
-      </ul>
+            <p>
+              Importing all of {packName(packPath)} makes <strong>{wholePack.length.toLocaleString()} asset groups</strong> from its
+              {found.tags.length.toLocaleString()} tags, holding {packAssetCount.toLocaleString()} assets.
+            </p>
+          {/if}
+          <p class="hint">Groups you already have by the same name are kept as they are.</p>
+        </div>
+      {:else}
+        <ul>
+          {#if error}
+            <li class="hint">{error}</li>
+          {:else if !found}
+            <li class="hint">Reading tags…</li>
+          {:else}
+            {#each sets as set (set.name)}
+              {@const all = set.tags.every((t) => checked.has(t))}
+              {@const some = set.tags.some((t) => checked.has(t))}
+              <li class="set">
+                <button
+                  class="toggle"
+                  onclick={() => (expanded.has(set.name) ? expanded.delete(set.name) : expanded.add(set.name))}
+                  aria-expanded={expanded.has(set.name)}
+                  title={expanded.has(set.name) ? "Hide tags" : "Show tags"}
+                >
+                  {expanded.has(set.name) ? "▾" : "▸"}
+                </button>
+                <label>
+                  <input type="checkbox" checked={all} indeterminate={some && !all} onchange={() => toggleSet(set.tags)} />
+                  <span>{set.name}</span>
+                </label>
+                <span class="count">{set.tags.length} tags</span>
+              </li>
+              {#if expanded.has(set.name)}
+                {#each set.tags as tag (tag)}
+                  <li class="tag">
+                    <label>
+                      <input type="checkbox" checked={checked.has(tag)} onchange={() => toggleTag(tag)} />
+                      <span>{tag}</span>
+                    </label>
+                    <span class="count">{counts.get(tag)}</span>
+                  </li>
+                {/each}
+              {/if}
+            {:else}
+              <li class="hint">This pack has no tags.</li>
+            {/each}
+          {/if}
+        </ul>
+      {/if}
     {/if}
     <div class="actions">
-      <span class="summary">{checked.size} tags, {assetCount} assets</span>
-      <button type="button" onclick={onclose}>Cancel</button>
-      <button type="button" class="primary" disabled={checked.size === 0} onclick={addGroups}>Add groups</button>
+      {#if wholePack}
+        <button type="button" class="back" onclick={() => (wholePack = null)}>Back</button>
+        <button type="button" onclick={onclose}>Cancel</button>
+        <button type="button" class="primary" disabled={wholePack.length === 0} onclick={addWholePack}>
+          Add {wholePack.length} groups
+        </button>
+      {:else}
+        <span class="summary">{checked.size} tags, {assetCount} assets</span>
+        <button
+          type="button"
+          disabled={!found || found.tags.length === 0}
+          onclick={() => found && (wholePack = tagGroups(library.groups, found.sets, found.tags))}
+          title="Make a group for every tag in the pack"
+        >
+          Whole pack…
+        </button>
+        <button type="button" onclick={onclose}>Cancel</button>
+        <button type="button" class="primary" disabled={checked.size === 0} onclick={addGroups}>Add groups</button>
+      {/if}
     </div>
   </div>
 </div>
@@ -238,8 +280,25 @@
     margin-top: 4px;
   }
 
-  .summary {
+  .summary,
+  .back {
     margin-right: auto;
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 320px;
+    padding: 12px;
+    background: var(--bg-well);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+  }
+
+  .confirm p {
+    margin: 0;
+    line-height: 1.5;
   }
 
   button {
