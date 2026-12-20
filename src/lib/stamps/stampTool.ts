@@ -9,6 +9,7 @@ import { snapPoint } from "$lib/grid/snap";
 import type { Editor } from "$lib/map/editor";
 import { traitsOf } from "$lib/traits/traits";
 import type { Segment } from "$lib/walls/walls";
+import type { ShownStamp } from "./nextStampKnob";
 import type { Orientation } from "./orientation";
 import type { PlaceOrder } from "./placeOrder";
 import { createStamp, stampScale } from "./stamp";
@@ -28,6 +29,7 @@ export function createStampTool(
   order: PlaceOrder,
   blocksLight: boolean,
   onstop: () => void,
+  onshow: (shown: ShownStamp | null) => void,
 ): CanvasTool {
   const preview = new Sprite({ texture: Texture.EMPTY, anchor: 0.5, alpha: 0.6, visible: false });
   const label = createLabel();
@@ -97,6 +99,8 @@ export function createStampTool(
         const degrees = `${Math.round((orientation.rotation * 180) / Math.PI)}°`;
         showLabel(label, orientation.flipX ? `${degrees} flipped` : degrees, pointer, context.zoom());
       }
+      // A stamp hung on a wall is turned by the wall, so there is nothing to turn by hand.
+      onshow(preview.visible && !mount ? { texture: preview.texture, at, scale: scale() } : null);
     }
   }
 
@@ -133,6 +137,7 @@ export function createStampTool(
     leave: () => {
       pointer = null;
       sliding = null;
+      onshow(null);
       preview.visible = false;
       label.visible = false;
     },
