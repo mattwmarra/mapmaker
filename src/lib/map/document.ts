@@ -378,7 +378,7 @@ export function createVariant(name: string): Variant {
 
 // Light from the top left, casting a shadow about as long and as soft as hand-drawn battlemaps fake.
 export function defaultDropShadow(cellSize: number): DropShadow {
-  return { on: false, angle: 45, distance: Math.round(cellSize / 16), softness: Math.round(cellSize / 10), opacity: 0.5 };
+  return { on: false, angle: 45, distance: Math.round(cellSize / 10), softness: Math.round(cellSize / 14), opacity: 0.65 };
 }
 
 // What every kind of layer starts with: shown whole, at full strength, blending normally.
