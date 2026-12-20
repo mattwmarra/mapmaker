@@ -1,41 +1,46 @@
-import { Container, FillPattern, Graphics, Matrix, Sprite, type Texture } from "pixi.js";
+import { Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { fillShape } from "$lib/canvas/patternFill";
 import { ItemViews } from "$lib/canvas/itemViews";
+import { miteredStrip, repeatAlong } from "$lib/canvas/strip";
+import { StripMesh } from "$lib/canvas/stripMesh";
+import type { Point } from "$lib/canvas/viewport";
 import type { TextureLoads } from "$lib/canvas/textureLoads";
 import type { Look, Structure, StructureDoor, StructureLayer, StructureWindow } from "$lib/map/document";
 import { dashes, type Segment } from "$lib/walls/walls";
 import { midpoint, wallSegments } from "./structures";
+import { wallRuns } from "./wallRuns";
 
 const PLAIN_WALL = 0x2b2724;
 const PLAIN_WINDOW = 0xa9c3cf;
 const PLAIN_DOOR = 0x8a5a33;
 const SECRET_MARK = 0xd04fd0;
 
-// Wall art is a strip repeated along each wall, centered on the wall line. Each piece runs half its thickness past both
-// ends, so pieces overlap at corners instead of leaving a notch.
-function drawWall(graphics: Graphics, wall: Segment, texture: Texture, scale: number) {
-  const thickness = texture.height * scale;
-  const angle = Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
-  const span = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) + thickness;
-  const toMap = new Matrix().translate(-thickness / 2, -thickness / 2).rotate(angle).translate(wall.x1, wall.y1);
-  const corners = [
-    { x: 0, y: 0 },
-    { x: span, y: 0 },
-    { x: span, y: thickness },
-    { x: 0, y: thickness },
-  ].map((p) => toMap.apply(p));
-  const fill = new FillPattern(texture, "repeat");
-  fill.setTransform(new Matrix().scale(scale, scale).prepend(toMap));
-  graphics.poly(corners.flatMap((p) => [p.x, p.y])).fill(fill);
+// An open run carries on past its ends, so it closes up against the wall it stops at rather than leaving a notch.
+function lengthened(line: Point[], by: number) {
+  const past = (end: Point, next: Point) => {
+    const length = Math.hypot(end.x - next.x, end.y - next.y);
+    return { x: end.x + ((end.x - next.x) / length) * by, y: end.y + ((end.y - next.y) / length) * by };
+  };
+  return [past(line[0], line[1]), ...line.slice(1, -1), past(line.at(-1)!, line.at(-2)!)];
 }
 
+// Each run of wall is one strip that turns its corners, so wall art bends round them instead of two pieces crossing.
+// The art repeats along the wall, centered on the wall line, with its height as the wall's thickness.
 function drawWalls(walls: Segment[], texture: Texture | null, look: Look | null, cellSize: number) {
-  const graphics = new Graphics();
-  for (const segment of walls) {
-    if (texture && look) drawWall(graphics, segment, texture, look.scale);
-    else graphics.moveTo(segment.x1, segment.y1).lineTo(segment.x2, segment.y2);
+  const runs = wallRuns(walls);
+  if (!texture || !look) {
+    const graphics = new Graphics();
+    for (const { line, closed } of runs) graphics.poly(closed ? line.slice(0, -1) : line, closed);
+    return graphics.stroke({ color: PLAIN_WALL, width: cellSize / 4, cap: "square", join: "miter" });
   }
-  return texture ? graphics : graphics.stroke({ color: PLAIN_WALL, width: cellSize / 4, cap: "square" });
+  const thickness = texture.height * look.scale;
+  const mesh = new StripMesh();
+  const strips = runs.map(({ line, closed }) => {
+    const strip = miteredStrip(closed ? line : lengthened(line, thickness / 2), closed, thickness / 2);
+    return { strip, alpha: strip.along.map(() => 1), repeat: repeatAlong(strip.length, texture.width * look.scale, closed) };
+  });
+  mesh.show(texture, strips);
+  return mesh;
 }
 
 // Door and window art is stretched or shrunk to its opening, which was sized from the art picked when it was placed.
