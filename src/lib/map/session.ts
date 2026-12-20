@@ -28,16 +28,25 @@ export async function keepRecoverable(editor: Editor) {
   }
 
   let timer = 0;
+  // Each write waits for the one before, so a slow one can't land after a newer one or bring back a discarded map.
+  let writing: Promise<unknown> = Promise.resolve();
+  const write = (command: () => Promise<unknown>) =>
+    (writing = writing.then(command).catch((e) => console.error("Keeping the map recoverable failed", e)));
+
   editor.subscribe(() => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (editor.isDirty) invoke("keep_recovery", { recovery: { mapJson: JSON.stringify(editor.map), path: editor.path } });
-      else invoke("forget_recovery");
+      if (editor.isDirty) {
+        const recovery: Recovery = { mapJson: JSON.stringify(editor.map), path: editor.path };
+        write(() => invoke("keep_recovery", { recovery }));
+      } else {
+        write(() => invoke("forget_recovery"));
+      }
     }, KEEP_DELAY);
   });
 
   await getCurrentWindow().onCloseRequested(async (event) => {
-    if (await confirmDiscard(editor)) await invoke("forget_recovery");
+    if (await confirmDiscard(editor)) await write(() => invoke("forget_recovery"));
     else event.preventDefault();
   });
 }

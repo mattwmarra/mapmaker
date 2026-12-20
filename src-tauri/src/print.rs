@@ -258,7 +258,7 @@ fn print(map: &RgbaImage, dpi: f64, sheets: &Sheets, grid: bool) -> ImageResult<
     Ok(pdf::write(pages))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn finish_print_export(
     image: State<ExportImage>,
     path: PathBuf,

@@ -48,12 +48,12 @@ fn read_map(path: &Path, store: &AssetStore) -> ZipResult<String> {
     Ok(map_json)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_map(store: State<AssetStore>, path: PathBuf, map_json: String, assets: Vec<String>) -> Result<(), String> {
     write_map(&path, &map_json, &assets, &store).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn load_map(store: State<AssetStore>, path: PathBuf) -> Result<String, String> {
     read_map(&path, &store).map_err(|e| e.to_string())
 }

@@ -71,7 +71,7 @@ impl Session {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn keep_recovery(session: State<Session>, recovery: Recovery) -> Result<(), String> {
     session.keep(&recovery).map_err(|e| e.to_string())
 }

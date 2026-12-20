@@ -5,6 +5,8 @@ export class GroupLibrary {
   groups = $state.raw<AssetGroup[]>([]);
   activeId = $state<string | null>(null);
   active = $derived(this.groups.find((g) => g.id === this.activeId) ?? null);
+  // Saves run one after another, so an older list never lands after a newer one.
+  private saving: Promise<unknown> = Promise.resolve();
 
   async load() {
     this.groups = await loadGroups();
@@ -36,6 +38,8 @@ export class GroupLibrary {
 
   private replace(groups: AssetGroup[]) {
     this.groups = groups;
-    saveGroups(groups).catch((e) => message(String(e), { title: "Could not save asset groups", kind: "error" }));
+    this.saving = this.saving
+      .then(() => saveGroups(groups))
+      .catch((e) => message(String(e), { title: "Could not save asset groups", kind: "error" }));
   }
 }

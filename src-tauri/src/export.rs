@@ -103,7 +103,7 @@ pub fn begin_export(image: State<ExportImage>, width: u32, height: u32) {
 }
 
 // Tiles arrive as raw bytes, since a JSON array of millions of numbers is far slower to send.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_tile(image: State<ExportImage>, request: Request) -> Result<(), String> {
     let InvokeBody::Raw(pixels) = request.body() else {
         return Err("Tile pixels must be sent as raw bytes".to_string());
@@ -115,21 +115,21 @@ pub fn export_tile(image: State<ExportImage>, request: Request) -> Result<(), St
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn finish_image_export(image: State<ExportImage>, path: PathBuf, format: ImageFormat, quality: u8) -> Result<(), String> {
     let canvas = take_image(&image)?;
     let file = File::create(&path).map_err(|e| e.to_string())?;
     encode(canvas, format, quality, BufWriter::new(file)).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn finish_vtt_export(image: State<ExportImage>, path: PathBuf, vtt: serde_json::Value) -> Result<(), String> {
     let vtt = embed_image(vtt, take_image(&image)?).map_err(|e| e.to_string())?;
     let file = File::create(&path).map_err(|e| e.to_string())?;
     serde_json::to_writer(BufWriter::new(file), &vtt).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn finish_foundry_export(image: State<ExportImage>, path: PathBuf, scene: serde_json::Value, image_path: String) -> Result<(), String> {
     let canvas = take_image(&image)?;
     let file = File::create(&path).map_err(|e| e.to_string())?;

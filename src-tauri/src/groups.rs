@@ -54,7 +54,7 @@ pub fn asset_groups(groups: State<AssetGroups>) -> Vec<AssetGroup> {
     groups.list()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_asset_groups(store: State<AssetGroups>, groups: Vec<AssetGroup>) -> Result<(), String> {
     store.replace(groups).map_err(|e| e.to_string())
 }
