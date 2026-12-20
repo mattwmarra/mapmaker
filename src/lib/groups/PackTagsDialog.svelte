@@ -107,8 +107,8 @@
             <p>Every tag in {packName(packPath)} already has an asset group.</p>
           {:else}
             <p>
-              Importing all of {packName(packPath)} makes <strong>{wholePack.length} asset groups</strong> from its
-              {found.tags.length} tags, holding {packAssetCount} assets.
+              Importing all of {packName(packPath)} makes <strong>{wholePack.length.toLocaleString()} asset groups</strong> from its
+              {found.tags.length.toLocaleString()} tags, holding {packAssetCount.toLocaleString()} assets.
             </p>
           {/if}
           <p class="hint">Groups you already have by the same name are kept as they are.</p>
